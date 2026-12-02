@@ -20,4 +20,20 @@
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
   </ItemGroup>
+  <!-- Beim Veröffentlichen nur die nativen Dateien für den Server (Linux x64) mitnehmen, wie bei DoubleOut. Ohne -r legt das
+       SDK sonst SkiaSharp für jedes Betriebssystem bei (Windows/Mac/ARM …, je ca. 10 MB). Die App bleibt framework-abhängig;
+       nur die Ordner runtimes/<andere>/ fehlen. Andere Zielplattform: -p:BuchhaltungZielplattform=linux-arm64,
+       alles behalten: -p:BuchhaltungZielplattform=alle. Mit -r greift der Filter nicht. -->
+  <PropertyGroup>
+    <BuchhaltungZielplattform Condition="'$(BuchhaltungZielplattform)' == ''">linux-x64</BuchhaltungZielplattform>
+  </PropertyGroup>
+  <Target Name="BuchhaltungNurZielplattform" AfterTargets="ComputeResolvedFilesToPublishList"
+          Condition="'$(RuntimeIdentifier)' == '' And '$(BuchhaltungZielplattform)' != 'alle'">
+    <ItemGroup>
+      <_BuchhaltungFremdeLaufzeit Include="@(ResolvedFileToPublish)"
+          Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('\', '/').StartsWith('runtimes/'))
+                     And !$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('\', '/').StartsWith('runtimes/$(BuchhaltungZielplattform)/'))" />
+      <ResolvedFileToPublish Remove="@(_BuchhaltungFremdeLaufzeit)" />
+    </ItemGroup>
+  </Target>
 </Project>
