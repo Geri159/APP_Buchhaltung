@@ -3,6 +3,8 @@
 @inject IServiceScopeFactory Bereiche
 @inject Datenbankstand Datenbank
 @inject Darstellung Darstellung
+@inject ILogger<MainLayout> Log
+@using Buchhaltung.Engine.Ampel
 
 <div class="app schema-@(Darstellung.Schema ?? "rot")">
     <header class="kopf">
@@ -29,17 +31,17 @@
     </header>
     <div class="rumpf">
         <nav class="menue" aria-label="Hauptmenü">
-            <NavLink href="" Match="NavLinkMatch.All" ActiveClass="aktiv">Übersicht</NavLink>
-            <NavLink href="rechnungen" ActiveClass="aktiv">Rechnungen</NavLink>
-            <NavLink href="einnahmen" ActiveClass="aktiv">Einnahmen</NavLink>
-            <NavLink href="ausgaben" ActiveClass="aktiv">Ausgaben</NavLink>
-            <NavLink href="anlagen" ActiveClass="aktiv">Anlagen</NavLink>
-            <NavLink href="bank" ActiveClass="aktiv">Bank @if (_bankOffen > 0) { <span class="zaehler">@_bankOffen</span> }</NavLink>
-            <NavLink href="arbeitszeit" ActiveClass="aktiv">Arbeitszeit</NavLink>
-            <NavLink href="auswertungen" ActiveClass="aktiv">Auswertungen</NavLink>
+            @Kachel("", "Übersicht")
+            @Kachel("rechnungen", "Rechnungen")
+            @Kachel("einnahmen", "Einnahmen")
+            @Kachel("ausgaben", "Ausgaben")
+            @Kachel("anlagen", "Anlagen")
+            @Kachel("bank", "Bank")
+            @Kachel("arbeitszeit", "Arbeitszeit")
+            @Kachel("auswertungen", "Auswertungen")
             <div class="trenner"></div>
-            <NavLink href="grenzwerte" ActiveClass="aktiv">Grenzwerte je Jahr</NavLink>
-            <NavLink href="einstellungen" ActiveClass="aktiv">Einstellungen</NavLink>
+            @Kachel("grenzwerte", "Grenzwerte je Jahr")
+            @Kachel("einstellungen", "Einstellungen")
         </nav>
         <main class="inhalt">
             @if (!Datenbank.Eingerichtet)
@@ -64,16 +66,43 @@
         Darstellung.Laden(await e.FarbschemaAsync(), (await e.LogoAsync())?.Pruefsumme);
     }
 
-    private int _bankOffen;
+    private Menue _menue = new(new Dictionary<string, Menuekachel>());
 
     protected override async Task OnParametersSetAsync()
     {
-        // Zähler „zu bestätigen“ im Menü, bei jedem Seitenwechsel neu.
+        // Kreise und Balken im Menü, bei jedem Seitenwechsel neu. Ein Fehler hier darf die Seite nicht verhindern.
         if (!Datenbank.Eingerichtet) return;
-        await using var bereich = Bereiche.CreateAsyncScope();
-        if (bereich.ServiceProvider.GetService<Buchhaltung.Data.BuchhaltungDb>() is { } db)
-            _bankOffen = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(db.Bankumsaetze, u => u.Stand == Bankstand.Offen);
+        try
+        {
+            await using var bereich = Bereiche.CreateAsyncScope();
+            if (bereich.ServiceProvider.GetService<MenueDienst>() is { } dienst) _menue = await dienst.StandAsync();
+        }
+        catch (Exception e)
+        {
+            Log.LogWarning(e, "Menüstand nicht ermittelt.");
+        }
     }
+
+    private RenderFragment Kachel(string seite, string titel) => __builder =>
+    {
+        var k = _menue[seite];
+        <NavLink class="kachel" href="@seite" Match="@(seite == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)" ActiveClass="aktiv">
+            <span class="kachel-kopf">
+                <span class="kachel-titel">@titel</span>
+                @if (k.Punkt is { } p)
+                {
+                    <span class="kachel-punkt @Farbe(p.Farbe)" title="@p.Hinweis" role="img" aria-label="@p.Hinweis">@(p.Zahl is { } z ? (z > 99 ? "99+" : z.ToString()) : p.Farbe == Ampelfarbe.Gruen ? "" : "!")</span>
+                }
+            </span>
+            @if (k.Balken is { } b)
+            {
+                <span class="kachel-balken" aria-hidden="true"><span class="@Farbe(b.Farbe)" style="width:@((int)Math.Round(b.Anteil * 100))%"></span></span>
+                <span class="kachel-text">@b.Text</span>
+            }
+        </NavLink>
+    };
+
+    private static string Farbe(Ampelfarbe f) => f switch { Ampelfarbe.Rot => "rot", Ampelfarbe.Gelb => "gelb", _ => "gruen" };
 
     private void Neu() => InvokeAsync(StateHasChanged);
 

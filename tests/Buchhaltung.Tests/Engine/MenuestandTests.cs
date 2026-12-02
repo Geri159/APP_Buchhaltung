@@ -1,0 +1,60 @@
+using Buchhaltung.Engine.Ampel;
+
+namespace Buchhaltung.Tests.Engine;
+
+public sealed class MenuestandTests
+{
+    [Fact]
+    public void Bank_rot_bei_offenen_Balken_nach_Anteil()
+    {
+        var k = Menuestand.Bank(offen: 2, gesamt: 20);
+        Assert.Equal((2, Ampelfarbe.Rot), (k.Punkt!.Zahl, k.Punkt.Farbe));
+        Assert.Equal((0.9m, Ampelfarbe.Gelb, "18 von 20 zugeordnet"), (k.Balken!.Anteil, k.Balken.Farbe, k.Balken.Text));
+        Assert.Equal(Ampelfarbe.Rot, Menuestand.Bank(5, 10).Balken!.Farbe);
+        var fertig = Menuestand.Bank(0, 10);
+        Assert.Null(fertig.Punkt);
+        Assert.Equal((Ampelfarbe.Gruen, "alles zugeordnet"), (fertig.Balken!.Farbe, fertig.Balken.Text));
+        Assert.Equal(new Menuekachel(), Menuestand.Bank(0, 0));
+    }
+
+    [Fact]
+    public void Ausgaben_gelb_ohne_Beleg()
+    {
+        var k = Menuestand.Ausgaben(mitBeleg: 18, gesamt: 20);
+        Assert.Equal((2, Ampelfarbe.Gelb, "2 ohne Beleg"), (k.Punkt!.Zahl, k.Punkt.Farbe, k.Punkt.Hinweis));
+        Assert.Equal("18 von 20 mit Beleg", k.Balken!.Text);
+    }
+
+    [Fact]
+    public void Rechnungen_ueberfaellig_ist_rot_Entwurf_gelb()
+    {
+        var k = Menuestand.Rechnungen(offen: 1140m, ueberfaellig: 1, entwuerfe: 2, bezahltAnteil: 0.6m);
+        Assert.Equal((1, Ampelfarbe.Rot), (k.Punkt!.Zahl, k.Punkt.Farbe));
+        Assert.Equal(Ampelfarbe.Rot, k.Balken!.Farbe);
+        Assert.Matches(@"^1\D140 € offen · 1 überfällig$", k.Balken.Text);
+        var entwurf = Menuestand.Rechnungen(0m, 0, 1, null);
+        Assert.Equal((Ampelfarbe.Gelb, "1 Entwurf"), (entwurf.Punkt!.Farbe, entwurf.Punkt.Hinweis));
+        Assert.Null(entwurf.Balken);
+        Assert.Equal((Ampelfarbe.Gruen, "alles bezahlt"), (Menuestand.Rechnungen(0m, 0, 0, 1m).Balken!.Farbe, Menuestand.Rechnungen(0m, 0, 0, 1m).Balken!.Text));
+    }
+
+    [Fact]
+    public void Arbeitszeit_offene_Stunden_und_laufende_Stoppuhr()
+    {
+        var k = Menuestand.Arbeitszeit(offenMinuten: 750, offenWert: 1000m, verrechnetMinuten: 750, laeuft: true);
+        Assert.Equal((null, Ampelfarbe.Gruen), (k.Punkt!.Zahl, k.Punkt.Farbe));
+        Assert.Equal(0.5m, k.Balken!.Anteil);
+        Assert.Matches(@"^12,5 h offen · 1\D000 €$", k.Balken.Text);
+    }
+
+    [Fact]
+    public void Uebersicht_zeigt_die_schlimmere_Ampel()
+    {
+        var ku = new Ampelstand(Ampelfarbe.Gruen, 34000m, 55000m, 61.8m, 21000m);
+        var svs = new Ampelstand(Ampelfarbe.Gelb, 6000m, 6613.20m, 90.7m, 613.2m);
+        var k = Menuestand.Uebersicht(ku, svs, aufgaben: 3, dringend: false);
+        Assert.Equal((Ampelfarbe.Gelb, 0.907m, "KU 62 % · SVS 91 %"), (k.Balken!.Farbe, k.Balken.Anteil, k.Balken.Text));
+        Assert.Equal((3, Ampelfarbe.Gelb), (k.Punkt!.Zahl, k.Punkt.Farbe));
+        Assert.Equal(1m, Menuestand.Uebersicht(ku with { Prozent = 120m }, svs, 0, false).Balken!.Anteil);
+    }
+}

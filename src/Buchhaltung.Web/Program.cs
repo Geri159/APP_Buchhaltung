@@ -26,6 +26,7 @@ if (!string.IsNullOrWhiteSpace(verbindung))
     builder.Services.AddScoped<AnlagenDienst>();
     builder.Services.AddScoped<AuswertungDienst>();
     builder.Services.AddScoped<UebersichtDienst>();
+    builder.Services.AddScoped<MenueDienst>();
     Anmeldung.Einrichten(builder.Services);
     builder.Services.AddScoped<Darstellung>();
     builder.Services.AddScoped<DoubleOutAbgleichDienst>();
