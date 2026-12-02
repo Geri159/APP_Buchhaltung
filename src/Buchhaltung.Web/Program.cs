@@ -3,12 +3,21 @@ using Buchhaltung.Data.Dienste;
 using Buchhaltung.Web.Components;
 using Buchhaltung.Web.Dienste;
 using Buchhaltung.Web.Sicherheit;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddSingleton(TimeProvider.System);
+// Hinter nginx (HTTPS, docs/https.md): Absender und Schema aus X-Forwarded-For/-Proto übernehmen, aber nur von 127.0.0.1/::1
+// oder von den Adressen in Proxy__Adressen (Webserver in einer anderen VM, durch Beistrich getrennt).
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    foreach (var a in (builder.Configuration["Proxy:Adressen"] ?? "").Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries))
+        if (System.Net.IPAddress.TryParse(a, out var ip)) o.KnownProxies.Add(ip);
+});
 
 // Verbindung nur aus Umgebungsvariable (ConnectionStrings__Buchhaltung) oder User-Secrets, nie aus dem Repository.
 var verbindung = builder.Configuration.GetConnectionString("Buchhaltung");
@@ -48,6 +57,7 @@ builder.Services.AddSingleton<IRechnungsPdf, RechnungPdf>();
 builder.Services.AddSingleton(new Belegablage(builder.Configuration["Belege:Ordner"] ?? "/var/lib/buchhaltung/belege"));
 
 var app = builder.Build();
+app.UseForwardedHeaders();
 
 if (!string.IsNullOrWhiteSpace(verbindung))
 {

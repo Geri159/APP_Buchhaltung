@@ -5,7 +5,8 @@ Diese Anleitung gilt für zwei Fälle:
 - **Zum Testen auf dem easyname-VPS**, auf dem schon DoubleOut läuft (2 GB Arbeitsspeicher, knapp).
 - **Auf dem eigenen Server** (Mini-PC mit VMs) in einer eigenen Linux-VM.
 
-Die Schritte sind gleich. Wo sie sich unterscheiden, steht es dabei.
+Die Schritte sind gleich. Wo sie sich unterscheiden, steht es dabei. Für den Mini-PC gibt es eine eigenständige Anleitung mit
+HTTPS, Sicherung und DoubleOut-Anbindung in einem Durchgang: [einrichtung-mini-pc.md](einrichtung-mini-pc.md).
 
 > **Erreichbarkeit:** Die Buchhaltung hat eine Anmeldung mit Passwort und 2. Faktor (Authenticator-App). Trotzdem lauscht sie
 > nur auf `127.0.0.1`, und du öffnest sie über einen SSH-Tunnel (Schritt 9) bzw. später über VPN. Eine öffentliche Domain ist
@@ -201,8 +202,8 @@ ssh -L 5900:127.0.0.1:5900 BENUTZER@SERVER
 Solange die Verbindung offen ist, im Browser **http://localhost:5900** öffnen. Unter Windows geht das genauso in PowerShell
 (OpenSSH ist dabei) oder mit PuTTY (Connection → SSH → Tunnels: Source port 5900, Destination 127.0.0.1:5900).
 
-Auch mit Anmeldung bleibt die Buchhaltung am besten hinter Tunnel oder VPN. Eine Einrichtung hinter nginx mit HTTPS ist noch
-nicht vorgesehen.
+Am Mini-PC geht es ohne Tunnel über HTTPS (Tailscale oder nginx mit Let's Encrypt), siehe
+[einrichtung-mini-pc.md](einrichtung-mini-pc.md), Schritt 8.
 
 ## 10. Sicherung
 
