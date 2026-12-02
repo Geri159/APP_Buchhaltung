@@ -56,6 +56,7 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Seite „Grenzwerte je Jahr“ nach dem Mockup: Werte des Jahres mit Grundlage und Stand (Vorschlag/bestätigt/Einstellung), Bestätigen
   und Ändern mit optionaler Notiz (immer als neue Fassung), nächstes Jahr aus Vorjahr bzw. Vorlage anlegen, Protokoll aus der Kette der
   Fassungen. Prüfung der Werte (Prozent 0–100, Beträge > 0, Ampel gelb ≤ rot); Änderungen zusätzlich im allgemeinen Protokoll.
+- Beschreibung der Schnittstelle, die DoubleOut für das Abholen der Rechnungen bauen muss: `docs/schnittstelle-doubleout.md`.
 ### Geändert
 - Veröffentlichen legt von SkiaSharp nur die Linux-x64-Bibliothek bei (ca. 20 statt 446 MB), wie DoubleOut.
 - Rechnungsnummern im Verwendungszweck werden auch ohne „RE-“ und in Kleinbuchstaben erkannt.
