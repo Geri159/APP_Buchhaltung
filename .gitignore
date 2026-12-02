@@ -1,0 +1,50 @@
+# =========================================
+#  .gitignore – Software-Projekte
+#  (nicht benötigte Abschnitte dürfen bleiben)
+# =========================================
+
+# ---------- Editoren ----------
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+
+# ---------- Visual Studio / C# ----------
+.vs/
+bin/
+obj/
+*.user
+*.suo
+TestResults/
+
+# ---------- Node.js / Web ----------
+node_modules/
+dist/
+.cache/
+npm-debug.log*
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# ---------- PlatformIO ----------
+.pio/
+
+# ---------- Build allgemein ----------
+build/
+out/
+*.log
+
+# ---------- Geheimnisse (nie einchecken!) ----------
+.env
+*.key
+secrets.*
+
+# ---------- Betriebssystem ----------
+Thumbs.db
+desktop.ini
+.DS_Store
