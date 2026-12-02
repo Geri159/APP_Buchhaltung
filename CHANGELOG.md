@@ -22,6 +22,10 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Protokoll aller Änderungen, Einstellungen als Schlüssel/Wert.
 - App-Rahmen mit Kopf und Menü nach dem Mockup, Seiten Rechnungen und Arbeitszeit.
 - Installationsanleitung `docs/installation.md` (Test-VPS und eigener Server).
+- Anmeldung mit Passwort und Pflicht zum 2. Faktor (Authenticator-App, QR-Code beim Einrichten), 10 Wiederherstellungscodes,
+  Sperre nach 5 Fehlversuchen für 15 Minuten, „Angemeldet bleiben“ und „Gerät 30 Tage vertrauen“, jede Anmeldung im Protokoll.
+  Seite „Mein Konto“ (Name, Passwort, neue Wiederherstellungscodes, 2. Faktor neu einrichten). Erster Benutzer und Notfall-Zurücksetzen
+  über `Erstbenutzer__*` in der Umgebungsdatei. Alle Seiten, PDFs und Exporte nur noch angemeldet.
 ### Geändert
 - Veröffentlichen legt von SkiaSharp nur die Linux-x64-Bibliothek bei (ca. 20 statt 446 MB), wie DoubleOut.
 - Datenbankverbindung ohne automatische Wiederholung, weil die Dienste eigene Transaktionen verwenden.

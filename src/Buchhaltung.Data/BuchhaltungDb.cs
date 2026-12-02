@@ -1,10 +1,11 @@
 using Buchhaltung.Data.Entities;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Buchhaltung.Data;
 
-/// <summary>Datenbank der Buchhaltung. Zugriff nur über EF Core.</summary>
-public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : DbContext(options)
+/// <summary>Datenbank der Buchhaltung. Zugriff nur über EF Core. Die Benutzer (Identity) liegen in den Tabellen <c>Benutzer*</c>.</summary>
+public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : IdentityDbContext<Benutzer>(options)
 {
     public const string Migrationstabelle = "__Migrationen";
 
@@ -18,6 +19,20 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : DbC
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        base.OnModelCreating(b);
+        b.Entity<Benutzer>(e =>
+        {
+            e.ToTable("Benutzer");
+            e.Property(x => x.Anzeigename).HasMaxLength(100);
+        });
+        b.Entity<Microsoft.AspNetCore.Identity.IdentityRole>().ToTable("BenutzerRollen");
+        b.Entity<Microsoft.AspNetCore.Identity.IdentityUserRole<string>>().ToTable("BenutzerRollenZuordnung");
+        b.Entity<Microsoft.AspNetCore.Identity.IdentityUserClaim<string>>().ToTable("BenutzerClaims");
+        b.Entity<Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>>().ToTable("BenutzerRollenClaims");
+        b.Entity<Microsoft.AspNetCore.Identity.IdentityUserLogin<string>>().ToTable("BenutzerLogins");
+        // Hier liegen Authenticator-Schlüssel und Wiederherstellungscodes.
+        b.Entity<Microsoft.AspNetCore.Identity.IdentityUserToken<string>>().ToTable("BenutzerTokens");
+
         b.Entity<GrenzwertEintrag>(e =>
         {
             e.ToTable("Grenzwerte");

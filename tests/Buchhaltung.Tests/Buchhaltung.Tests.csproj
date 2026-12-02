@@ -13,6 +13,7 @@
     <ProjectReference Include="..\..\src\Buchhaltung.Bankimport\Buchhaltung.Bankimport.csproj" />
     <ProjectReference Include="..\..\src\Buchhaltung.Engine\Buchhaltung.Engine.csproj" />
     <ProjectReference Include="..\..\src\Buchhaltung.Data\Buchhaltung.Data.csproj" />
+    <ProjectReference Include="..\..\src\Buchhaltung.Web\Buchhaltung.Web.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

@@ -1,0 +1,107 @@
+@page "/konto/zweiter-faktor"
+@attribute [Authorize(Policy = Anmeldung.NurAngemeldet)]
+@inject UserManager<Benutzer> Benutzerverwaltung
+@inject SignInManager<Benutzer> AnmeldeManager
+@inject Anmeldeprotokoll Protokoll
+@inject NavigationManager Navigation
+
+<PageTitle>2. Faktor einrichten · Buchhaltung</PageTitle>
+
+@if (_codes is not null)
+{
+    <div class="karte anm-karte anm-breit-karte">
+        <div><h1>Wiederherstellungscodes</h1><p class="gedimmt klein anm-unter">Der 2. Faktor ist eingerichtet. Diese 10 Codes jetzt ausdrucken oder sicher ablegen. Jeder gilt einmal, falls das Handy fehlt. Sie werden nur jetzt angezeigt.</p></div>
+        <ol class="anm-codes mono">
+            @foreach (var c in _codes)
+            {
+                <li>@c</li>
+            }
+        </ol>
+        <div class="knopfreihe">
+            <button class="knopf-rand" type="button" onclick="window.print()">Drucken</button>
+            <a class="knopf" href="/" data-enhance-nav="false">Weiter zur Buchhaltung</a>
+        </div>
+    </div>
+}
+else if (_user is not null)
+{
+    <EditForm class="karte anm-karte anm-breit-karte" Model="Eingabe" FormName="zweiter-faktor" OnValidSubmit="BestaetigenAsync" method="post">
+        <div><h1>2. Faktor einrichten</h1><p class="gedimmt klein anm-unter">Die Buchhaltung braucht bei jeder Anmeldung zusätzlich einen Code aus einer Authenticator-App (z. B. Microsoft Authenticator, Google Authenticator, Aegis, 2FAS).</p></div>
+        @if (_fehler is not null)
+        {
+            <div class="fehlerbox" role="alert">@_fehler</div>
+        }
+        <ol class="anm-schritte">
+            <li>App am Handy öffnen und „Konto hinzufügen“ wählen.</li>
+            <li>
+                Diesen QR-Code scannen:
+                <div class="anm-qr" aria-label="QR-Code für die Authenticator-App">@((MarkupString)_qr)</div>
+                <span class="gedimmt klein">Ohne Kamera den Schlüssel eintippen: <span class="mono anm-schluessel">@Gruppiert(_schluessel)</span></span>
+            </li>
+            <li>Den 6-stelligen Code aus der App hier eingeben:</li>
+        </ol>
+        <div class="feld"><label for="code">Code</label><InputText id="code" class="eingabe anm-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" @bind-Value="Eingabe.Code" required autofocus /></div>
+        <button class="knopf anm-breit" type="submit">Bestätigen</button>
+        <button class="link-knopf anm-links" type="submit" form="abmelden">Abmelden</button>
+    </EditForm>
+    <form id="abmelden" method="post" action="abmelden" hidden><AntiforgeryToken /></form>
+}
+
+@code {
+    private Benutzer? _user;
+    private string _schluessel = "";
+    private string _qr = "";
+    private string? _fehler;
+    private IReadOnlyList<string>? _codes;
+
+    [SupplyParameterFromForm] private Felder Eingabe { get; set; } = default!;
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Eingabe ??= new();
+        _user = await Benutzerverwaltung.GetUserAsync(HttpContext.User);
+        if (_user is null)
+        {
+            Navigation.NavigateTo("anmelden", forceLoad: true);
+            return;
+        }
+        if (_user.TwoFactorEnabled && HttpMethods.IsGet(HttpContext.Request.Method))
+        {
+            // Schon eingerichtet: Neu einrichten geht über „Mein Konto“ (mit Passwort).
+            Navigation.NavigateTo("konto", forceLoad: true);
+            return;
+        }
+        var schluessel = await Benutzerverwaltung.GetAuthenticatorKeyAsync(_user);
+        if (string.IsNullOrEmpty(schluessel))
+        {
+            await Benutzerverwaltung.ResetAuthenticatorKeyAsync(_user);
+            schluessel = await Benutzerverwaltung.GetAuthenticatorKeyAsync(_user);
+        }
+        _schluessel = schluessel!;
+        _qr = Authenticator.QrSvg(Authenticator.Adresse(_user.Email ?? _user.UserName!, _schluessel));
+    }
+
+    private async Task BestaetigenAsync()
+    {
+        if (_user is null) return;
+        var code = Eingabe.Code.Replace(" ", "").Replace("-", "");
+        var ok = await Benutzerverwaltung.VerifyTwoFactorTokenAsync(_user, Benutzerverwaltung.Options.Tokens.AuthenticatorTokenProvider, code);
+        if (!ok)
+        {
+            _fehler = "Der Code stimmt nicht. Achte darauf, dass die Uhr am Handy stimmt, und nimm den aktuellen Code.";
+            return;
+        }
+        await Benutzerverwaltung.SetTwoFactorEnabledAsync(_user, true);
+        _codes = (await Benutzerverwaltung.GenerateNewTwoFactorRecoveryCodesAsync(_user, 10))!.ToList();
+        await AnmeldeManager.RefreshSignInAsync(_user);
+        await Protokoll.SchreibenAsync(_user.UserName!, "2. Faktor eingerichtet", HttpContext, "10 Wiederherstellungscodes erzeugt");
+    }
+
+    private static string Gruppiert(string s) => string.Join(' ', s.Chunk(4).Select(c => new string(c))).ToLowerInvariant();
+
+    private sealed class Felder
+    {
+        [Required] public string Code { get; set; } = "";
+    }
+}

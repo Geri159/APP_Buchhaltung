@@ -1,0 +1,23 @@
+@inherits LayoutComponentBase
+@inject IServiceScopeFactory Bereiche
+
+@* Rahmen der Anmeldeseiten (Mockup Anmeldung): nur Kopf mit Marke, Karte in der Mitte. *@
+<div class="app schema-@_schema anm">
+    <header class="kopf">
+        <div class="marke"><span class="marke-zeichen" aria-hidden="true">B</span><span><b>Buchhaltung</b><small>Einnahmen-Ausgaben-Rechnung</small></span></div>
+    </header>
+    <main class="anm-mitte">
+        @Body
+    </main>
+    <p class="gedimmt klein anm-fuss">Nach @Anmeldung.Fehlversuche falschen Versuchen ist die Anmeldung @((int)Anmeldung.Sperre.TotalMinutes) Minuten gesperrt. Jede Anmeldung steht im Protokoll.</p>
+</div>
+
+@code {
+    private string _schema = "rot";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var bereich = Bereiche.CreateAsyncScope();
+        if (bereich.ServiceProvider.GetService<EinstellungDienst>() is { } e) _schema = await e.FarbschemaAsync();
+    }
+}

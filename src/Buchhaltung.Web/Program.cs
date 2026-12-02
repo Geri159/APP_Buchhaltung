@@ -2,6 +2,7 @@ using Buchhaltung.Data;
 using Buchhaltung.Data.Dienste;
 using Buchhaltung.Web.Components;
 using Buchhaltung.Web.Dienste;
+using Buchhaltung.Web.Sicherheit;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -19,6 +20,13 @@ if (!string.IsNullOrWhiteSpace(verbindung))
     builder.Services.AddScoped<KundenDienst>();
     builder.Services.AddScoped<RechnungDienst>();
     builder.Services.AddScoped<ArbeitszeitDienst>();
+    Anmeldung.Einrichten(builder.Services);
+}
+else
+{
+    // Ohne Datenbank gibt es keine Benutzer: nur die Hinweisseite, keine Daten.
+    builder.Services.AddCascadingAuthenticationState();
+    builder.Services.AddAuthorization();
 }
 builder.Services.AddSingleton(new Datenbankstand(!string.IsNullOrWhiteSpace(verbindung)));
 builder.Services.AddSingleton<IRechnungsPdf, RechnungPdf>();
@@ -32,6 +40,7 @@ if (!string.IsNullOrWhiteSpace(verbindung))
     // Migrationen beim Start einspielen. Deshalb nie lokal gegen die echte Datenbank starten.
     using var scope = app.Services.CreateScope();
     await scope.ServiceProvider.GetRequiredService<BuchhaltungDb>().Database.MigrateAsync();
+    await Anmeldung.ErstbenutzerAsync(scope.ServiceProvider, builder.Configuration, app.Logger);
 }
 
 if (!app.Environment.IsDevelopment())
@@ -40,9 +49,19 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+if (!string.IsNullOrWhiteSpace(verbindung))
+{
+    app.UseAuthentication();
+    app.UseAuthorization();
+}
 app.UseAntiforgery();
-app.MapStaticAssets();
-if (!string.IsNullOrWhiteSpace(verbindung)) Endpunkte.Abbilden(app);
+// CSS, Schrift und blazor.web.js braucht schon die Anmeldeseite.
+app.MapStaticAssets().AllowAnonymous();
+if (!string.IsNullOrWhiteSpace(verbindung))
+{
+    Endpunkte.Abbilden(app);
+    Anmeldung.Abbilden(app);
+}
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 app.Run();

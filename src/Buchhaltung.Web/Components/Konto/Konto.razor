@@ -1,0 +1,174 @@
+@page "/konto"
+@layout Layout.MainLayout
+@inject UserManager<Benutzer> Benutzerverwaltung
+@inject SignInManager<Benutzer> AnmeldeManager
+@inject Anmeldeprotokoll Protokoll
+@inject NavigationManager Navigation
+
+<PageTitle>Mein Konto · Buchhaltung</PageTitle>
+
+<div class="titelzeile">
+    <div>
+        <h1>Mein Konto</h1>
+        <p class="unter">@_user?.Email · Anmeldung mit Passwort und Code aus der Authenticator-App</p>
+    </div>
+</div>
+
+@if (_ok is not null)
+{
+    <div class="okbox" role="status">@_ok</div>
+}
+@if (_fehler is not null)
+{
+    <div class="fehlerbox" role="alert">@_fehler</div>
+}
+@if (_codes is not null)
+{
+    <div class="karte konto-karte">
+        <h2>Neue Wiederherstellungscodes</h2>
+        <p class="gedimmt klein">Die alten Codes gelten nicht mehr. Diese 10 Codes jetzt ausdrucken oder sicher ablegen. Sie werden nur jetzt angezeigt.</p>
+        <ol class="anm-codes mono">
+            @foreach (var c in _codes)
+            {
+                <li>@c</li>
+            }
+        </ol>
+        <div class="knopfreihe"><button class="knopf-rand" type="button" onclick="window.print()">Drucken</button></div>
+    </div>
+}
+
+<div class="konto-raster">
+    <EditForm class="karte konto-karte" Model="Name" FormName="name" OnValidSubmit="NameAsync" method="post">
+        <h2>Name</h2>
+        <p class="gedimmt klein">So steht es im Protokoll und oben rechts.</p>
+        <div class="feld"><label for="anzeigename">Anzeigename</label><InputText id="anzeigename" class="eingabe" maxlength="100" @bind-Value="Name.Anzeigename" /></div>
+        <div class="knopfreihe"><button class="knopf" type="submit">Speichern</button></div>
+    </EditForm>
+
+    <EditForm class="karte konto-karte" Model="Passwort" FormName="passwort" OnValidSubmit="PasswortAsync" method="post">
+        <h2>Passwort ändern</h2>
+        <p class="gedimmt klein">Mindestens @Anmeldung.Mindestlaenge Zeichen. Ein langer Satz ist sicherer als Sonderzeichen.</p>
+        <div class="feld"><label for="alt">Bisheriges Passwort</label><InputText id="alt" class="eingabe" type="password" autocomplete="current-password" @bind-Value="Passwort.Alt" required /></div>
+        <div class="feld"><label for="neu">Neues Passwort</label><InputText id="neu" class="eingabe" type="password" autocomplete="new-password" @bind-Value="Passwort.Neu" required /></div>
+        <div class="feld"><label for="wiederholt">Neues Passwort wiederholen</label><InputText id="wiederholt" class="eingabe" type="password" autocomplete="new-password" @bind-Value="Passwort.Wiederholt" required /></div>
+        <div class="knopfreihe"><button class="knopf" type="submit">Passwort ändern</button></div>
+    </EditForm>
+
+    <div class="karte konto-karte">
+        <h2>2. Faktor</h2>
+        <div class="konto-zeile"><span>Bestätigungscode (Authenticator-App)</span><span class="plakette ok">eingerichtet</span></div>
+        <div class="konto-zeile"><span>Unbenutzte Wiederherstellungscodes</span><b>@_uebrig</b></div>
+        <EditForm Model="Codes" FormName="codes" OnValidSubmit="CodesAsync" method="post" class="konto-teil">
+            <div class="feld"><label for="pw-codes">Passwort zur Bestätigung</label><InputText id="pw-codes" class="eingabe" type="password" autocomplete="current-password" @bind-Value="Codes.Passwort" required /></div>
+            <div class="knopfreihe"><button class="knopf-rand" type="submit">Wiederherstellungscodes neu erzeugen</button></div>
+        </EditForm>
+        <EditForm Model="Neu" FormName="neu" OnValidSubmit="NeuEinrichtenAsync" method="post" class="konto-teil">
+            <p class="gedimmt klein">Neues Handy? Danach gilt nur noch die neu eingerichtete App.</p>
+            <div class="feld"><label for="pw-neu">Passwort zur Bestätigung</label><InputText id="pw-neu" class="eingabe" type="password" autocomplete="current-password" @bind-Value="Neu.Passwort" required /></div>
+            <div class="knopfreihe"><button class="knopf-rand" type="submit">2. Faktor neu einrichten</button></div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    private Benutzer? _user;
+    private int _uebrig;
+    private string? _ok;
+    private string? _fehler;
+    private IReadOnlyList<string>? _codes;
+
+    [SupplyParameterFromForm(FormName = "name")] private NameFelder Name { get; set; } = default!;
+    [SupplyParameterFromForm(FormName = "passwort")] private PasswortFelder Passwort { get; set; } = default!;
+    [SupplyParameterFromForm(FormName = "codes")] private Bestaetigung Codes { get; set; } = default!;
+    [SupplyParameterFromForm(FormName = "neu")] private Bestaetigung Neu { get; set; } = default!;
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Name ??= new(); Passwort ??= new(); Codes ??= new(); Neu ??= new();
+        _user = await Benutzerverwaltung.GetUserAsync(HttpContext.User);
+        if (_user is null)
+        {
+            Navigation.NavigateTo("anmelden", forceLoad: true);
+            return;
+        }
+        if (HttpMethods.IsGet(HttpContext.Request.Method)) Name.Anzeigename = _user.Anzeigename;
+        _uebrig = await Benutzerverwaltung.CountRecoveryCodesAsync(_user);
+    }
+
+    private async Task NameAsync()
+    {
+        if (_user is null) return;
+        var neu = string.IsNullOrWhiteSpace(Name.Anzeigename) ? null : Name.Anzeigename.Trim();
+        var alt = _user.Anzeigename;
+        _user.Anzeigename = neu;
+        await Benutzerverwaltung.UpdateAsync(_user);
+        await AnmeldeManager.RefreshSignInAsync(_user);
+        await Protokoll.SchreibenAsync(_user.UserName!, "Anzeigename geändert", HttpContext, $"{alt ?? "(leer)"} → {neu ?? "(leer)"}");
+        _ok = "Name gespeichert. Oben rechts erscheint er beim nächsten Seitenwechsel.";
+    }
+
+    private async Task PasswortAsync()
+    {
+        if (_user is null) return;
+        if (Passwort.Neu != Passwort.Wiederholt)
+        {
+            _fehler = "Die beiden neuen Passwörter sind nicht gleich.";
+            return;
+        }
+        var r = await Benutzerverwaltung.ChangePasswordAsync(_user, Passwort.Alt, Passwort.Neu);
+        if (!r.Succeeded)
+        {
+            _fehler = string.Join(" ", r.Errors.Select(Fehlertexte.Text));
+            return;
+        }
+        // Neuer Sicherheitsstempel: andere Geräte und offene Fenster sind abgemeldet, dieses bleibt angemeldet.
+        await AnmeldeManager.RefreshSignInAsync(_user);
+        await Protokoll.SchreibenAsync(_user.UserName!, "Passwort geändert", HttpContext);
+        Passwort = new();
+        _ok = "Passwort geändert. Andere Geräte sind jetzt abgemeldet.";
+    }
+
+    private async Task CodesAsync()
+    {
+        if (_user is null || !await PasswortStimmt(Codes.Passwort)) return;
+        _codes = (await Benutzerverwaltung.GenerateNewTwoFactorRecoveryCodesAsync(_user, 10))!.ToList();
+        _uebrig = _codes.Count;
+        await Protokoll.SchreibenAsync(_user.UserName!, "Wiederherstellungscodes neu erzeugt", HttpContext);
+    }
+
+    private async Task NeuEinrichtenAsync()
+    {
+        if (_user is null || !await PasswortStimmt(Neu.Passwort)) return;
+        await Benutzerverwaltung.SetTwoFactorEnabledAsync(_user, false);
+        await Benutzerverwaltung.ResetAuthenticatorKeyAsync(_user);
+        await AnmeldeManager.RefreshSignInAsync(_user);
+        await Protokoll.SchreibenAsync(_user.UserName!, "2. Faktor zurückgesetzt", HttpContext, "wird neu eingerichtet");
+        Navigation.NavigateTo("konto/zweiter-faktor", forceLoad: true);
+    }
+
+    private async Task<bool> PasswortStimmt(string passwort)
+    {
+        if (await Benutzerverwaltung.CheckPasswordAsync(_user!, passwort)) return true;
+        _fehler = "Das Passwort stimmt nicht.";
+        await Protokoll.SchreibenAsync(_user!.UserName!, "Passwort zur Bestätigung falsch", HttpContext);
+        return false;
+    }
+
+    private sealed class NameFelder
+    {
+        public string? Anzeigename { get; set; }
+    }
+
+    private sealed class PasswortFelder
+    {
+        [Required] public string Alt { get; set; } = "";
+        [Required] public string Neu { get; set; } = "";
+        [Required] public string Wiederholt { get; set; } = "";
+    }
+
+    private sealed class Bestaetigung
+    {
+        [Required] public string Passwort { get; set; } = "";
+    }
+}

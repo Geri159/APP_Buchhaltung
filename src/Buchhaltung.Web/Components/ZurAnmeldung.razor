@@ -1,0 +1,6 @@
+@inject NavigationManager Navigation
+
+@code {
+    // Nur in einer offenen Verbindung nötig (z. B. Anmeldung abgelaufen): ganz neu laden, dann leitet der Server zur Anmeldung.
+    protected override void OnInitialized() => Navigation.NavigateTo("anmelden?returnUrl=" + Uri.EscapeDataString(Navigation.ToBaseRelativePath(Navigation.Uri)), forceLoad: true);
+}

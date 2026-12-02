@@ -1,4 +1,6 @@
+using Buchhaltung.Web.Sicherheit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 
 namespace Buchhaltung.Web.Components;
 
@@ -12,8 +14,11 @@ public abstract class Seite : ComponentBase
     [Inject] protected Datenbankstand Datenbank { get; set; } = default!;
     [Inject] protected TimeProvider Zeit { get; set; } = default!;
 
-    /// <summary>Wer handelt (für das Protokoll). Bis die Anmeldung steht, ein fester Name.</summary>
-    protected const string Benutzer = "Benutzer";
+    [CascadingParameter] private Task<AuthenticationState>? Anmeldestand { get; set; }
+
+    /// <summary>Wer handelt (für das Protokoll): Anzeigename des angemeldeten Benutzers.</summary>
+    protected string Benutzer =>
+        Anmeldestand is { IsCompletedSuccessfully: true } t ? Anmeldung.Name(t.Result.User) : "?";
 
     protected string? Fehler { get; set; }
 
