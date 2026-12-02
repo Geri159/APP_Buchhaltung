@@ -49,6 +49,10 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
   Grenzwerten). Download als CSV, Excel (eigene .xlsx-Erzeugung ohne fremde Bibliothek) und Paket für die Steuerberatung (ZIP mit Excel,
   CSV-Listen, allen Belegen des Jahres und Pruefsummen.txt; jeder Beleg wird beim Einpacken geprüft).
 - Menü um Anlagen und Auswertungen ergänzt, Startseite mit Kacheln zu allen Seiten.
+- Übersicht nach dem Mockup: SVS- und Kleinunternehmer-Ampel mit Hochrechnung bis 31.12. (bisher + offene Rechnungen − erkannte
+  wiederkehrende Ausgaben, keine lineare Hochrechnung), Balken mit Grenze, Kennzahlen Einnahmen/Ausgaben/AfA/Gewinn, „Zu erledigen“
+  (Bankbuchungen ohne Zuordnung, Ausgaben ohne Beleg, überfällige Rechnungen, unbestätigte Grenzwerte) und die letzten Buchungen.
+  Wiederkehrende Ausgaben erkennt der Rechenkern aus den Zahlungen der letzten 13 Monate (monatlich, vierteljährlich, halb- und ganzjährlich).
 ### Geändert
 - Veröffentlichen legt von SkiaSharp nur die Linux-x64-Bibliothek bei (ca. 20 statt 446 MB), wie DoubleOut.
 - Rechnungsnummern im Verwendungszweck werden auch ohne „RE-“ und in Kleinbuchstaben erkannt.
