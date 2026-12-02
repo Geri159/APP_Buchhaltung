@@ -21,13 +21,16 @@ public sealed record Zuordnungsvorschlag(Vorschlagsart Art, IReadOnlyList<string
 /// <summary>Schlägt vor, wozu eine Bankbuchung gehört.</summary>
 public static partial class Zuordnung
 {
-    /// <summary>Rechnungsnummern wie „2027-0011“ (DoubleOut: Jahr-laufende Nummer).</summary>
-    [GeneratedRegex(@"\b(20\d{2})-(\d{4})\b")]
+    /// <summary>
+    /// Rechnungsnummern wie „2027-0011“ (DoubleOut: Jahr-laufende Nummer) und „RE-2027-0001“ (eigene Rechnungen der Buchhaltung).
+    /// Die Vorsilbe gehört zur Nummer, damit „RE-2027-0001“ nicht mit der DoubleOut-Rechnung „2027-0001“ verwechselt wird.
+    /// </summary>
+    [GeneratedRegex(@"\b(?:RE-)?(20\d{2})-(\d{4,})\b", RegexOptions.IgnoreCase)]
     private static partial Regex Rechnungsnummer();
 
     /// <summary>Rechnungsnummern im Verwendungszweck und in der Referenz.</summary>
     public static IReadOnlyList<string> NummernIn(Bankbuchung b) =>
-        Rechnungsnummer().Matches($"{b.Verwendungszweck} {b.Referenz}").Select(m => m.Value).Distinct().ToList();
+        Rechnungsnummer().Matches($"{b.Verwendungszweck} {b.Referenz}").Select(m => m.Value.ToUpperInvariant()).Distinct().ToList();
 
     /// <param name="offene">Offene Rechnungen (Einnahmen ohne Zahlungsdatum).</param>
     /// <param name="fruehereKategorien">Gegenpartei → zuletzt bestätigte Kategorie (lernt aus Geris Bestätigungen).</param>

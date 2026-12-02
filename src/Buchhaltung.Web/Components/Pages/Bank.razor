@@ -1,0 +1,324 @@
+@page "/bank"
+@inherits Seite
+
+<PageTitle>Bankabgleich · Buchhaltung</PageTitle>
+
+<div class="titelzeile">
+    <div>
+        <h1>Bankabgleich</h1>
+        <p class="unter">Kontoauszug einlesen, das Programm schlägt eine Zuordnung vor, du bestätigst</p>
+    </div>
+    <label class="knopf datei-knopf">
+        Kontoauszug einlesen (CAMT.053)
+        <InputFile @key="_dateiSchluessel" OnChange="Einlesen" accept=".xml,application/xml,text/xml" disabled="@_liest" />
+    </label>
+</div>
+
+@if (Fehler is not null)
+{
+    <div class="fehlerbox" role="alert" style="margin-bottom:16px">@Fehler</div>
+}
+@if (_ergebnis is { } erg)
+{
+    <div class="okbox" role="status" style="margin-bottom:16px">
+        Eingelesen: @erg.Neu neue Buchungen@(erg.Doppelt > 0 ? $", {erg.Doppelt} schon vorhanden" : "")@(erg.Vorgemerkt > 0 ? $", {erg.Vorgemerkt} vorgemerkte ausgelassen (kommen mit dem nächsten Auszug)" : "").
+        @if (erg.Hinweise.Count > 0)
+        {
+            <ul class="meldungen" style="margin-top:6px">@foreach (var h in erg.Hinweise) { <li>@h</li> }</ul>
+        }
+    </div>
+}
+
+<section class="karte" style="display:flex;flex-direction:column;gap:14px;margin-bottom:20px" aria-labelledby="auszug-titel">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px">
+        <h2 id="auszug-titel" style="margin:0;font-size:17px">Letzter Auszug</h2>
+        @if (_auszug is { } a)
+        {
+            <span class="mono gedimmt">@a.Dateiname · Konto ··· @(a.Iban.Length > 4 ? a.Iban[^4..] : a.Iban)@(a.Bis is { } bis ? $" · bis {bis:dd.MM.yyyy}" : "")</span>
+        }
+    </div>
+    @if (_auszug is null)
+    {
+        <p class="gedimmt" style="margin:0">Noch kein Kontoauszug eingelesen. Im Online-Banking (George: Konto → Umsätze → Export) „CAMT.053“ wählen und die XML-Datei hier einlesen.</p>
+    }
+    else
+    {
+        <div class="statistik">
+            <div><span class="gedimmt klein">Buchungen</span><b>@_stand.Gesamt</b></div>
+            <div><span class="gedimmt klein">bestätigt</span><b class="plus">@_stand.Bestaetigt</b></div>
+            <div><span class="gedimmt klein">zu bestätigen</span><b style="color:#ffcf4d">@_stand.Offen</b></div>
+            <div><span class="gedimmt klein">schon eingelesen</span><b class="gedimmt">@_auszugDoppelt</b></div>
+        </div>
+        @if (_auszug.SaldoStimmt == false)
+        {
+            <div class="hinweis warn">Anfangssaldo + Buchungen ergibt nicht den Endsaldo. Der Auszug ist vermutlich unvollständig exportiert.</div>
+        }
+    }
+</section>
+
+<section style="display:flex;flex-direction:column;gap:12px" aria-labelledby="vorschlag-titel">
+    <h2 id="vorschlag-titel" style="margin:0;font-size:17px">Vorschläge zum Bestätigen</h2>
+    @if (_zeilen is null)
+    {
+        <p class="gedimmt">Wird geladen.</p>
+    }
+    else if (_zeilen.Count == 0)
+    {
+        <p class="gedimmt">Nichts zu bestätigen.</p>
+    }
+    @foreach (var z in _zeilen ?? [])
+    {
+        var u = z.Umsatz;
+        var offen = u.Stand == Bankstand.Offen;
+        <div class="posten @(offen ? "" : "erledigt")">
+            <div style="min-width:0">
+                <div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><span class="gedimmt">@u.Buchungsdatum.ToString("dd.MM.")</span><b class="@(u.Betrag > 0 ? "plus" : "minus")" style="font-variant-numeric:tabular-nums">@(u.Betrag > 0 ? "+" : "−")@Eingabe.Betrag(Math.Abs(u.Betrag))</b></div>
+                <div style="overflow-wrap:anywhere">@(u.Gegenpartei ?? "(ohne Namen)")</div>
+                <div class="mono gedimmt" style="overflow-wrap:anywhere">@u.Verwendungszweck</div>
+            </div>
+            <div style="min-width:0">
+                @if (offen && z.Vorschlag is { } v)
+                {
+                    <div class="gedimmt klein">Vorschlag</div>
+                    <div style="font-weight:600">@v.Text</div>
+                    <div class="gedimmt klein">@v.Grund</div>
+                }
+                else
+                {
+                    <div class="gedimmt klein">Zugeordnet</div>
+                    <div style="font-weight:600">@Zuordnungstext(u)</div>
+                    <div class="gedimmt klein">@u.BestaetigtVon · @(u.BestaetigtAmUtc is { } t ? Ortszeit.AusUtc(t).ToString("dd.MM. HH:mm") : "")</div>
+                }
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center">
+                @if (offen)
+                {
+                    <button class="knopf-rand" type="button" @onclick="() => AendernOeffnen(z)">Ändern</button>
+                    @if (z.Vorschlag is { Art: not Buchhaltung.Engine.Bank.Vorschlagsart.Keiner } vs)
+                    {
+                        <button class="knopf" type="button" @onclick="() => VorschlagBestaetigen(z)">Bestätigen</button>
+                    }
+                }
+                else
+                {
+                    <span class="plakette ok">bestätigt</span>
+                    <button class="knopf-rand" type="button" @onclick="() => Rueckgaengig(u.Id)">Rückgängig</button>
+                }
+            </div>
+            @if (_aendern?.Umsatz.Id == u.Id)
+            {
+                <div class="posten-aendern">
+                    <div class="feld">
+                        <label for="z-art-@u.Id">Zuordnen als</label>
+                        <select id="z-art-@u.Id" class="eingabe" @bind="_art">
+                            @if (u.Betrag > 0)
+                            {
+                                <option value="rechnungen">Zahlung offener Rechnungen</option>
+                            }
+                            else
+                            {
+                                <option value="neu">neue Ausgabe</option>
+                                <option value="vorhanden">schon erfasste Ausgabe</option>
+                            }
+                            <option value="privat">privat (@(u.Betrag > 0 ? "Einlage" : "Entnahme"))</option>
+                            <option value="ignorieren">nicht betrieblich / Umbuchung</option>
+                        </select>
+                    </div>
+                    @if (_art == "rechnungen")
+                    {
+                        <div class="feld">
+                            <span class="gedimmt klein">Offene Rechnungen (Betrag der Bank: @Eingabe.Betrag(u.Betrag) €)</span>
+                            @foreach (var r in _offene)
+                            {
+                                <label class="anm-haken"><input type="checkbox" checked="@_gewaehlt.Contains(r.Beleg)" @onchange="e => Umschalten(r.Beleg, e)" /> <span class="mono">@r.Beleg</span> · @Eingabe.Betrag(r.Betrag) € · @r.Rechnungsdatum.ToString("dd.MM.yyyy")</label>
+                            }
+                            @if (_offene.Count == 0)
+                            {
+                                <span class="gedimmt">Keine offenen Rechnungen.</span>
+                            }
+                            else
+                            {
+                                <span class="gedimmt klein">Gewählt: @Eingabe.Betrag(_offene.Where(r => _gewaehlt.Contains(r.Beleg)).Sum(r => r.Betrag)) €</span>
+                            }
+                        </div>
+                    }
+                    else if (_art == "neu")
+                    {
+                        <div class="zwei">
+                            <div class="feld"><label for="z-text-@u.Id">Lieferant / Text</label><input id="z-text-@u.Id" class="eingabe" @bind="_text" /></div>
+                            <div class="feld">
+                                <label for="z-kat-@u.Id">Kategorie</label>
+                                <select id="z-kat-@u.Id" class="eingabe" @bind="_kategorie">
+                                    @foreach (var k in Buchhaltung.Engine.Ea.Ausgabekategorien.Alle)
+                                    {
+                                        <option value="@k">@k</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        @if (_gwg is { } g && -u.Betrag > g)
+                        {
+                            <div class="hinweis info">Über der GWG-Grenze von @Eingabe.Betrag(g) €: wird ein Anlagegut.</div>
+                            <div class="feld"><label for="z-nd-@u.Id">Nutzungsdauer (Jahre)</label><input id="z-nd-@u.Id" class="eingabe" type="number" min="1" max="50" @bind="_nutzungsdauer" /></div>
+                        }
+                        <span class="gedimmt klein">Den Beleg danach auf der Seite Ausgaben nachreichen.</span>
+                    }
+                    else if (_art == "vorhanden")
+                    {
+                        <div class="feld">
+                            <label for="z-ausg-@u.Id">Ausgabe (gleicher Betrag, noch nicht abgeglichen)</label>
+                            <select id="z-ausg-@u.Id" class="eingabe" @bind="_ausgabeId">
+                                <option value="0">– wählen –</option>
+                                @foreach (var fa in _freieAusgaben)
+                                {
+                                    <option value="@fa.Buchung.Id">@fa.Buchung.Bezahlt.ToString("dd.MM.yyyy") · @fa.Buchung.Text · @Eingabe.Betrag(fa.Buchung.Betrag) €</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    <div class="knopfreihe">
+                        <button class="knopf" type="button" @onclick="AendernBestaetigen">Bestätigen</button>
+                        <button class="knopf-rand" type="button" @onclick="() => _aendern = null">Abbrechen</button>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</section>
+<p class="gedimmt klein" style="margin:16px 0 0">Zuordnung über die Rechnungsnummer im Verwendungszweck (RE-… bei eigenen Rechnungen, 2027-… bei DoubleOut), sonst über Betrag, Empfänger und frühere Zuordnungen. Eine schon eingelesene Buchung wird kein zweites Mal übernommen. Rückgängig bucht einen Gegenbetrag, gelöscht wird nichts. CSV kommt dazu, sobald ein Beispiel-Export des Geschäftskontos vorliegt.</p>
+
+@code {
+    private List<Bankzeile>? _zeilen;
+    private Buchhaltung.Data.Entities.Kontoauszug? _auszug;
+    private (int Gesamt, int Bestaetigt, int Offen) _stand;
+    private int _auszugDoppelt;
+    private Einleseergebnis? _ergebnis;
+    private bool _liest;
+    private int _dateiSchluessel;
+
+    private Bankzeile? _aendern;
+    private string _art = "";
+    private List<Buchhaltung.Engine.Ea.Einnahme> _offene = [];
+    private HashSet<string> _gewaehlt = [];
+    private List<Ausgabezeile> _freieAusgaben = [];
+    private string? _text;
+    private string _kategorie = Buchhaltung.Engine.Ea.Ausgabekategorien.Alle[0];
+    private int? _nutzungsdauer = 3;
+    private int _ausgabeId;
+    private decimal? _gwg;
+
+    protected override Task OnInitializedAsync() => Laden();
+
+    private async Task Laden()
+    {
+        await Mit<BankDienst>(async d =>
+        {
+            _zeilen = await d.ZeilenAsync();
+            _auszug = await d.LetzterAuszugAsync();
+            _stand = await d.StandAsync(_auszug?.BelegId);
+        });
+        _auszugDoppelt = _auszug?.Doppelt ?? 0;
+    }
+
+    private static string Zuordnungstext(Bankumsatz u) => u.Zuordnung switch
+    {
+        Bankzuordnung.Rechnung or Bankzuordnung.DoubleOut => $"Zahlung {u.Bezug}",
+        Bankzuordnung.Ausgabe => $"Ausgabe „{u.Bezug}“",
+        Bankzuordnung.Privat => $"privat ({u.Bezug})",
+        Bankzuordnung.Ignoriert => u.Bezug ?? "ignoriert",
+        _ => "–",
+    };
+
+    private async Task Einlesen(InputFileChangeEventArgs e)
+    {
+        Fehler = null;
+        _ergebnis = null;
+        if (e.File.Size > BankDienst.HoechstGroesse)
+        {
+            Fehler = "Der Kontoauszug darf höchstens 20 MB groß sein.";
+            return;
+        }
+        _liest = true;
+        try
+        {
+            using var puffer = new MemoryStream();
+            await e.File.OpenReadStream(BankDienst.HoechstGroesse).CopyToAsync(puffer);
+            var inhalt = puffer.ToArray();
+            await Versuchen(async () => _ergebnis = await Mit<BankDienst, Einleseergebnis>(d => d.EinlesenAsync(inhalt, e.File.Name, Benutzer)));
+        }
+        finally
+        {
+            _liest = false;
+            _dateiSchluessel++;
+        }
+        await Laden();
+    }
+
+    private async Task VorschlagBestaetigen(Bankzeile z)
+    {
+        if (z.Vorschlag is not { } v) return;
+        Bankentscheidung? e = v switch
+        {
+            { Art: Buchhaltung.Engine.Bank.Vorschlagsart.Rechnung } => new Bankentscheidung.Rechnungen(v.Rechnungen),
+            { AusgabeId: { } ausgabe } => new Bankentscheidung.VorhandeneAusgabe(ausgabe),
+            { Kategorie: { } k } => new Bankentscheidung.NeueAusgabe(z.Umsatz.Gegenpartei ?? z.Umsatz.Verwendungszweck, k),
+            _ => null,
+        };
+        if (e is null) return;
+        var id = z.Umsatz.Id;
+        if (await Versuchen(() => Mit<BankDienst>(d => d.BestaetigenAsync(id, e, Benutzer)))) await Laden();
+        else if (Fehler?.Contains("GWG") == true) await AendernOeffnen(z);
+    }
+
+    private async Task AendernOeffnen(Bankzeile z)
+    {
+        Fehler = null;
+        _aendern = z;
+        var u = z.Umsatz;
+        _art = u.Betrag > 0 ? "rechnungen" : z.Vorschlag?.AusgabeId is not null ? "vorhanden" : "neu";
+        _gewaehlt = (z.Vorschlag?.Rechnungen ?? []).ToHashSet();
+        _text = u.Gegenpartei ?? u.Verwendungszweck;
+        _kategorie = z.Vorschlag?.Kategorie ?? Buchhaltung.Engine.Ea.Ausgabekategorien.Alle[0];
+        _ausgabeId = z.Vorschlag?.AusgabeId ?? 0;
+        _nutzungsdauer = 3;
+        _offene = (await Mit<EinnahmenDienst, List<Buchhaltung.Engine.Ea.Einnahme>>(d => d.OffeneAsync())).OrderBy(r => r.Rechnungsdatum).ToList();
+        var jahr = u.Buchungsdatum.Year;
+        _freieAusgaben = (await Mit<AusgabenDienst, List<Ausgabezeile>>(d => d.ListeAsync(jahr)))
+            .Where(a => a.Buchung.Zahlungsweg == Zahlungsweg.Bank && a.Buchung.Bankschluessel is null && a.Buchung.Betrag == -u.Betrag && !a.IstGegenbuchung).ToList();
+        await Versuchen(async () => _gwg = await Mit<AusgabenDienst, decimal>(d => d.GwgGrenzeAsync(jahr, Benutzer)));
+    }
+
+    private void Umschalten(string nummer, ChangeEventArgs e)
+    {
+        if (e.Value is true) _gewaehlt.Add(nummer); else _gewaehlt.Remove(nummer);
+    }
+
+    private async Task AendernBestaetigen()
+    {
+        if (_aendern is null) return;
+        var u = _aendern.Umsatz;
+        Bankentscheidung? e = _art switch
+        {
+            "rechnungen" => new Bankentscheidung.Rechnungen(_offene.Select(r => r.Beleg).Where(_gewaehlt.Contains).ToList()),
+            "neu" => new Bankentscheidung.NeueAusgabe(_text ?? "", _kategorie, _gwg is { } g && -u.Betrag > g ? _nutzungsdauer : null),
+            "vorhanden" when _ausgabeId > 0 => new Bankentscheidung.VorhandeneAusgabe(_ausgabeId),
+            "privat" => new Bankentscheidung.Privat(),
+            "ignorieren" => new Bankentscheidung.Ignorieren(),
+            _ => null,
+        };
+        if (e is null)
+        {
+            Fehler = "Bitte eine Ausgabe wählen.";
+            return;
+        }
+        var id = u.Id;
+        if (!await Versuchen(() => Mit<BankDienst>(d => d.BestaetigenAsync(id, e, Benutzer)))) return;
+        _aendern = null;
+        await Laden();
+    }
+
+    private async Task Rueckgaengig(int id)
+    {
+        if (await Versuchen(() => Mit<BankDienst>(d => d.RueckgaengigAsync(id, Benutzer)))) await Laden();
+    }
+}

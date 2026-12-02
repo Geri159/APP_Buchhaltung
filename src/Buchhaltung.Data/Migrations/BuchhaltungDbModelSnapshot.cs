@@ -155,6 +155,106 @@ namespace Buchhaltung.Data.Migrations
                     b.ToTable("Ausgaben", (string)null);
                 });
 
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Bankumsatz", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AusgabeId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("AusgabeNeu")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime?>("BestaetigtAmUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("BestaetigtVon")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<decimal>("Betrag")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Bezug")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<DateOnly>("Buchungsdatum")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("Gebucht")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("GegenIban")
+                        .HasMaxLength(34)
+                        .HasColumnType("varchar(34)");
+
+                    b.Property<string>("Gegenpartei")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("Iban")
+                        .IsRequired()
+                        .HasMaxLength(34)
+                        .HasColumnType("varchar(34)");
+
+                    b.Property<int>("KontoauszugId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Referenz")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("Schluessel")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Stand")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<bool>("Storno")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateOnly?>("Valuta")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Verwendungszweck")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<string>("Waehrung")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<string>("Zuordnung")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AusgabeId");
+
+                    b.HasIndex("Buchungsdatum");
+
+                    b.HasIndex("KontoauszugId");
+
+                    b.HasIndex("Schluessel")
+                        .IsUnique();
+
+                    b.ToTable("Bankumsaetze", (string)null);
+                });
+
             modelBuilder.Entity("Buchhaltung.Data.Entities.Beleg", b =>
                 {
                     b.Property<int>("Id")
@@ -300,6 +400,178 @@ namespace Buchhaltung.Data.Migrations
                     b.ToTable("Bilder", (string)null);
                 });
 
+            modelBuilder.Entity("Buchhaltung.Data.Entities.DoubleOutImportlauf", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Abweichungen")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Dateiname")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("Gelesen")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Meldungen")
+                        .HasMaxLength(8000)
+                        .HasColumnType("varchar(8000)");
+
+                    b.Property<int>("Neu")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Unveraendert")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Von")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<int>("ZahlungErgaenzt")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ZeitUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DoubleOutImporte", (string)null);
+                });
+
+            modelBuilder.Entity("Buchhaltung.Data.Entities.DoubleOutRechnungseintrag", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AktualisiertAmUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Art")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<decimal>("Brutto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly>("Datum")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("ImportiertAmUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Kunde")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int?>("KundeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Land")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("varchar(2)");
+
+                    b.Property<string>("Leistung")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<DateOnly>("LeistungBis")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("LeistungVon")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Netto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Nummer")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("Stand")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<string>("Steuerfall")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)");
+
+                    b.Property<string>("Uid")
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<decimal>("Umsatzsteuer")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KundeId");
+
+                    b.HasIndex("Nummer")
+                        .IsUnique();
+
+                    b.ToTable("DoubleOutRechnungen", (string)null);
+                });
+
+            modelBuilder.Entity("Buchhaltung.Data.Entities.DoubleOutZahlung", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AngelegtAmUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("AngelegtVon")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<decimal>("Betrag")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly>("Datum")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Nummer")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("Quelle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Nummer");
+
+                    b.ToTable("DoubleOutZahlungen", (string)null);
+                });
+
             modelBuilder.Entity("Buchhaltung.Data.Entities.Einstellung", b =>
                 {
                     b.Property<string>("Schluessel")
@@ -361,6 +633,68 @@ namespace Buchhaltung.Data.Migrations
                     b.HasIndex("Jahr", "Art");
 
                     b.ToTable("Grenzwerte", (string)null);
+                });
+
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Kontoauszug", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("Anfangssaldo")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("BelegId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("Bis")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Buchungen")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Dateiname")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<int>("Doppelt")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("EingelesenAmUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("EingelesenVon")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<decimal?>("Endsaldo")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Iban")
+                        .IsRequired()
+                        .HasMaxLength(34)
+                        .HasColumnType("varchar(34)");
+
+                    b.Property<int>("Neu")
+                        .HasColumnType("int");
+
+                    b.Property<bool?>("SaldoStimmt")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateOnly?>("Von")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BelegId");
+
+                    b.ToTable("Kontoauszuege", (string)null);
                 });
 
             modelBuilder.Entity("Buchhaltung.Data.Entities.Kunde", b =>
@@ -789,11 +1123,41 @@ namespace Buchhaltung.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Bankumsatz", b =>
+                {
+                    b.HasOne("Buchhaltung.Data.Entities.Ausgabebuchung", null)
+                        .WithMany()
+                        .HasForeignKey("AusgabeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Buchhaltung.Data.Entities.Kontoauszug", null)
+                        .WithMany()
+                        .HasForeignKey("KontoauszugId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Buchhaltung.Data.Entities.DoubleOutRechnungseintrag", b =>
+                {
+                    b.HasOne("Buchhaltung.Data.Entities.Kunde", null)
+                        .WithMany()
+                        .HasForeignKey("KundeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("Buchhaltung.Data.Entities.GrenzwertEintrag", b =>
                 {
                     b.HasOne("Buchhaltung.Data.Entities.GrenzwertEintrag", null)
                         .WithMany()
                         .HasForeignKey("ErsetztDurchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Kontoauszug", b =>
+                {
+                    b.HasOne("Buchhaltung.Data.Entities.Beleg", null)
+                        .WithMany()
+                        .HasForeignKey("BelegId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
