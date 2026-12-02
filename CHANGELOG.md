@@ -57,6 +57,12 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
   und Ändern mit optionaler Notiz (immer als neue Fassung), nächstes Jahr aus Vorjahr bzw. Vorlage anlegen, Protokoll aus der Kette der
   Fassungen. Prüfung der Werte (Prozent 0–100, Beträge > 0, Ampel gelb ≤ rot); Änderungen zusätzlich im allgemeinen Protokoll.
 - Beschreibung der Schnittstelle, die DoubleOut für das Abholen der Rechnungen bauen muss: `docs/schnittstelle-doubleout.md`.
+- Rechnungen aus DoubleOut automatisch abholen (Schnittstelle `/api/buchhaltung`, Beschreibung `docs/schnittstelle-doubleout.md`):
+  stündlich, täglich oder mit „Jetzt abholen“ in den Einstellungen. Jede Zahlung kommt einzeln mit Datum (genaues Zuflussprinzip), aus dem
+  CSV übernommene Zahlungen werden per Gegenbuchung ersetzt, Zahlungen aus dem Bankabgleich nur verknüpft. Fälligkeit aus DoubleOut.
+  Beleg (HTML) und eingefrorener Inhalt landen in der Belegablage, der Inhalt geprüft gegen die SHA-256-Prüfsumme. „Verbindung testen“ prüft
+  jetzt auch den Schlüssel. Bei „Gleicher Server“ meldet die Buchhaltung Zahlungen aus dem Bankabgleich an DoubleOut (gleich nach dem
+  Bestätigen, idempotent über die Referenz); bei HTTPS und internem Netz wird nichts geschrieben.
 ### Geändert
 - Veröffentlichen legt von SkiaSharp nur die Linux-x64-Bibliothek bei (ca. 20 statt 446 MB), wie DoubleOut.
 - Rechnungsnummern im Verwendungszweck werden auch ohne „RE-“ und in Kleinbuchstaben erkannt.

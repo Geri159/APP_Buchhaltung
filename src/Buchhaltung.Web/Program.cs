@@ -28,8 +28,11 @@ if (!string.IsNullOrWhiteSpace(verbindung))
     builder.Services.AddScoped<UebersichtDienst>();
     Anmeldung.Einrichten(builder.Services);
     builder.Services.AddScoped<Darstellung>();
+    builder.Services.AddScoped<DoubleOutAbgleichDienst>();
     builder.Services.AddSingleton<DoubleOutAnbindung>();
-    builder.Services.AddHttpClient("DoubleOut", c => c.Timeout = TimeSpan.FromSeconds(10));
+    builder.Services.AddHttpClient("DoubleOut", c => c.Timeout = TimeSpan.FromSeconds(30));
+    builder.Services.AddSingleton<DoubleOutAbholer>();
+    builder.Services.AddHostedService(d => d.GetRequiredService<DoubleOutAbholer>());
 }
 else
 {

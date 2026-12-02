@@ -1,5 +1,6 @@
 @page "/bank"
 @inherits Seite
+@inject IServiceProvider Dienste
 
 <PageTitle>Bankabgleich · Buchhaltung</PageTitle>
 
@@ -266,7 +267,11 @@
         };
         if (e is null) return;
         var id = z.Umsatz.Id;
-        if (await Versuchen(() => Mit<BankDienst>(d => d.BestaetigenAsync(id, e, Benutzer)))) await Laden();
+        if (await Versuchen(() => Mit<BankDienst>(d => d.BestaetigenAsync(id, e, Benutzer))))
+        {
+            ZahlungenMelden();
+            await Laden();
+        }
         else if (Fehler?.Contains("GWG") == true) await AendernOeffnen(z);
     }
 
@@ -313,12 +318,20 @@
         }
         var id = u.Id;
         if (!await Versuchen(() => Mit<BankDienst>(d => d.BestaetigenAsync(id, e, Benutzer)))) return;
+        ZahlungenMelden();
         _aendern = null;
         await Laden();
     }
 
     private async Task Rueckgaengig(int id)
     {
-        if (await Versuchen(() => Mit<BankDienst>(d => d.RueckgaengigAsync(id, Benutzer)))) await Laden();
+        if (await Versuchen(() => Mit<BankDienst>(d => d.RueckgaengigAsync(id, Benutzer))))
+        {
+            ZahlungenMelden();
+            await Laden();
+        }
     }
+
+    /// <summary>Bei „Gleicher Server“ gehen Zahlungen aus dem Bankabgleich gleich an DoubleOut (im Hintergrund).</summary>
+    private void ZahlungenMelden() => Dienste.GetService<Buchhaltung.Web.Dienste.DoubleOutAbholer>()?.Anstossen();
 }
