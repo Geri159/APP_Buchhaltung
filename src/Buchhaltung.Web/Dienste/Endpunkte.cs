@@ -20,6 +20,24 @@ public static class Endpunkte
             }
         });
 
+        // Beleg ansehen (PDF/Bild im Browser). Inhalt wird gegen die Prüfsumme geprüft; fremde Inhalte laufen in einer Sandbox.
+        app.MapGet("/belege/{id:int}", async (int id, bool? herunterladen, AusgabenDienst ausgaben, HttpContext http, CancellationToken ct) =>
+        {
+            try
+            {
+                var (inhalt, beleg) = await ausgaben.BelegLesenAsync(id, ct);
+                http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                http.Response.Headers.ContentSecurityPolicy = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; object-src 'self'";
+                return herunterladen == true
+                    ? Results.File(inhalt, beleg.Typ, beleg.Dateiname)
+                    : Results.File(inhalt, beleg.Typ);
+            }
+            catch (InvalidOperationException e)
+            {
+                return Results.Problem(e.Message, statusCode: StatusCodes.Status409Conflict);
+            }
+        });
+
         // Firmenlogo für Kopf und Einstellungen (nur angemeldet). Die Adresse trägt die Prüfsumme, daher lange zwischenspeichern.
         app.MapGet("/einstellungen/logo", async (EinstellungDienst einstellungen, HttpContext http, CancellationToken ct) =>
         {
