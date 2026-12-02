@@ -10,8 +10,8 @@
         <p class="unter">Kontoauszug einlesen, das Programm schlägt eine Zuordnung vor, du bestätigst</p>
     </div>
     <label class="knopf datei-knopf">
-        Kontoauszug einlesen (CAMT.053)
-        <InputFile @key="_dateiSchluessel" OnChange="Einlesen" accept=".xml,application/xml,text/xml" disabled="@_liest" />
+        Kontoauszug einlesen (CAMT.053 oder CSV)
+        <InputFile @key="_dateiSchluessel" OnChange="Einlesen" accept=".xml,.csv,application/xml,text/xml,text/csv" disabled="@_liest" />
     </label>
 </div>
 
@@ -40,7 +40,7 @@
     </div>
     @if (_auszug is null)
     {
-        <p class="gedimmt" style="margin:0">Noch kein Kontoauszug eingelesen. Im Online-Banking (George: Konto → Umsätze → Export) „CAMT.053“ wählen und die XML-Datei hier einlesen.</p>
+        <p class="gedimmt" style="margin:0">Noch kein Kontoauszug eingelesen. Im Online-Banking (George: Konto → Umsätze → Export) „CAMT.053“ wählen und die XML-Datei hier einlesen. Bietet die Bank kein CAMT.053, geht auch die CSV-Umsatzliste (ohne Saldenprüfung).</p>
     }
     else
     {
@@ -186,7 +186,7 @@
         </div>
     }
 </section>
-<p class="gedimmt klein" style="margin:16px 0 0">Zuordnung über die Rechnungsnummer im Verwendungszweck (RE-… bei eigenen Rechnungen, 2027-… bei DoubleOut), sonst über Betrag, Empfänger und frühere Zuordnungen. Eine schon eingelesene Buchung wird kein zweites Mal übernommen. Rückgängig bucht einen Gegenbetrag, gelöscht wird nichts. CSV kommt dazu, sobald ein Beispiel-Export des Geschäftskontos vorliegt.</p>
+<p class="gedimmt klein" style="margin:16px 0 0">Zuordnung über die Rechnungsnummer im Verwendungszweck (RE-… bei eigenen Rechnungen, 2027-… bei DoubleOut), sonst über Betrag, Empfänger und frühere Zuordnungen. Eine schon eingelesene Buchung wird kein zweites Mal übernommen. Rückgängig bucht einen Gegenbetrag, gelöscht wird nichts. Eine CSV-Umsatzliste hat keine Bankreferenz: Was mit gleichem Tag, Betrag und Text schon (z. B. aus CAMT.053) da ist, wird nicht noch einmal übernommen.</p>
 
 @code {
     private List<Bankzeile>? _zeilen;

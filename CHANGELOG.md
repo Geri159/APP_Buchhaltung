@@ -67,6 +67,9 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
   DoubleOut), gelber bei Offenem (Ausgaben ohne Beleg, Entwürfe, unbestätigte Grenzwerte, „Zu erledigen“), grüner Punkt bei laufender
   Stoppuhr. Darunter ein Balken in Ampelfarben mit Standinfo: Übersicht = Kleinunternehmer-/SVS-Grenze in %, Rechnungen = bezahlt/offen/
   überfällig, Ausgaben = Anteil mit Beleg, Bank = Anteil zugeordnet, Arbeitszeit = noch nicht verrechnete Stunden. Am Handy zwei Spalten.
+- Bankabgleich liest ersatzweise eine CSV-Umsatzliste (Trennzeichen und Spalten werden erkannt, auch Soll/Haben, Windows-Zeichensatz).
+  Ohne IBAN-Spalte gilt das Konto aus den Einstellungen bzw. des letzten Auszugs. Bewegungen, die mit gleichem Tag, Betrag und Text schon
+  da sind (z. B. aus CAMT.053), werden nicht noch einmal übernommen.
 ### Geändert
 - Veröffentlichen legt von SkiaSharp nur die Linux-x64-Bibliothek bei (ca. 20 statt 446 MB), wie DoubleOut.
 - Rechnungsnummern im Verwendungszweck werden auch ohne „RE-“ und in Kleinbuchstaben erkannt.
