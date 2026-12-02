@@ -1,0 +1,14 @@
+{
+  "hinweis": "Vorschlagswerte für Jahre ohne Vorjahreswert. Alle Werte sind Vorschläge und werden in der App je Jahr bestätigt. Steuerliche Werte sind keine Steuerberatung: mit Steuerberatung, SVS oder WKO klären.",
+  "werte": [
+    { "art": "Kleinunternehmergrenze", "wert": 55000.00, "quelle": "UStG § 6 Abs. 1 Z 27, seit 2025" },
+    { "art": "KleinunternehmerToleranz", "wert": 60500.00, "quelle": "UStG § 6 Abs. 1 Z 27 [prüfen]" },
+    { "art": "GwgGrenze", "wert": 1000.00, "quelle": "EStG § 13, seit 2023" },
+    { "art": "SvsVersicherungsgrenze", "wert": 6613.20, "quelle": "GSVG, Wert 2025 [prüfen: Wert je Jahr bei der SVS bestätigen]" },
+    { "art": "Basispauschalierung", "wert": 15, "quelle": "EStG § 17 Abs. 1 [prüfen: Satz je Jahr]" },
+    { "art": "KleinunternehmerpauschalierungDienstleistung", "wert": 20, "quelle": "EStG § 17 Abs. 3a [prüfen]" },
+    { "art": "KleinunternehmerpauschalierungSonst", "wert": 45, "quelle": "EStG § 17 Abs. 3a [prüfen]" },
+    { "art": "AmpelGelbProzent", "wert": 75, "quelle": "Einstellung" },
+    { "art": "AmpelRotProzent", "wert": 90, "quelle": "Einstellung" }
+  ]
+}

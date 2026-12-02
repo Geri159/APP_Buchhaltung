@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Blazor Web App (interaktiv am Server). Oberflächen nach dem Mockup kommen in den nächsten Schritten. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Buchhaltung.Engine\Buchhaltung.Engine.csproj" />
+    <ProjectReference Include="..\Buchhaltung.Data\Buchhaltung.Data.csproj" />
+  </ItemGroup>
+</Project>

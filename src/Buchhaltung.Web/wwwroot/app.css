@@ -1,0 +1,15 @@
+/* Grundgestaltung wie DoubleOut (dunkel, Akzent je Farbschema, Schrift Inter). Wird mit den Seiten nach dem Mockup ausgebaut. */
+:root {
+    --tv-akzent: #c8102e;
+    --tv-akzent-hell: #e23a52;
+    --tv-akzent-rgb: 200, 16, 46;
+}
+
+body { margin: 0; background: #0f1117; color: #e6e6e6; font-family: Inter, system-ui, sans-serif; }
+.kopf { display: flex; align-items: center; padding: 12px 24px; background: #0e0e0e; border-bottom: 2px solid var(--tv-akzent); }
+.marke { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; }
+.marke-zeichen { width: 32px; height: 32px; border-radius: 8px; background: var(--tv-akzent); display: flex; align-items: center; justify-content: center; font-weight: 800; }
+.marke b { display: block; font-weight: 800; }
+.marke small { display: block; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #a7a7a7; font-weight: 600; }
+.inhalt { padding: 28px 32px; }
+.gedimmt { color: #a7a7a7; }
