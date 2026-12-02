@@ -70,6 +70,8 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Bankabgleich liest ersatzweise eine CSV-Umsatzliste (Trennzeichen und Spalten werden erkannt, auch Soll/Haben, Windows-Zeichensatz).
   Ohne IBAN-Spalte gilt das Konto aus den Einstellungen bzw. des letzten Auszugs. Bewegungen, die mit gleichem Tag, Betrag und Text schon
   da sind (z. B. aus CAMT.053), werden nicht noch einmal übernommen.
+- Zuordnung Ausgabekategorie → E1a-Kennzahl in den Auswertungen einstellbar („Zuordnung ändern“): eigene Kennzahlen mit Bezeichnung,
+  auch für den Buchwert ausgeschiedener Anlagen; 9040 und 9130 fest, 9230 nimmt alles ohne Zuordnung. Gilt auch im Paket für die Steuerberatung.
 ### Geändert
 - Veröffentlichen legt von SkiaSharp nur die Linux-x64-Bibliothek bei (ca. 20 statt 446 MB), wie DoubleOut.
 - Rechnungsnummern im Verwendungszweck werden auch ohne „RE-“ und in Kleinbuchstaben erkannt.

@@ -1,6 +1,8 @@
 @page "/auswertungen"
 @inherits Seite
 @inject NavigationManager Navigation
+@using Buchhaltung.Engine.Auswertung
+@using Buchhaltung.Engine.Ea
 
 <PageTitle>Auswertungen @_jahr · Buchhaltung</PageTitle>
 
@@ -79,7 +81,55 @@ else
                         }
                     </tbody>
                 </table></div>
-                <p class="gedimmt klein" style="margin:8px 0 0">Vorschlag: Fahrt → 9160, SVS → 9225, alle anderen Kategorien → 9230. Die Zuordnung wird mit der Steuerberatung abgestimmt.</p>
+                <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-top:8px">
+                    <p class="gedimmt klein" style="margin:0;min-width:0">@ZuordnungText</p>
+                    @if (_kz is null)
+                    {
+                        <button class="knopf-klein" type="button" @onclick="Bearbeiten">Zuordnung ändern</button>
+                    }
+                </div>
+                @if (_kz is not null && _kat is not null)
+                {
+                    <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px;border-top:1px solid rgba(255,255,255,.08);padding-top:12px">
+                        <h3 style="margin:0;font-size:15px">Kategorie → Kennzahl</h3>
+                        <div class="tabelle-box"><table>
+                            <tbody>
+                                @foreach (var kat in _kat.Keys.ToList())
+                                {
+                                    var kategorie = kat;
+                                    <tr><td>@kategorie</td><td style="width:1%"><select class="eingabe" aria-label="Kennzahl für @kategorie" value="@_kat[kategorie]" @onchange="e => _kat[kategorie] = e.Value?.ToString() ?? E1a.Uebrige">@KennzahlOptionen()</select></td></tr>
+                                }
+                                <tr><td>Buchwert ausgeschiedener Anlagen</td><td><select class="eingabe" aria-label="Kennzahl für ausgeschiedene Anlagen" value="@_abgang" @onchange="e => _abgang = e.Value?.ToString() ?? E1a.Uebrige">@KennzahlOptionen()</select></td></tr>
+                            </tbody>
+                        </table></div>
+                        <h3 style="margin:0;font-size:15px">Kennzahlen</h3>
+                        <div class="tabelle-box"><table>
+                            <thead><tr><th>KZ</th><th>Bezeichnung</th><th></th></tr></thead>
+                            <tbody>
+                                <tr class="gedimmt"><td class="mono">9040</td><td>@E1a.Bezeichnungen[E1a.Einnahmen] (fest)</td><td></td></tr>
+                                <tr class="gedimmt"><td class="mono">9130</td><td>@E1a.Bezeichnungen[E1a.Afa] (fest)</td><td></td></tr>
+                                @foreach (var z in _kz)
+                                {
+                                    var zeile = z;
+                                    <tr>
+                                        <td style="width:90px"><input class="eingabe mono" inputmode="numeric" maxlength="4" aria-label="Kennzahl" @bind="zeile.Kz" @bind:event="oninput" /></td>
+                                        <td><input class="eingabe" aria-label="Bezeichnung" @bind="zeile.Bez" /></td>
+                                        <td style="width:1%">@if (zeile.Kz != E1a.Uebrige) { <button class="knopf-klein" type="button" @onclick="() => _kz.Remove(zeile)">Entfernen</button> }</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table></div>
+                        <div class="knopfreihe">
+                            <button class="knopf-klein" type="button" @onclick="() => _kz.Add(new KzZeile())">+ Kennzahl</button>
+                        </div>
+                        <p class="gedimmt klein" style="margin:0">Kennzahlen und Bezeichnungen wie im aktuellen Formular E1a, mit der Steuerberatung abstimmen. Gilt für alle Jahre und das Paket für die Steuerberatung; gebucht wird dabei nichts.</p>
+                        <div class="knopfreihe">
+                            <button class="knopf" type="button" @onclick="Speichern">Speichern</button>
+                            <button class="knopf-rand" type="button" @onclick="Vorschlag">Vorschlag laden</button>
+                            <button class="knopf-rand" type="button" @onclick="() => { _kz = null; _kat = null; Fehler = null; }">Abbrechen</button>
+                        </div>
+                    </div>
+                }
             </section>
 
             <section class="karte" aria-labelledby="pausch-titel">
@@ -136,4 +186,62 @@ else
     }
 
     private static string Groesse(long bytes) => bytes < 1024 * 1024 ? $"{Math.Max(1, (bytes + 20_000) / 1024)} KB" : $"{(bytes + 20_000) / 1024d / 1024d:0.0} MB".Replace('.', ',');
+
+    private sealed class KzZeile
+    {
+        public string Kz { get; set; } = "";
+        public string Bez { get; set; } = "";
+    }
+
+    private List<KzZeile>? _kz;
+    private Dictionary<string, string>? _kat;
+    private string _abgang = E1a.Uebrige;
+
+    private string ZuordnungText
+    {
+        get
+        {
+            var z = _a?.Zuordnung ?? E1aZuordnung.Vorschlag;
+            var teile = z.Kategorien.Where(k => k.Value != E1a.Uebrige).OrderBy(k => k.Value).Select(k => $"{k.Key} → {k.Value}");
+            return (z.IstVorschlag ? "Vorschlag: " : "Eingestellt: ") + string.Join(", ", teile) + (teile.Any() ? ", alle anderen" : "Alle") + " Kategorien → 9230"
+                + (z.Abgang != E1a.Uebrige ? $", ausgeschiedene Anlagen → {z.Abgang}" : "") + ". Mit der Steuerberatung abstimmen.";
+        }
+    }
+
+    private RenderFragment KennzahlOptionen() => __builder =>
+    {
+        foreach (var z in (_kz ?? []).Where(z => z.Kz.Length == 4).DistinctBy(z => z.Kz).OrderBy(z => z.Kz))
+        {
+            <option value="@z.Kz">@z.Kz @z.Bez</option>
+        }
+    };
+
+    private void Bearbeiten() => Laden(_a?.Zuordnung ?? E1aZuordnung.Vorschlag);
+
+    private void Vorschlag() => Laden(E1aZuordnung.Vorschlag);
+
+    private void Laden(E1aZuordnung z)
+    {
+        Fehler = null;
+        _kz = z.Kennzahlen.OrderBy(x => x.Key).Select(x => new KzZeile { Kz = x.Key, Bez = x.Value }).ToList();
+        var kategorien = Ausgabekategorien.Alle.Concat(_a?.Ergebnis.AusgabenJeKategorie.Keys ?? []).Distinct();
+        _kat = kategorien.ToDictionary(k => k, z.KennzahlFuer);
+        _abgang = z.Abgang;
+    }
+
+    private async Task Speichern()
+    {
+        if (_kz is null || _kat is null) return;
+        var z = new E1aZuordnung(_kz.Where(x => x.Kz.Trim().Length > 0).GroupBy(x => x.Kz.Trim()).ToDictionary(g => g.Key, g => g.First().Bez.Trim()),
+            _kat.ToDictionary(), _abgang);
+        if (z.Fehler() is { Count: > 0 } f)
+        {
+            Fehler = string.Join(" ", f);
+            return;
+        }
+        if (!await Versuchen(() => Mit<EinstellungDienst>(d => d.E1aSetzenAsync(z, Benutzer)))) return;
+        _kz = null;
+        _kat = null;
+        await OnParametersSetAsync();
+    }
 }

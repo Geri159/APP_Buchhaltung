@@ -69,4 +69,19 @@ public sealed class EinstellungTests : IDisposable
         Assert.Equal(DoubleOutArt.Https, v.Art);
         Assert.Equal(DoubleOutTakt.Taeglich, v.Takt);
     }
+
+    [Fact]
+    public async Task E1a_Zuordnung_wird_gespeichert_und_geprueft()
+    {
+        Assert.True((await _e.E1aAsync()).IstVorschlag);
+        var z = new Buchhaltung.Engine.Auswertung.E1aZuordnung(
+            new Dictionary<string, string> { ["9160"] = "Reise", ["9225"] = "SVS", ["9230"] = "Übrige", ["9150"] = "Miete" },
+            new Dictionary<string, string> { ["Büro"] = "9150", ["SVS"] = "9225", ["Software"] = "9230" });
+        await _e.E1aSetzenAsync(z, "Geri");
+        var gelesen = await _e.E1aAsync();
+        Assert.Equal("9150", gelesen.KennzahlFuer("Büro"));
+        Assert.Equal("9230", gelesen.KennzahlFuer("Fahrt"));
+        Assert.Equal("Miete", gelesen.Kennzahlen["9150"]);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _e.E1aSetzenAsync(z with { Abgang = "1234" }, "Geri"));
+    }
 }

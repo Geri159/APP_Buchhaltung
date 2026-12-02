@@ -17,6 +17,7 @@ public sealed class EinstellungDienst(BuchhaltungDb db, TimeProvider zeit)
     public const string Logo = "Firma.Logo";
     public const string DoubleOut = "DoubleOut.Verbindung";
     public const string DoubleOutSchluessel = "DoubleOut.Schluessel";
+    public const string E1aZuordnung = "Auswertung.E1aZuordnung";
 
     public const int StandardTakt = 15;
     public const int StandardZahlungsziel = 14;
@@ -48,6 +49,31 @@ public sealed class EinstellungDienst(BuchhaltungDb db, TimeProvider zeit)
 
     public Task FirmaSetzenAsync(Firmenangaben f, string von, CancellationToken ct = default) =>
         SetzenAsync(Firma, JsonSerializer.Serialize(f), von, ct);
+
+    /// <summary>Zuordnung Kategorie → E1a-Kennzahl; ohne Einstellung der Vorschlag.</summary>
+    public async Task<Buchhaltung.Engine.Auswertung.E1aZuordnung> E1aAsync(CancellationToken ct = default)
+    {
+        if (await LesenAsync(E1aZuordnung, ct) is not { } json) return Buchhaltung.Engine.Auswertung.E1aZuordnung.Vorschlag;
+        try
+        {
+            var d = JsonSerializer.Deserialize<E1aDaten>(json);
+            return d is null ? Buchhaltung.Engine.Auswertung.E1aZuordnung.Vorschlag : new(d.Kennzahlen.ToDictionary(), d.Kategorien.ToDictionary(), d.Abgang);
+        }
+        catch (JsonException)
+        {
+            return Buchhaltung.Engine.Auswertung.E1aZuordnung.Vorschlag;
+        }
+    }
+
+    public async Task E1aSetzenAsync(Buchhaltung.Engine.Auswertung.E1aZuordnung z, string von, CancellationToken ct = default)
+    {
+        if (z.Fehler() is { Count: > 0 } f) throw new InvalidOperationException(string.Join(" ", f));
+        var daten = new E1aDaten(z.Kennzahlen.OrderBy(x => x.Key).ToDictionary(x => x.Key, x => x.Value.Trim()),
+            z.Kategorien.Where(x => x.Value != Buchhaltung.Engine.Auswertung.E1a.Uebrige).OrderBy(x => x.Key).ToDictionary(), z.Abgang);
+        await SetzenAsync(E1aZuordnung, JsonSerializer.Serialize(daten), von, ct);
+    }
+
+    private sealed record E1aDaten(Dictionary<string, string> Kennzahlen, Dictionary<string, string> Kategorien, string Abgang);
 
     public async Task FarbschemaSetzenAsync(string schema, string von, CancellationToken ct = default) =>
         await SetzenAsync(Farbschema, schema, von, ct);
