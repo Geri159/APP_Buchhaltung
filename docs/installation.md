@@ -24,7 +24,7 @@ Die Schritte sind gleich. Wo sie sich unterscheiden, steht es dabei.
   dotnet --list-runtimes   # Microsoft.AspNetCore.App 10.x muss dabei sein
   ```
 
-- Freier Port: Die Buchhaltung nimmt **5900**. DoubleOut verwendet 5000 und ab 5101 aufwärts. Prüfen mit
+- Freier Port: Die Buchhaltung nimmt **5900**. DoubleOut verwendet 5100 (Service-Instanz, Adresse für die Verbindung in den Einstellungen: `http://127.0.0.1:5100`) und ab 5101 aufwärts für die Vereine. Prüfen mit
   `ss -ltnp | grep 5900` (keine Ausgabe = frei).
 
 ## 2. Linux-Benutzer und Ordner

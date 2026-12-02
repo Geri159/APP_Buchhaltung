@@ -77,6 +77,7 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Rechnungsnummern im Verwendungszweck werden auch ohne „RE-“ und in Kleinbuchstaben erkannt.
 - Datenbankverbindung ohne automatische Wiederholung, weil die Dienste eigene Transaktionen verwenden.
 ### Behoben
+- Installationsanleitung: DoubleOut-Service-Instanz am Test-VPS läuft auf Port 5100, nicht 5000.
 - QR-Code beim Einrichten des 2. Faktors wurde rechts und unten abgeschnitten. Er passt sich jetzt der Fensterbreite an und bleibt
   mit Ruhezone ganz sichtbar und scannbar. Auf der Einrichtungsseite gibt es „Neuen Schlüssel erzeugen“ (vor dem Einrichten, im
   Protokoll), in „Mein Konto“ heißt der Knopf jetzt „Neuen Schlüssel erzeugen und 2. Faktor neu einrichten“.
