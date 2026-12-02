@@ -1,0 +1,337 @@
+@page "/anlagen"
+@inherits Seite
+@inject NavigationManager Navigation
+
+<PageTitle>Anlagenverzeichnis @_jahr · Buchhaltung</PageTitle>
+
+<div class="titelzeile">
+    <div>
+        <h1>Anlagenverzeichnis</h1>
+        <p class="unter">Anschaffungen über der GWG-Grenze (@_jahr: @Eingabe.Betrag(_gwg ?? 0) € brutto <span class="pruefen">[prüfen]</span>) · lineare AfA mit Halbjahresregel</p>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px">
+        <select class="jahr" aria-label="Jahr" value="@_jahr" @onchange="JahrGewaehlt">
+            @foreach (var j in Jahre)
+            {
+                <option value="@j">@j</option>
+            }
+        </select>
+        <button class="knopf" type="button" @onclick="ErfassenOeffnen">Anlage erfassen</button>
+    </div>
+</div>
+
+@if (Fehler is not null)
+{
+    <div class="fehlerbox" role="alert" style="margin-bottom:16px">@Fehler</div>
+}
+@if (_ok is not null)
+{
+    <div class="okbox" role="status" style="margin-bottom:16px">@_ok</div>
+}
+
+<div class="zweispaltig">
+    <div class="haupt karte" style="display:flex;flex-direction:column;gap:12px">
+        @if (_zeilen is null)
+        {
+            <p class="gedimmt">Anlagen werden geladen.</p>
+        }
+        else if (_zeilen.Count == 0)
+        {
+            <p class="leer gedimmt">@_jahr war keine Anlage im Betrieb. Eine Anschaffung über der GWG-Grenze, die unter „Ausgaben“ gebucht wird, landet automatisch hier.</p>
+        }
+        else
+        {
+            <div class="tabelle-box"><table>
+                <thead><tr><th>Nr.</th><th>Bezeichnung</th><th>In Betrieb seit</th><th class="zahl">Anschaffung</th><th class="zahl">Nutzung</th><th class="zahl">AfA @_jahr</th><th class="zahl">Buchwert 31.12.</th><th>Beleg</th></tr></thead>
+                <tbody>
+                    @foreach (var z in _zeilen)
+                    {
+                        var a = z.Anlage;
+                        <tr class="klickbar @(a.Id == _gewaehlt?.Anlage.Id ? "gewaehlt" : "") " @onclick="() => Waehlen(z)">
+                            <td class="mono" style="white-space:nowrap">@a.Nummer</td>
+                            <td>@a.Bezeichnung @if (a.AusgeschiedenAm is { } aus) { <span class="plakette neutral">ausgeschieden @aus.ToString("dd.MM.yyyy")</span> }</td>
+                            <td>@a.InBetriebAb.ToString("dd.MM.yyyy")</td>
+                            <td class="zahl">@Eingabe.Betrag(a.Anschaffungskosten)</td>
+                            <td class="zahl">@a.NutzungsdauerJahre @(a.NutzungsdauerJahre == 1 ? "Jahr" : "Jahre")</td>
+                            <td class="zahl">
+                                @Eingabe.Betrag(z.Afa)
+                                @if (z.Afa > 0)
+                                {
+                                    @if (z.Halbjahr) { <span class="plakette warn">halbes Jahr</span> } else { <span class="plakette neutral">ganzes Jahr</span> }
+                                }
+                                else
+                                {
+                                    <span class="plakette neutral">abgeschrieben</span>
+                                }
+                            </td>
+                            <td class="zahl">@Eingabe.Betrag(z.BuchwertEnde)</td>
+                            <td>
+                                @if (z.Beleg is { } beleg)
+                                {
+                                    <a class="plakette ok" style="text-decoration:none" href="belege/@beleg.Id" target="_blank" rel="noopener" @onclick:stopPropagation>@(beleg.Typ == "application/pdf" ? "PDF" : "Bild")</a>
+                                }
+                                else
+                                {
+                                    <span class="plakette warn">fehlt</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot><tr><td colspan="3">Summe</td><td class="zahl">@Eingabe.Betrag(_zeilen.Sum(z => z.Anlage.Anschaffungskosten))</td><td></td><td class="zahl minus">@Eingabe.Betrag(_zeilen.Sum(z => z.Afa))</td><td class="zahl">@Eingabe.Betrag(_zeilen.Sum(z => z.BuchwertEnde))</td><td></td></tr></tfoot>
+            </table></div>
+            @if (_zeilen.Sum(z => z.Abgang) is > 0 and var abgang)
+            {
+                <div class="hinweis neutral">Restbuchwert ausgeschiedener Anlagen @_jahr: <b>@Eingabe.Betrag(abgang) €</b> (geht im Jahr des Ausscheidens als Ausgabe ab <span class="pruefen">[prüfen]</span>).</div>
+            }
+        }
+        <p class="gedimmt klein" style="margin:0">Halbjahresregel: Wird eine Anlage nach dem 30.6. in Betrieb genommen, gibt es im ersten Jahr nur die halbe Jahres-AfA. Nutzungsdauer ist ein Vorschlag je Kategorie <span class="pruefen">[prüfen]</span>. Ausscheiden (Verkauf, Defekt) wird als eigene Buchung erfasst, nichts wird gelöscht.</p>
+    </div>
+
+    @if (_erfassen)
+    {
+        <aside class="seite karte" style="display:flex;flex-direction:column;gap:14px" aria-labelledby="neu-titel">
+            <h2 id="neu-titel">Anlage erfassen</h2>
+            <div class="hinweis info">Neue Anschaffungen bitte unter <a href="ausgaben">Ausgaben</a> buchen: über der GWG-Grenze entsteht die Anlage dort automatisch. Hier nur <b>Altbestand</b>, der vor dem Start dieser Buchhaltung gekauft wurde (keine Ausgabe).</div>
+            <div class="feld"><label for="an-bez">Bezeichnung</label><input id="an-bez" class="eingabe" @bind="_bezeichnung" /></div>
+            <div class="zwei">
+                <div class="feld"><label for="an-ab">In Betrieb seit</label><input id="an-ab" class="eingabe" type="date" @bind="_inBetriebAb" /></div>
+                <div class="feld"><label for="an-nd">Nutzungsdauer (Jahre)</label><input id="an-nd" class="eingabe" type="number" min="1" max="50" @bind="_nutzungsdauer" /></div>
+            </div>
+            <div class="feld"><label for="an-ak">Anschaffungskosten brutto (€)</label><input id="an-ak" class="eingabe" inputmode="decimal" @bind="_kosten" @bind:event="oninput" /></div>
+            <div class="ablage @(_ziehen ? "ziehen" : "")" @ondragenter="() => _ziehen = true" @ondragleave="() => _ziehen = false" @ondrop="() => _ziehen = false">
+                <InputFile @key="_dateiSchluessel" OnChange="BelegGewaehlt" accept="application/pdf,image/*" aria-label="Beleg wählen" />
+                @if (_beleg is { } nb)
+                {
+                    <span class="datei-symbol" aria-hidden="true">@(nb.Dateiname.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? "PDF" : "BILD")</span>
+                    <div style="min-width:0"><div style="font-weight:600;overflow-wrap:anywhere">@nb.Dateiname</div><div class="gedimmt klein">bereit, wird mit „Erfassen“ abgelegt</div></div>
+                }
+                else
+                {
+                    <span class="datei-symbol" aria-hidden="true">+</span>
+                    <div><b>Rechnung (optional)</b><div class="gedimmt klein">PDF oder Foto hierher ziehen oder klicken.</div></div>
+                }
+            </div>
+            @if (VorschauPlan is { } vorschau)
+            {
+                <div class="gedimmt klein">AfA-Plan: @string.Join(" · ", vorschau.Select(p => $"{p.Jahr} {Eingabe.Betrag(p.Afa)}"))</div>
+            }
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+                <button class="knopf" type="button" style="flex:1" disabled="@_arbeitet" @onclick="Erfassen">Erfassen</button>
+                <button class="knopf-rand" type="button" @onclick="ErfassenSchliessen">Abbrechen</button>
+            </div>
+        </aside>
+    }
+    else if (_gewaehlt is { } g)
+    {
+        var a = g.Anlage;
+        var hoechste = g.Plan.Count == 0 ? 1 : g.Plan.Max(p => p.Afa);
+        <aside class="seite karte" style="display:flex;flex-direction:column;gap:16px" aria-labelledby="plan-titel">
+            <div>
+                <h2 id="plan-titel">AfA-Plan @a.Nummer</h2>
+                <p class="unter klein">@a.Bezeichnung · @Eingabe.Betrag(a.Anschaffungskosten) € · @a.NutzungsdauerJahre @(a.NutzungsdauerJahre == 1 ? "Jahr" : "Jahre")</p>
+            </div>
+            <div class="plan">
+                @foreach (var p in g.Plan)
+                {
+                    <div class="plan-zeile" style="@(p.Jahr == _jahr ? "font-weight:700" : "")">
+                        <span>@p.Jahr</span>
+                        <div class="plan-balken" style="width:@(Breite(p.Afa, hoechste))%" aria-hidden="true"></div>
+                        <span class="zahl">@Eingabe.Betrag(p.Afa)</span>
+                    </div>
+                    @if (p.Restbuchwert > 0)
+                    {
+                        <div class="plan-zeile gedimmt"><span></span><span class="klein">Restbuchwert beim Ausscheiden</span><span class="zahl">@Eingabe.Betrag(p.Restbuchwert)</span></div>
+                    }
+                }
+                <div class="plan-zeile" style="border-top:1px solid rgba(255,255,255,.18);padding-top:8px;font-weight:700"><span>Summe</span><span></span><span class="zahl">@Eingabe.Betrag(g.Plan.Sum(p => p.Afa + p.Restbuchwert))</span></div>
+            </div>
+            <p class="gedimmt klein" style="margin:0">Rundungsdifferenzen kommen ins letzte Jahr, damit die Summe genau die Anschaffungskosten ergibt.</p>
+            <div>
+                <div class="zeile"><span>In Betrieb seit</span><span>@a.InBetriebAb.ToString("dd.MM.yyyy")</span></div>
+                @if (a.AusgeschiedenAm is { } aus)
+                {
+                    <div class="zeile"><span>Ausgeschieden</span><b>@aus.ToString("dd.MM.yyyy")</b></div>
+                    <div class="zeile"><span>Grund</span><span>@a.AusscheidenGrund</span></div>
+                }
+                <div class="zeile"><span>Erfasst</span><span class="gedimmt klein">@Ortszeit.AusUtc(a.AngelegtAmUtc).ToString("dd.MM.yyyy") · @a.AngelegtVon</span></div>
+            </div>
+            @if (g.Beleg is { } beleg)
+            {
+                <div class="knopfreihe">
+                    <a class="knopf-rand" href="belege/@beleg.Id" target="_blank" rel="noopener">Beleg öffnen</a>
+                    <a class="knopf-rand" href="belege/@beleg.Id?herunterladen=true">Herunterladen</a>
+                </div>
+            }
+            @if (a.AusgeschiedenAm is null)
+            {
+                @if (_ausscheiden)
+                {
+                    <div class="feld"><label for="aus-datum">Ausgeschieden am</label><input id="aus-datum" class="eingabe" type="date" @bind="_ausDatum" /></div>
+                    <div class="feld"><label for="aus-grund">Grund</label><input id="aus-grund" class="eingabe" placeholder="z. B. Verkauf, Defekt, Entnahme ins Private" @bind="_ausGrund" /></div>
+                    <div class="hinweis warn">Das Ausscheiden lässt sich nicht zurücknehmen. Ein Verkaufserlös ist eine Einnahme und wird eigens erfasst <span class="pruefen">[prüfen]</span>.</div>
+                    <div class="knopfreihe">
+                        <button class="knopf" type="button" disabled="@_arbeitet" @onclick="Ausscheiden">Ausscheiden buchen</button>
+                        <button class="knopf-rand" type="button" @onclick="() => _ausscheiden = false">Abbrechen</button>
+                    </div>
+                }
+                else
+                {
+                    <button class="knopf-rand" type="button" style="align-self:flex-start" @onclick="AusscheidenOeffnen">Ausscheiden erfassen</button>
+                }
+            }
+        </aside>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "jahr")] private int? JahrAusAdresse { get; set; }
+
+    private int _jahr;
+    private decimal? _gwg;
+    private List<Anlagezeile>? _zeilen;
+    private Anlagezeile? _gewaehlt;
+    private string? _ok;
+    private bool _erfassen, _ausscheiden, _arbeitet, _ziehen;
+
+    private string? _bezeichnung, _kosten, _ausGrund;
+    private DateOnly _inBetriebAb, _ausDatum;
+    private int _nutzungsdauer = 3;
+    private NeuerBeleg? _beleg;
+    private int _dateiSchluessel;
+
+    private DateOnly Heute => Ortszeit.Heute(Zeit);
+    private IEnumerable<int> Jahre => Enumerable.Range(Math.Min(_jahr, Heute.Year - 2), Math.Max(Heute.Year, _jahr) - Math.Min(_jahr, Heute.Year - 2) + 1).Reverse();
+
+    private IReadOnlyList<Buchhaltung.Engine.Anlagen.AfaJahr>? VorschauPlan =>
+        Eingabe.Zahl(_kosten) is > 0 and var k && _nutzungsdauer is >= 1 and <= 50
+            ? Buchhaltung.Engine.Anlagen.Afa.Plan(new("", "", _inBetriebAb, k, _nutzungsdauer))
+            : null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _jahr = JahrAusAdresse is >= 2000 and <= 2100 ? JahrAusAdresse.Value : Heute.Year;
+        if (_inBetriebAb == default) _inBetriebAb = Heute;
+        await Laden();
+        var jahr = _jahr;
+        await Versuchen(async () => _gwg = await Mit<AusgabenDienst, decimal>(d => d.GwgGrenzeAsync(jahr, Benutzer)));
+    }
+
+    private async Task Laden()
+    {
+        var jahr = _jahr;
+        _zeilen = await Mit<AnlagenDienst, List<Anlagezeile>>(d => d.VerzeichnisAsync(jahr));
+        _gewaehlt = _zeilen.FirstOrDefault(z => z.Anlage.Id == _gewaehlt?.Anlage.Id) ?? _zeilen.LastOrDefault();
+    }
+
+    private void JahrGewaehlt(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var j)) Navigation.NavigateTo($"anlagen?jahr={j}");
+    }
+
+    private static int Breite(decimal afa, decimal hoechste) => hoechste <= 0 ? 0 : (int)Math.Round(afa / hoechste * 100m);
+
+    private void Waehlen(Anlagezeile z)
+    {
+        _gewaehlt = z;
+        _erfassen = _ausscheiden = false;
+        _ok = null;
+        Fehler = null;
+    }
+
+    private void ErfassenOeffnen()
+    {
+        _erfassen = true;
+        _bezeichnung = _kosten = null;
+        _inBetriebAb = Heute;
+        _nutzungsdauer = 3;
+        _beleg = null;
+        _dateiSchluessel++;
+        _ok = null;
+        Fehler = null;
+    }
+
+    private void ErfassenSchliessen()
+    {
+        _erfassen = false;
+        Fehler = null;
+    }
+
+    private async Task BelegGewaehlt(InputFileChangeEventArgs e)
+    {
+        _ziehen = false;
+        Fehler = null;
+        if (e.File.Size > Buchhaltung.Engine.Ea.Belegdatei.HoechstGroesse)
+        {
+            Fehler = "Der Beleg darf höchstens 15 MB groß sein.";
+            return;
+        }
+        using var puffer = new MemoryStream();
+        await e.File.OpenReadStream(Buchhaltung.Engine.Ea.Belegdatei.HoechstGroesse).CopyToAsync(puffer);
+        var inhalt = puffer.ToArray();
+        if (Buchhaltung.Engine.Ea.Belegdatei.Erkennen(inhalt) is null)
+        {
+            Fehler = "Als Beleg gehen PDF, JPG, PNG, HEIC und WebP.";
+            return;
+        }
+        _beleg = new NeuerBeleg(e.File.Name, inhalt);
+        if (string.IsNullOrWhiteSpace(_bezeichnung)) _bezeichnung = Path.GetFileNameWithoutExtension(e.File.Name).Replace('_', ' ').Replace('-', ' ');
+    }
+
+    private async Task Erfassen()
+    {
+        _ok = null;
+        if (Eingabe.Zahl(_kosten) is not { } kosten)
+        {
+            Fehler = "Bitte die Anschaffungskosten eingeben, z. B. 1.499,00.";
+            return;
+        }
+        var neu = new NeueAnlage(_bezeichnung ?? "", _inBetriebAb, kosten, _nutzungsdauer, _beleg);
+        int id = 0;
+        _arbeitet = true;
+        try
+        {
+            if (!await Versuchen(async () => id = await Mit<AnlagenDienst, int>(d => d.ErfassenAsync(neu, Benutzer)))) return;
+        }
+        finally
+        {
+            _arbeitet = false;
+        }
+        _erfassen = false;
+        if (neu.InBetriebAb.Year > _jahr)
+        {
+            Navigation.NavigateTo($"anlagen?jahr={neu.InBetriebAb.Year}");
+            return;
+        }
+        await Laden();
+        _gewaehlt = _zeilen?.FirstOrDefault(z => z.Anlage.Id == id) ?? _gewaehlt;
+        _ok = $"„{neu.Bezeichnung.Trim()}“ als {_gewaehlt?.Anlage.Nummer} erfasst.";
+    }
+
+    private void AusscheidenOeffnen()
+    {
+        _ausscheiden = true;
+        _ausDatum = Heute;
+        _ausGrund = null;
+        _ok = null;
+        Fehler = null;
+    }
+
+    private async Task Ausscheiden()
+    {
+        if (_gewaehlt is null) return;
+        var (id, datum, grund, nummer) = (_gewaehlt.Anlage.Id, _ausDatum, _ausGrund ?? "", _gewaehlt.Anlage.Nummer);
+        _arbeitet = true;
+        try
+        {
+            if (!await Versuchen(() => Mit<AnlagenDienst>(d => d.AusscheidenAsync(id, datum, grund, Benutzer)))) return;
+        }
+        finally
+        {
+            _arbeitet = false;
+        }
+        _ausscheiden = false;
+        await Laden();
+        _ok = $"{nummer} am {datum:dd.MM.yyyy} ausgeschieden.";
+    }
+}
