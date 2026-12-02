@@ -20,6 +20,7 @@ if (!string.IsNullOrWhiteSpace(verbindung))
     builder.Services.AddScoped<KundenDienst>();
     builder.Services.AddScoped<RechnungDienst>();
     builder.Services.AddScoped<ArbeitszeitDienst>();
+    builder.Services.AddScoped<AusgabenDienst>();
     Anmeldung.Einrichten(builder.Services);
     builder.Services.AddScoped<Darstellung>();
     builder.Services.AddSingleton<DoubleOutAnbindung>();

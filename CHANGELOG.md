@@ -30,6 +30,10 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
   neu gezeichnet, in der Datenbank gespeichert, auf Rechnungen und Stundennachweis), Farbschema mit Vorschau, Verbindung zu DoubleOut
   (anderer Server über HTTPS, gleicher Server, andere VM im internen Netz; Schlüssel verschlüsselt; Verbindung testen), Link zu „Mein Konto“.
 - „Mein Konto“: allen vertrauten Geräten das Vertrauen entziehen.
+- Seite Ausgaben nach dem Mockup: Ausgabe mit Beleg buchen (PDF, JPG, PNG, HEIC, WebP bis 15 MB, Art am Inhalt erkannt, SHA-256, Hinweis
+  bei doppeltem Beleg), Zahlungsweg Geschäftskonto/bar/privat, Jahr und Kategorie filtern, Beleg nachreichen, Korrektur nur als
+  Gegenbuchung. Über der GWG-Grenze des Zahlungsjahres entsteht ein Anlagegut (A-001 …) mit Nutzungsdauer. Belege im Browser über
+  `/belege/{id}` (Prüfsumme geprüft, Sandbox). Tabellen `Belege`, `Ausgaben`, `Anlagen`.
 ### Geändert
 - Veröffentlichen legt von SkiaSharp nur die Linux-x64-Bibliothek bei (ca. 20 statt 446 MB), wie DoubleOut.
 - Datenbankverbindung ohne automatische Wiederholung, weil die Dienste eigene Transaktionen verwenden.

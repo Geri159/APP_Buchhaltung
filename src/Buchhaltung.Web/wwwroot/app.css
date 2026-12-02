@@ -177,3 +177,13 @@ textarea.eingabe{min-height:72px;resize:vertical}
 .speicherleiste{position:sticky;bottom:0;display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 0;background:linear-gradient(rgba(15,17,23,0),#0f1117 40%)}
 @media (max-width:760px){.raster2{grid-template-columns:1fr}.menue .trenner{display:none}}
 .logo-bild{max-height:42px;max-width:126px;object-fit:contain}
+/* Ausgaben (Mockup Ausgaben) */
+.zwei{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.ablage{border:1.5px dashed #4a4f5a;border-radius:10px;padding:16px;display:flex;gap:12px;align-items:center;background:#13151a;position:relative}
+.ablage.ziehen{border-color:var(--tv-akzent);background:rgba(var(--tv-akzent-rgb),.08)}
+.ablage input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
+.datei-symbol{width:40px;height:48px;border-radius:6px;background:#2a2e36;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#ff9aa8;flex:none}
+.hinweis{border-radius:8px;padding:10px 12px;font-size:13px}
+.seite h2{margin:0;font-size:17px}
+.aufgehoben td{color:#8a8f99;text-decoration:line-through}
+.aufgehoben td:last-child,.aufgehoben td:nth-last-child(2){text-decoration:none}

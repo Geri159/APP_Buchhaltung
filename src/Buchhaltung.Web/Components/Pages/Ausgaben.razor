@@ -1,0 +1,407 @@
+@page "/ausgaben"
+@inherits Seite
+@inject NavigationManager Navigation
+
+<PageTitle>Ausgaben @_jahr · Buchhaltung</PageTitle>
+
+<div class="titelzeile">
+    <div>
+        <h1>Ausgaben @_jahr</h1>
+        <p class="unter">Gezählt wird das Zahlungsdatum · Kleinunternehmer: Brutto ist die Ausgabe, kein Vorsteuerabzug</p>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px">
+        <select class="jahr" aria-label="Jahr" value="@_jahr" @onchange="JahrGewaehlt">
+            @foreach (var j in Jahre)
+            {
+                <option value="@j">@j</option>
+            }
+        </select>
+        <select class="jahr" aria-label="Kategorie filtern" @bind="_filter">
+            <option value="">Alle Kategorien</option>
+            @foreach (var k in Kategorien)
+            {
+                <option value="@k">@k</option>
+            }
+        </select>
+    </div>
+</div>
+
+@if (Fehler is not null)
+{
+    <div class="fehlerbox" role="alert" style="margin-bottom:16px">@Fehler</div>
+}
+@if (_ok is not null)
+{
+    <div class="okbox" role="status" style="margin-bottom:16px">@_ok</div>
+}
+
+<div class="zweispaltig">
+    <div class="haupt karte" style="display:flex;flex-direction:column;gap:12px">
+        @if (_zeilen is null)
+        {
+            <p class="gedimmt">Ausgaben werden geladen.</p>
+        }
+        else if (_zeilen.Count == 0)
+        {
+            <p class="leer gedimmt">Für @_jahr ist noch keine Ausgabe gebucht.</p>
+        }
+        else
+        {
+            <div class="tabelle-box"><table>
+                <thead><tr><th>Bezahlt am</th><th>Lieferant / Text</th><th>Kategorie</th><th class="zahl">Betrag</th><th>Beleg</th><th>Bank</th></tr></thead>
+                <tbody>
+                    @foreach (var z in Gefiltert)
+                    {
+                        var b = z.Buchung;
+                        <tr class="klickbar @(b.Id == _gewaehlt?.Buchung.Id ? "gewaehlt" : "") @(z.Aufgehoben ? "aufgehoben" : "")" @onclick="() => Waehlen(z)">
+                            <td>@b.Bezahlt.ToString("dd.MM.")</td>
+                            <td>@b.Text</td>
+                            <td>@b.Kategorie</td>
+                            <td class="zahl @(z.IstAnlage ? "gedimmt" : "")">@Eingabe.Betrag(b.Betrag)</td>
+                            <td>
+                                @if (z.Beleg is { } beleg)
+                                {
+                                    <a class="plakette ok" style="text-decoration:none" href="belege/@beleg.Id" target="_blank" rel="noopener" @onclick:stopPropagation>@(beleg.Typ == "application/pdf" ? "PDF" : "Bild")</a>
+                                }
+                                else if (z.IstGegenbuchung)
+                                {
+                                    <span class="plakette neutral">Gegenbuchung</span>
+                                }
+                                else
+                                {
+                                    <span class="plakette warn">fehlt</span>
+                                }
+                            </td>
+                            <td>
+                                @if (z.Anlagenummer is { } nr)
+                                {
+                                    <span class="plakette info">→ Anlage @nr</span>
+                                }
+                                else
+                                {
+                                    @Bank(b)
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot><tr><td colspan="3">Summe @_jahr (@Gefiltert.Count(z => !z.IstAnlage) Buchungen, ohne Anlagen)</td><td class="zahl minus">@Eingabe.Betrag(Gefiltert.Where(z => !z.IstAnlage).Sum(z => z.Buchung.Betrag))</td><td colspan="2"></td></tr></tfoot>
+            </table></div>
+        }
+        <p class="gedimmt klein" style="margin:0">Gebuchtes wird nicht gelöscht oder überschrieben. Ein Fehler wird mit einer Gegenbuchung korrigiert, jede Änderung steht im Protokoll.</p>
+    </div>
+
+    @if (_gewaehlt is { } g)
+    {
+        var b = g.Buchung;
+        <aside class="seite karte" style="display:flex;flex-direction:column;gap:14px" aria-labelledby="ausgabe-titel">
+            <h2 id="ausgabe-titel">@b.Text</h2>
+            <div>
+                <div class="zeile"><span>Bezahlt am</span><b>@b.Bezahlt.ToString("dd.MM.yyyy")</b></div>
+                @if (b.Rechnungsdatum is { } rd)
+                {
+                    <div class="zeile"><span>Rechnungsdatum</span><span>@rd.ToString("dd.MM.yyyy")</span></div>
+                }
+                <div class="zeile"><span>Kategorie</span><span>@b.Kategorie</span></div>
+                <div class="zeile"><span>Betrag brutto</span><b class="@(b.Betrag < 0 ? "" : "minus")">@Eingabe.Betrag(b.Betrag) €</b></div>
+                <div class="zeile"><span>Bezahlt</span><span>@Bank(b)</span></div>
+                @if (g.Anlagenummer is { } nr)
+                {
+                    <div class="zeile"><span>Anlagenverzeichnis</span><span class="plakette info">@nr</span></div>
+                }
+                @if (b.Notiz is { } notiz)
+                {
+                    <div class="zeile"><span>Notiz</span><span>@notiz</span></div>
+                }
+                <div class="zeile"><span>Gebucht</span><span class="gedimmt klein">@Ortszeit.AusUtc(b.AngelegtAmUtc).ToString("dd.MM.yyyy HH:mm") · @b.AngelegtVon</span></div>
+            </div>
+            @if (g.Beleg is { } beleg)
+            {
+                <div class="ablage">
+                    <span class="datei-symbol" aria-hidden="true">@(beleg.Typ == "application/pdf" ? "PDF" : "BILD")</span>
+                    <div style="min-width:0">
+                        <div style="font-weight:600;overflow-wrap:anywhere">@beleg.Dateiname</div>
+                        <div class="gedimmt klein">@Groesse(beleg.Groesse) · @Ortszeit.AusUtc(beleg.HochgeladenAmUtc).ToString("dd.MM.yyyy")</div>
+                        <div class="mono gedimmt" style="overflow-wrap:anywhere">SHA-256 @beleg.Pruefsumme[..6]…@beleg.Pruefsumme[^6..]</div>
+                    </div>
+                </div>
+                <div class="knopfreihe">
+                    <a class="knopf-rand" href="belege/@beleg.Id" target="_blank" rel="noopener">Beleg öffnen</a>
+                    <a class="knopf-rand" href="belege/@beleg.Id?herunterladen=true">Herunterladen</a>
+                </div>
+            }
+            else if (!g.IstGegenbuchung)
+            {
+                <div class="ablage @(_ziehen ? "ziehen" : "")" @ondragenter="() => _ziehen = true" @ondragleave="() => _ziehen = false" @ondrop="() => _ziehen = false">
+                    <InputFile OnChange="BelegNachreichen" accept="application/pdf,image/*" aria-label="Beleg nachreichen" />
+                    <span class="datei-symbol" aria-hidden="true">+</span>
+                    <div><b>Beleg nachreichen</b><div class="gedimmt klein">PDF oder Foto hierher ziehen oder klicken.</div></div>
+                </div>
+            }
+            @if (!g.IstGegenbuchung && !g.IstAnlage && !g.Aufgehoben)
+            {
+                @if (_gegen)
+                {
+                    <div class="feld"><label for="gg-datum">Datum der Gegenbuchung</label><input id="gg-datum" class="eingabe" type="date" @bind="_gegenDatum" /></div>
+                    <div class="feld"><label for="gg-grund">Grund</label><input id="gg-grund" class="eingabe" placeholder="z. B. doppelt erfasst, Gutschrift erhalten" @bind="_gegenGrund" /></div>
+                    <div class="knopfreihe">
+                        <button class="knopf" type="button" @onclick="Gegenbuchen">Gegenbuchung buchen</button>
+                        <button class="knopf-rand" type="button" @onclick="() => _gegen = false">Abbrechen</button>
+                    </div>
+                }
+                else
+                {
+                    <button class="knopf-rand" type="button" @onclick="GegenOeffnen">Mit Gegenbuchung aufheben</button>
+                }
+            }
+            else if (g.Aufgehoben)
+            {
+                <div class="hinweis neutral">Diese Ausgabe ist mit einer Gegenbuchung aufgehoben.</div>
+            }
+            <button class="link-knopf" type="button" style="align-self:flex-start" @onclick="Neu">← Neue Ausgabe erfassen</button>
+        </aside>
+    }
+    else
+    {
+        <aside class="seite karte" style="display:flex;flex-direction:column;gap:14px" aria-labelledby="neu-titel">
+            <h2 id="neu-titel">Ausgabe erfassen</h2>
+            <div class="ablage @(_ziehen ? "ziehen" : "")" @ondragenter="() => _ziehen = true" @ondragleave="() => _ziehen = false" @ondrop="() => _ziehen = false">
+                <InputFile @key="_dateiSchluessel" OnChange="BelegGewaehlt" accept="application/pdf,image/*" aria-label="Beleg wählen" />
+                @if (_beleg is { } nb)
+                {
+                    <span class="datei-symbol" aria-hidden="true">@(_belegArt?.Kurz == "PDF" ? "PDF" : "BILD")</span>
+                    <div style="min-width:0">
+                        <div style="font-weight:600;overflow-wrap:anywhere">@nb.Dateiname</div>
+                        <div class="gedimmt klein">@Groesse(nb.Inhalt.Length) · bereit, wird mit „Buchen“ abgelegt</div>
+                        <div class="mono gedimmt" style="overflow-wrap:anywhere">SHA-256 @_belegSumme[..6]…@_belegSumme[^6..]</div>
+                    </div>
+                }
+                else
+                {
+                    <span class="datei-symbol" aria-hidden="true">+</span>
+                    <div><b>Beleg</b><div class="gedimmt klein">noch keiner gewählt</div></div>
+                }
+            </div>
+            <p class="gedimmt klein" style="margin:-6px 0 0">PDF oder Foto hierher ziehen oder in das Feld klicken. Belege werden 7 Jahre aufbewahrt.</p>
+            @if (_doppelt is { } d)
+            {
+                <div class="hinweis warn">Dieser Beleg ist schon gebucht: @d.Bezahlt.ToString("dd.MM.yyyy") @d.Text, @Eingabe.Betrag(d.Betrag) €.</div>
+            }
+            <div class="feld"><label for="lief">Lieferant / Text</label><input id="lief" class="eingabe" @bind="_text" /></div>
+            <div class="feld">
+                <label for="kat">Kategorie</label>
+                <select id="kat" class="eingabe" @bind="_kategorie">
+                    @foreach (var k in Buchhaltung.Engine.Ea.Ausgabekategorien.Alle)
+                    {
+                        <option value="@k">@k</option>
+                    }
+                </select>
+            </div>
+            <div class="zwei">
+                <div class="feld"><label for="rdat">Rechnungsdatum</label><input id="rdat" class="eingabe" type="date" @bind="_rechnungsdatum" /></div>
+                <div class="feld"><label for="zdat">Zahlungsdatum</label><input id="zdat" class="eingabe" type="date" @bind="_bezahlt" @bind:after="GrenzeLaden" /></div>
+            </div>
+            <div class="zwei">
+                <div class="feld"><label for="betrag">Betrag brutto (€)</label><input id="betrag" class="eingabe" inputmode="decimal" @bind="_betrag" @bind:event="oninput" /></div>
+                <div class="feld">
+                    <label for="weg">Bezahlt über</label>
+                    <select id="weg" class="eingabe" @bind="_weg">
+                        <option value="@Zahlungsweg.Bank">Geschäftskonto</option>
+                        <option value="@Zahlungsweg.Bar">bar</option>
+                        <option value="@Zahlungsweg.Privat">privat (Einlage)</option>
+                    </select>
+                </div>
+            </div>
+            @if (IstAnlage)
+            {
+                <div class="hinweis info">Über der GWG-Grenze von @Eingabe.Betrag(_gwg ?? 0) € (Kleinunternehmer: brutto <span class="pruefen">[prüfen]</span>): Diese Ausgabe wird ins <b>Anlagenverzeichnis</b> übernommen und über die Nutzungsdauer abgeschrieben.</div>
+                <div class="feld"><label for="nd">Nutzungsdauer (Jahre)</label><input id="nd" class="eingabe" type="number" min="1" max="50" @bind="_nutzungsdauer" /></div>
+            }
+            else
+            {
+                <div class="hinweis neutral">Bis @Eingabe.Betrag(_gwg ?? 0) € (GWG-Grenze @_bezahlt.Year): sofort Ausgabe im Jahr der Zahlung.</div>
+            }
+            <div class="feld"><label for="notiz">Notiz (optional)</label><input id="notiz" class="eingabe" @bind="_notiz" /></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+                <button class="knopf" type="button" style="flex:1" disabled="@_bucht" @onclick="Buchen">Buchen</button>
+                <button class="knopf-rand" type="button" @onclick="Neu">Abbrechen</button>
+            </div>
+        </aside>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "jahr")] private int? JahrAusAdresse { get; set; }
+
+    private int _jahr;
+    private string _filter = "";
+    private List<Ausgabezeile>? _zeilen;
+    private Ausgabezeile? _gewaehlt;
+    private string? _ok;
+    private bool _ziehen, _bucht, _gegen;
+
+    // Formular
+    private NeuerBeleg? _beleg;
+    private Buchhaltung.Engine.Ea.Belegdatei.Art? _belegArt;
+    private string _belegSumme = "";
+    private Ausgabebuchung? _doppelt;
+    private string? _text, _betrag, _notiz;
+    private string _kategorie = Buchhaltung.Engine.Ea.Ausgabekategorien.Alle[0];
+    private DateOnly? _rechnungsdatum;
+    private DateOnly _bezahlt;
+    private Zahlungsweg _weg = Zahlungsweg.Bank;
+    private int? _nutzungsdauer = 3;
+    private decimal? _gwg;
+    private int _dateiSchluessel;
+    private DateOnly _gegenDatum;
+    private string? _gegenGrund;
+
+    private DateOnly Heute => Ortszeit.Heute(Zeit);
+    private IEnumerable<int> Jahre => Enumerable.Range(Math.Min(_jahr, Heute.Year - 2), Math.Max(Heute.Year, _jahr) - Math.Min(_jahr, Heute.Year - 2) + 1).Reverse();
+    private IEnumerable<string> Kategorien => Buchhaltung.Engine.Ea.Ausgabekategorien.Alle.Union(_zeilen?.Select(z => z.Buchung.Kategorie) ?? []).Distinct();
+    private List<Ausgabezeile> Gefiltert => (_zeilen ?? []).Where(z => _filter == "" || z.Buchung.Kategorie == _filter).ToList();
+    private bool IstAnlage => Eingabe.Zahl(_betrag) is { } b && _gwg is { } g && !Buchhaltung.Engine.Anlagen.Gwg.IstSofortAusgabe(b, g);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _jahr = JahrAusAdresse is >= 2000 and <= 2100 ? JahrAusAdresse.Value : Heute.Year;
+        if (_bezahlt == default) _bezahlt = Heute;
+        await Laden();
+        await GrenzeLaden();
+    }
+
+    private async Task Laden()
+    {
+        _zeilen = await Mit<AusgabenDienst, List<Ausgabezeile>>(d => d.ListeAsync(_jahr));
+        if (_gewaehlt is not null) _gewaehlt = _zeilen.FirstOrDefault(z => z.Buchung.Id == _gewaehlt.Buchung.Id);
+    }
+
+    private async Task GrenzeLaden()
+    {
+        var jahr = _bezahlt.Year;
+        await Versuchen(async () => _gwg = await Mit<AusgabenDienst, decimal>(d => d.GwgGrenzeAsync(jahr, Benutzer)));
+    }
+
+    private void JahrGewaehlt(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var j)) Navigation.NavigateTo($"ausgaben?jahr={j}");
+    }
+
+    private static RenderFragment Bank(Ausgabebuchung b) => b.Zahlungsweg switch
+    {
+        Zahlungsweg.Bar => @<span class="plakette neutral">bar</span>,
+        Zahlungsweg.Privat => @<span class="plakette neutral">privat</span>,
+        _ when b.Bankschluessel is not null => @<span class="plakette ok">zugeordnet</span>,
+        _ => @<span class="plakette warn">offen</span>,
+    };
+
+    private static string Groesse(long bytes) => bytes < 1024 * 1024 ? $"{Math.Max(1, bytes / 1024)} KB" : $"{bytes / 1024d / 1024d:0.0} MB".Replace('.', ',');
+
+    private void Waehlen(Ausgabezeile z)
+    {
+        _gewaehlt = z;
+        _gegen = false;
+        _ok = null;
+        Fehler = null;
+    }
+
+    private void Neu()
+    {
+        _gewaehlt = null;
+        _beleg = null;
+        _belegArt = null;
+        _doppelt = null;
+        _text = _betrag = _notiz = null;
+        _rechnungsdatum = null;
+        _bezahlt = Heute;
+        _weg = Zahlungsweg.Bank;
+        _nutzungsdauer = 3;
+        _dateiSchluessel++;
+        Fehler = null;
+    }
+
+    private async Task<NeuerBeleg?> DateiLesen(InputFileChangeEventArgs e)
+    {
+        _ziehen = false;
+        Fehler = null;
+        if (e.File.Size > Buchhaltung.Engine.Ea.Belegdatei.HoechstGroesse)
+        {
+            Fehler = "Der Beleg darf höchstens 15 MB groß sein.";
+            return null;
+        }
+        using var puffer = new MemoryStream();
+        await e.File.OpenReadStream(Buchhaltung.Engine.Ea.Belegdatei.HoechstGroesse).CopyToAsync(puffer);
+        var inhalt = puffer.ToArray();
+        if (Buchhaltung.Engine.Ea.Belegdatei.Erkennen(inhalt) is null)
+        {
+            Fehler = "Als Beleg gehen PDF, JPG, PNG, HEIC und WebP.";
+            return null;
+        }
+        return new NeuerBeleg(e.File.Name, inhalt);
+    }
+
+    private async Task BelegGewaehlt(InputFileChangeEventArgs e)
+    {
+        _ok = null;
+        if (await DateiLesen(e) is not { } neu) return;
+        _beleg = neu;
+        _belegArt = Buchhaltung.Engine.Ea.Belegdatei.Erkennen(neu.Inhalt);
+        _belegSumme = Buchhaltung.Data.Dienste.Belegablage.Pruefsumme(neu.Inhalt);
+        _doppelt = await Mit<AusgabenDienst, Ausgabebuchung?>(d => d.GleicherBelegAsync(neu.Inhalt));
+        if (string.IsNullOrWhiteSpace(_text)) _text = Path.GetFileNameWithoutExtension(neu.Dateiname).Replace('_', ' ').Replace('-', ' ');
+    }
+
+    private async Task Buchen()
+    {
+        _ok = null;
+        if (Eingabe.Zahl(_betrag) is not { } betrag)
+        {
+            Fehler = "Bitte den Betrag eingeben, z. B. 18,90.";
+            return;
+        }
+        var neu = new NeueAusgabe(_text ?? "", _kategorie, _rechnungsdatum, _bezahlt, betrag, _weg, _beleg, IstAnlage ? _nutzungsdauer : null, _notiz);
+        _bucht = true;
+        try
+        {
+            if (!await Versuchen(() => Mit<AusgabenDienst>(d => d.BuchenAsync(neu, Benutzer)))) return;
+        }
+        finally
+        {
+            _bucht = false;
+        }
+        var text = neu.Text;
+        Neu();
+        if (neu.Bezahlt.Year != _jahr) Navigation.NavigateTo($"ausgaben?jahr={neu.Bezahlt.Year}");
+        else await Laden();
+        _ok = IstAnlageText(neu) ?? $"„{text}“ gebucht.";
+    }
+
+    private string? IstAnlageText(NeueAusgabe n) => n.NutzungsdauerJahre is not null ? $"„{n.Text}“ als Anlagegut gebucht ({n.NutzungsdauerJahre} Jahre Nutzungsdauer)." : null;
+
+    private async Task BelegNachreichen(InputFileChangeEventArgs e)
+    {
+        _ok = null;
+        if (_gewaehlt is null || await DateiLesen(e) is not { } neu) return;
+        var id = _gewaehlt.Buchung.Id;
+        if (!await Versuchen(() => Mit<AusgabenDienst>(d => d.BelegNachreichenAsync(id, neu, Benutzer)))) return;
+        await Laden();
+        _ok = "Beleg abgelegt.";
+    }
+
+    private void GegenOeffnen()
+    {
+        _gegen = true;
+        _gegenDatum = Heute;
+        _gegenGrund = null;
+    }
+
+    private async Task Gegenbuchen()
+    {
+        if (_gewaehlt is null) return;
+        var id = _gewaehlt.Buchung.Id;
+        if (!await Versuchen(() => Mit<AusgabenDienst>(d => d.GegenbuchenAsync(id, _gegenDatum, _gegenGrund ?? "", Benutzer)))) return;
+        _gegen = false;
+        await Laden();
+        _ok = "Gegenbuchung gebucht.";
+    }
+}

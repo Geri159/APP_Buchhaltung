@@ -17,6 +17,9 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
     public DbSet<Protokolleintrag> Protokoll => Set<Protokolleintrag>();
     public DbSet<Einstellung> Einstellungen => Set<Einstellung>();
     public DbSet<Bild> Bilder => Set<Bild>();
+    public DbSet<Beleg> Belege => Set<Beleg>();
+    public DbSet<Ausgabebuchung> Ausgaben => Set<Ausgabebuchung>();
+    public DbSet<Anlagegut> Anlagen => Set<Anlagegut>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -120,6 +123,46 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
             e.Property(x => x.Schluessel).HasMaxLength(60);
             e.Property(x => x.Typ).HasMaxLength(40);
             e.Property(x => x.Pruefsumme).HasMaxLength(64);
+        });
+
+        b.Entity<Beleg>(e =>
+        {
+            e.ToTable("Belege");
+            e.Property(x => x.Datei).HasMaxLength(300);
+            e.HasIndex(x => x.Datei).IsUnique();
+            e.Property(x => x.Dateiname).HasMaxLength(255);
+            e.Property(x => x.Typ).HasMaxLength(60);
+            e.Property(x => x.Pruefsumme).HasMaxLength(64);
+            e.HasIndex(x => x.Pruefsumme);
+            e.Property(x => x.HochgeladenVon).HasMaxLength(100);
+        });
+
+        b.Entity<Ausgabebuchung>(e =>
+        {
+            e.ToTable("Ausgaben");
+            e.Property(x => x.Text).HasMaxLength(300);
+            e.Property(x => x.Kategorie).HasMaxLength(60);
+            e.Property(x => x.Betrag).HasPrecision(18, 2);
+            e.Property(x => x.Zahlungsweg).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Bankschluessel).HasMaxLength(100);
+            e.Property(x => x.Notiz).HasMaxLength(1000);
+            e.Property(x => x.AngelegtVon).HasMaxLength(100);
+            e.HasIndex(x => x.Bezahlt);
+            e.HasOne<Beleg>().WithMany().HasForeignKey(x => x.BelegId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Anlagegut>().WithMany().HasForeignKey(x => x.AnlageId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Ausgabebuchung>().WithMany().HasForeignKey(x => x.GegenbuchungZuId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Anlagegut>(e =>
+        {
+            e.ToTable("Anlagen");
+            e.Property(x => x.Nummer).HasMaxLength(20);
+            e.HasIndex(x => x.Nummer).IsUnique();
+            e.Property(x => x.Bezeichnung).HasMaxLength(300);
+            e.Property(x => x.Anschaffungskosten).HasPrecision(18, 2);
+            e.Property(x => x.AusscheidenGrund).HasMaxLength(300);
+            e.Property(x => x.AngelegtVon).HasMaxLength(100);
+            e.HasOne<Beleg>().WithMany().HasForeignKey(x => x.BelegId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }
