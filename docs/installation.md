@@ -206,15 +206,9 @@ nicht vorgesehen.
 
 ## 10. Sicherung
 
-Täglich Datenbank, Belege und Schlüsselbund (`.aspnet`) sichern, z. B. per Cron um 3 Uhr:
-
-```bash
-sudo tee /etc/cron.d/buchhaltung-sicherung >/dev/null <<'CRON'
-0 3 * * * root mkdir -p /var/backups/buchhaltung && mysqldump --single-transaction buchhaltung_test | gzip > /var/backups/buchhaltung/db-$(date +\%F).sql.gz && tar czf /var/backups/buchhaltung/belege-$(date +\%F).tar.gz -C /var/lib/buchhaltung belege .aspnet
-CRON
-```
-
-Eigener Server: Datenbankname `buchhaltung`, und die Sicherung zusätzlich außerhalb des Mini-PCs ablegen (NAS oder Cloud).
+Täglich Datenbank, Belege und Schlüsselbund in ein Archiv mit Prüfsumme, mit Kopie an einen zweiten Ort: eigene Anleitung
+[sicherung.md](sicherung.md) (Skripte in `tools/sicherung/`, systemd-Timer, Wiederherstellen). **Erst am Mini-PC einrichten**, am
+Test-VPS liegen nur Testdaten.
 
 ## 11. Update
 
@@ -226,7 +220,8 @@ sudo systemctl start buchhaltung
 journalctl -u buchhaltung -n 30 --no-pager
 ```
 
-Neue Migrationen spielt die App beim Start selbst ein. Vorher sichern (Schritt 10 von Hand ausführen).
+Neue Migrationen spielt die App beim Start selbst ein. Vorher sichern: `sudo systemctl start buchhaltung-sicherung` (sobald die
+Sicherung eingerichtet ist).
 
 ## 12. Vom Test-VPS wieder entfernen
 
@@ -234,7 +229,7 @@ Wenn der eigene Server läuft und der Test vorbei ist:
 
 ```bash
 sudo systemctl disable --now buchhaltung
-sudo rm /etc/systemd/system/buchhaltung.service /etc/cron.d/buchhaltung-sicherung
+sudo rm /etc/systemd/system/buchhaltung.service
 sudo systemctl daemon-reload
 sudo mysql -e "DROP DATABASE buchhaltung_test; DROP USER 'buchhaltung_test'@'localhost';"
 sudo rm -r /opt/buchhaltung /etc/buchhaltung /var/lib/buchhaltung /var/backups/buchhaltung

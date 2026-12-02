@@ -5,6 +5,8 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 
 ## [Unveröffentlicht]
 ### Neu
+- Sicherung: `tools/sicherung/` mit Skript (Datenbank, Belege und Schlüsselbund in einem Archiv mit Prüfsumme, Aufräumen,
+  Kopie an einen zweiten Ort, ntfy bei Fehlern), Wiederherstellen-Skript und systemd-Timer; Anleitung `docs/sicherung.md`.
 - Kunden aus DoubleOut: Beim Abholen kommen Anschrift, E-Mail und UID mit (nur leere Felder werden gefüllt, nichts überschrieben).
   Neuer Aufruf `GET /api/buchhaltung/kunden` holt auch Vertragskunden ohne Rechnung; ältere DoubleOut-Versionen ohne ihn bleiben unterstützt.
 - Lösung mit Buchhaltung.Web (Blazor), Buchhaltung.Engine (Rechenkern), Buchhaltung.Data (EF Core, MySQL 8) und Buchhaltung.Tests (xUnit).
