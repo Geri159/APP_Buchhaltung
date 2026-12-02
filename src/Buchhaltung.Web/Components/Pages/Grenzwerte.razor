@@ -1,0 +1,230 @@
+@page "/grenzwerte"
+@inherits Seite
+@inject NavigationManager Navigation
+@using Buchhaltung.Engine.Grenzwerte
+
+<PageTitle>Grenzwerte je Jahr · Buchhaltung</PageTitle>
+
+<div class="titelzeile">
+    <div>
+        <h1>Grenzwerte je Jahr</h1>
+        <p class="unter">Alle Grenzen und Sätze stehen hier, nicht im Programm. Ein neues Jahr startet mit Vorschlagswerten aus dem Vorjahr bzw. der Vorlage, du bestätigst sie.</p>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px">
+        @if (_jahre.Count > 0)
+        {
+            <select class="jahr" aria-label="Jahr" value="@_jahr" @onchange="JahrGewaehlt">
+                @foreach (var j in _jahre)
+                {
+                    <option value="@j">@j</option>
+                }
+            </select>
+        }
+        <button class="knopf" type="button" disabled="@_arbeitet" @onclick="JahrAnlegen">Jahr @NeuesJahr aus Vorlage anlegen</button>
+    </div>
+</div>
+
+@if (Fehler is not null)
+{
+    <div class="fehlerbox" role="alert">@Fehler</div>
+}
+@if (_ok is not null)
+{
+    <div class="okbox" role="status">@_ok</div>
+}
+
+@if (_werte is null)
+{
+    <p class="gedimmt">Grenzwerte werden geladen.</p>
+}
+else if (_werte.Count == 0)
+{
+    <section class="karte"><p class="leer gedimmt" style="margin:0">Für @_jahr gibt es noch keine Grenzwerte.</p></section>
+}
+else
+{
+    <section class="karte" aria-labelledby="gw-titel">
+        <h2 id="gw-titel" style="margin-bottom:8px">Werte @_jahr</h2>
+        <div class="tabelle-box"><table>
+            <thead><tr><th>Wert</th><th class="zahl">@_jahr</th><th>Grundlage</th><th>Stand</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var e in _werte)
+                {
+                    var art = e.Art;
+                    <tr>
+                        <td>@Grenzwerttexte.Name(art)</td>
+                        <td class="zahl">@Anzeige(art, e.Wert)</td>
+                        <td class="klein gedimmt">@Grenzwerttexte.Grundlage(art)@if (!string.IsNullOrWhiteSpace(e.Quelle) && !e.Quelle.StartsWith("Vorlage", StringComparison.Ordinal)) { <br /><span title="Herkunft">@e.Quelle</span> }</td>
+                        <td>
+                            @if (Grenzwerttexte.IstEinstellung(art))
+                            {
+                                <span class="plakette neutral">Einstellung</span>
+                            }
+                            else if (e.Bestaetigt)
+                            {
+                                <span class="plakette ok">bestätigt @Ortszeit.AusUtc(e.AngelegtAmUtc).ToString("dd.MM.yyyy")</span>
+                            }
+                            else
+                            {
+                                <span class="plakette warn">Vorschlag</span> <span class="pruefen">[prüfen]</span>
+                            }
+                        </td>
+                        <td style="white-space:nowrap">
+                            @if (_bearbeiten == art)
+                            {
+                                <span></span>
+                            }
+                            else
+                            {
+                                @if (!e.Bestaetigt && !Grenzwerttexte.IstEinstellung(art))
+                                {
+                                    <button class="knopf-klein" type="button" disabled="@_arbeitet" @onclick="() => Bestaetigen(e)">Bestätigen</button>
+                                }
+                                <button class="knopf-klein" type="button" style="margin-left:6px" @onclick="() => Bearbeiten(e)">Ändern</button>
+                            }
+                        </td>
+                    </tr>
+                    @if (_bearbeiten == art)
+                    {
+                        <tr class="gewaehlt">
+                            <td colspan="5">
+                                <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
+                                    <div class="feld" style="min-width:160px"><label for="gw-wert">Neuer Wert (@(Grenzwerttexte.IstProzent(art) ? "%" : "€"))</label><input id="gw-wert" class="eingabe" inputmode="decimal" @bind="_wert" @bind:event="oninput" /></div>
+                                    <div class="feld" style="flex:1;min-width:220px"><label for="gw-quelle">Grundlage / Notiz (optional)</label><input id="gw-quelle" class="eingabe" placeholder="z. B. SVS-Schreiben vom 10.01." @bind="_quelle" /></div>
+                                    <div class="knopfreihe">
+                                        <button class="knopf" type="button" disabled="@_arbeitet" @onclick="Speichern">Speichern und bestätigen</button>
+                                        <button class="knopf-rand" type="button" @onclick="() => _bearbeiten = null">Abbrechen</button>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table></div>
+    </section>
+
+    <section class="karte" aria-labelledby="prot-titel">
+        <h2 id="prot-titel" style="margin-bottom:8px">Protokoll</h2>
+        <div class="tabelle-box"><table>
+            <thead><tr><th>Zeitpunkt</th><th>Wert</th><th>Änderung</th><th>Von</th></tr></thead>
+            <tbody>
+                @foreach (var p in _protokoll ?? [])
+                {
+                    <tr>
+                        <td class="mono" style="white-space:nowrap">@Ortszeit.AusUtc(p.ZeitUtc).ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>@Grenzwerttexte.Name(p.Art) @_jahr</td>
+                        <td>@Aenderung(p)</td>
+                        <td>@p.Von</td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+        <p class="gedimmt klein" style="margin:8px 0 0">Ein bestätigter Wert wird nicht überschrieben: eine Änderung legt eine neue Fassung an, die alte bleibt im Protokoll sichtbar.</p>
+    </section>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "jahr")] private int? JahrAusAdresse { get; set; }
+
+    private int _jahr;
+    private List<int> _jahre = [];
+    private List<Buchhaltung.Data.Entities.GrenzwertEintrag>? _werte;
+    private List<Grenzwertaenderung>? _protokoll;
+    private GrenzwertArt? _bearbeiten;
+    private string? _wert, _quelle, _ok;
+    private bool _arbeitet;
+
+    private DateOnly Heute => Ortszeit.Heute(Zeit);
+    private int NeuesJahr => _jahre.Count == 0 ? Heute.Year : Math.Max(_jahre.Max() + 1, Heute.Year);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _jahr = JahrAusAdresse is >= 2000 and <= 2100 ? JahrAusAdresse.Value : Heute.Year;
+        _bearbeiten = null;
+        await Laden();
+    }
+
+    private async Task Laden()
+    {
+        var jahr = _jahr;
+        _jahre = await Mit<GrenzwertDienst, List<int>>(d => d.JahreAsync());
+        if (!_jahre.Contains(jahr)) _jahre = _jahre.Append(jahr).OrderDescending().ToList();
+        _werte = await Mit<GrenzwertDienst, List<Buchhaltung.Data.Entities.GrenzwertEintrag>>(d => d.GueltigeAsync(jahr));
+        _protokoll = await Mit<GrenzwertDienst, List<Grenzwertaenderung>>(d => d.ProtokollAsync(jahr));
+    }
+
+    private void JahrGewaehlt(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var j)) Navigation.NavigateTo($"grenzwerte?jahr={j}");
+    }
+
+    private static string Anzeige(GrenzwertArt art, decimal wert) =>
+        Grenzwerttexte.IstProzent(art) ? $"{Eingabe.Menge(wert)} %" : $"{Eingabe.Betrag(wert)} €";
+
+    private static string Aenderung(Grenzwertaenderung p) => p.Aenderung switch
+    {
+        Grenzwertaenderungsart.Angelegt => $"Vorschlag {Anzeige(p.Art, p.Neu)} angelegt ({p.Quelle})",
+        Grenzwertaenderungsart.Bestaetigt => $"{Anzeige(p.Art, p.Neu)} bestätigt",
+        _ => $"geändert {Anzeige(p.Art, p.Alt!.Value)} → {Anzeige(p.Art, p.Neu)}",
+    };
+
+    private async Task JahrAnlegen()
+    {
+        _ok = null;
+        var jahr = NeuesJahr;
+        var neu = 0;
+        _arbeitet = true;
+        try
+        {
+            if (!await Versuchen(async () => neu = await Mit<GrenzwertDienst, int>(d => d.JahrAnlegenAsync(jahr, Benutzer)))) return;
+        }
+        finally
+        {
+            _arbeitet = false;
+        }
+        Navigation.NavigateTo($"grenzwerte?jahr={jahr}");
+        _ok = $"Jahr {jahr} mit {neu} Vorschlagswerten angelegt. Bitte prüfen und bestätigen.";
+    }
+
+    private async Task Bestaetigen(Buchhaltung.Data.Entities.GrenzwertEintrag e)
+    {
+        _ok = null;
+        var (jahr, art, wert) = (_jahr, e.Art, e.Wert);
+        if (!await Versuchen(() => Mit<GrenzwertDienst>(d => d.BestaetigenAsync(jahr, art, wert, Benutzer, null)))) return;
+        await Laden();
+        _ok = $"{Grenzwerttexte.Name(art)} {jahr} bestätigt.";
+    }
+
+    private void Bearbeiten(Buchhaltung.Data.Entities.GrenzwertEintrag e)
+    {
+        _bearbeiten = e.Art;
+        _wert = Grenzwerttexte.IstProzent(e.Art) ? Eingabe.Menge(e.Wert) : Eingabe.Betrag(e.Wert);
+        _quelle = null;
+        _ok = null;
+        Fehler = null;
+    }
+
+    private async Task Speichern()
+    {
+        if (_bearbeiten is not { } art) return;
+        if (Eingabe.Zahl(_wert) is not { } wert)
+        {
+            Fehler = "Bitte eine Zahl eingeben, z. B. 6.613,20.";
+            return;
+        }
+        var (jahr, quelle) = (_jahr, string.IsNullOrWhiteSpace(_quelle) ? null : _quelle.Trim());
+        _arbeitet = true;
+        try
+        {
+            if (!await Versuchen(() => Mit<GrenzwertDienst>(d => d.BestaetigenAsync(jahr, art, wert, Benutzer, quelle)))) return;
+        }
+        finally
+        {
+            _arbeitet = false;
+        }
+        _bearbeiten = null;
+        await Laden();
+        _ok = $"{Grenzwerttexte.Name(art)} {jahr}: {Anzeige(art, wert)} gespeichert.";
+    }
+}

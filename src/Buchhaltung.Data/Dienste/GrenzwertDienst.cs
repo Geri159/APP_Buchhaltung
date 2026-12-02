@@ -5,6 +5,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Buchhaltung.Data.Dienste;
 
+public enum Grenzwertaenderungsart { Angelegt, Bestaetigt, Geaendert }
+
+/// <summary>Eine Zeile im Protokoll der Grenzwerte.</summary>
+public sealed record Grenzwertaenderung(DateTime ZeitUtc, GrenzwertArt Art, Grenzwertaenderungsart Aenderung, decimal? Alt, decimal Neu, string? Quelle, string Von);
+
 /// <summary>Grenzwerte je Jahr lesen, ein Jahr aus Vorjahr/Vorlage anlegen und Werte bestätigen oder ändern.</summary>
 public sealed class GrenzwertDienst(BuchhaltungDb db, TimeProvider zeit)
 {
@@ -42,6 +47,7 @@ public sealed class GrenzwertDienst(BuchhaltungDb db, TimeProvider zeit)
             });
             neu++;
         }
+        if (neu > 0) Protokoll.Schreiben(db, zeit, von, "Grenzwert", jahr, "Jahr angelegt", $"{neu} Vorschlagswerte");
         await db.SaveChangesAsync(ct);
         return neu;
     }
@@ -51,8 +57,15 @@ public sealed class GrenzwertDienst(BuchhaltungDb db, TimeProvider zeit)
     /// </summary>
     public async Task BestaetigenAsync(int jahr, GrenzwertArt art, decimal wert, string von, string? quelle, CancellationToken ct = default)
     {
+        if (Grenzwerttexte.Fehler(art, wert) is { } fehler) throw new InvalidOperationException(fehler);
         var alt = await Gueltig(jahr).SingleOrDefaultAsync(e => e.Art == art, ct)
                   ?? throw new InvalidOperationException($"Für {jahr} gibt es noch keinen Wert {art}. Zuerst das Jahr anlegen.");
+        if (art is GrenzwertArt.AmpelGelbProzent or GrenzwertArt.AmpelRotProzent)
+        {
+            var andere = await Gueltig(jahr).SingleOrDefaultAsync(e => e.Art == (art == GrenzwertArt.AmpelGelbProzent ? GrenzwertArt.AmpelRotProzent : GrenzwertArt.AmpelGelbProzent), ct);
+            if (andere is not null && (art == GrenzwertArt.AmpelGelbProzent ? wert > andere.Wert : wert < andere.Wert))
+                throw new InvalidOperationException("Die Ampel muss früher gelb als rot werden (gelb ≤ rot).");
+        }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var neu = new GrenzwertEintrag
@@ -63,6 +76,8 @@ public sealed class GrenzwertDienst(BuchhaltungDb db, TimeProvider zeit)
         db.Grenzwerte.Add(neu);
         await db.SaveChangesAsync(ct);
         alt.ErsetztDurchId = neu.Id;
+        Protokoll.Schreiben(db, zeit, von, "Grenzwert", $"{jahr} {art}", alt.Wert == wert ? "bestätigt" : "geändert",
+            alt.Wert == wert ? $"{wert:0.00}" : $"{alt.Wert:0.00} → {wert:0.00}");
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
@@ -70,6 +85,28 @@ public sealed class GrenzwertDienst(BuchhaltungDb db, TimeProvider zeit)
     /// <summary>Alle Fassungen einer Art in zeitlicher Reihenfolge (Protokoll).</summary>
     public Task<List<GrenzwertEintrag>> VerlaufAsync(int jahr, GrenzwertArt art, CancellationToken ct = default) =>
         db.Grenzwerte.AsNoTracking().Where(e => e.Jahr == jahr && e.Art == art).OrderBy(e => e.Id).ToListAsync(ct);
+
+    /// <summary>Jahre, für die es Grenzwerte gibt (absteigend).</summary>
+    public Task<List<int>> JahreAsync(CancellationToken ct = default) =>
+        db.Grenzwerte.AsNoTracking().Select(e => e.Jahr).Distinct().OrderByDescending(j => j).ToListAsync(ct);
+
+    /// <summary>Gültige Fassungen eines Jahres mit Herkunft und Zeitpunkt.</summary>
+    public async Task<List<GrenzwertEintrag>> GueltigeAsync(int jahr, CancellationToken ct = default) =>
+        (await Gueltig(jahr).AsNoTracking().ToListAsync(ct)).OrderBy(e => (int)e.Art).ToList();
+
+    /// <summary>
+    /// Protokoll eines Jahres aus der Kette der Fassungen, neueste zuerst: „angelegt“ (Vorschlag), „bestätigt“ (gleicher Wert)
+    /// oder „geändert“ (alter → neuer Wert).
+    /// </summary>
+    public async Task<List<Grenzwertaenderung>> ProtokollAsync(int jahr, CancellationToken ct = default)
+    {
+        var alle = await db.Grenzwerte.AsNoTracking().Where(e => e.Jahr == jahr).ToListAsync(ct);
+        var vorgaenger = alle.Where(e => e.ErsetztDurchId != null).ToDictionary(e => e.ErsetztDurchId!.Value);
+        return alle.Select(e => vorgaenger.TryGetValue(e.Id, out var alt)
+                ? new Grenzwertaenderung(e.AngelegtAmUtc, e.Art, alt.Wert == e.Wert ? Grenzwertaenderungsart.Bestaetigt : Grenzwertaenderungsart.Geaendert, alt.Wert, e.Wert, e.Quelle, e.AngelegtVon)
+                : new Grenzwertaenderung(e.AngelegtAmUtc, e.Art, Grenzwertaenderungsart.Angelegt, null, e.Wert, e.Quelle, e.AngelegtVon))
+            .OrderByDescending(a => a.ZeitUtc).ThenByDescending(a => a.Art).ToList();
+    }
 
     private IQueryable<GrenzwertEintrag> Gueltig(int jahr) =>
         db.Grenzwerte.Where(e => e.Jahr == jahr && e.ErsetztDurchId == null);
