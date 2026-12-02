@@ -1,0 +1,139 @@
+@page "/auswertungen"
+@inherits Seite
+@inject NavigationManager Navigation
+
+<PageTitle>Auswertungen @_jahr · Buchhaltung</PageTitle>
+
+<div class="titelzeile">
+    <div>
+        <h1>Auswertungen @_jahr</h1>
+        @if (_a is { } k)
+        {
+            <p class="unter">@(k.Vorlaeufig ? $"Stand {k.Stand:dd.MM.yyyy} · vorläufig, das Jahr ist noch offen" : $"Jahr abgeschlossen · Stand {k.Stand:dd.MM.yyyy}")</p>
+        }
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px">
+        <select class="jahr" aria-label="Jahr" value="@_jahr" @onchange="JahrGewaehlt">
+            @foreach (var j in Jahre)
+            {
+                <option value="@j">@j</option>
+            }
+        </select>
+        <a class="knopf-rand" href="auswertungen/@(_jahr).csv" download>CSV</a>
+        <a class="knopf-rand" href="auswertungen/@(_jahr).xlsx" download>Excel</a>
+        <a class="knopf" href="auswertungen/@_jahr/paket.zip" download>Paket für Steuerberatung (Excel + Belege als ZIP)</a>
+    </div>
+</div>
+
+@if (Fehler is not null)
+{
+    <div class="fehlerbox" role="alert">@Fehler</div>
+}
+
+@if (_a is null)
+{
+    <p class="gedimmt">Auswertung wird berechnet.</p>
+}
+else
+{
+    var e = _a.Ergebnis;
+    <div class="raster2">
+        <section class="karte" aria-labelledby="ea-titel">
+            <h2 id="ea-titel" style="margin-bottom:8px">Einnahmen-Ausgaben-Rechnung</h2>
+            <div class="tabelle-box"><table>
+                <thead><tr><th>Posten</th><th class="zahl">Betrag €</th></tr></thead>
+                <tbody>
+                    <tr class="zwischen"><td>Betriebseinnahmen</td><td class="zahl plus">@Eingabe.Betrag(e.Einnahmen)</td></tr>
+                    @foreach (var g in _a.EinnahmenJeQuelle)
+                    {
+                        <tr><td class="einzug">@g.Name</td><td class="zahl">@Eingabe.Betrag(g.Betrag)</td></tr>
+                    }
+                    <tr class="zwischen"><td>Betriebsausgaben</td><td class="zahl minus">@Eingabe.Betrag(e.Ausgaben)</td></tr>
+                    @foreach (var (kategorie, betrag) in e.AusgabenJeKategorie.Where(k => k.Value != 0))
+                    {
+                        <tr><td class="einzug">@kategorie</td><td class="zahl">@Eingabe.Betrag(betrag)</td></tr>
+                    }
+                    <tr class="zwischen"><td>AfA (<a href="anlagen?jahr=@_jahr">Anlagenverzeichnis</a>)</td><td class="zahl minus">@Eingabe.Betrag(_a.Afa)</td></tr>
+                    @if (_a.Abgang != 0)
+                    {
+                        <tr class="zwischen"><td>Restbuchwert ausgeschiedener Anlagen <span class="pruefen">[prüfen]</span></td><td class="zahl minus">@Eingabe.Betrag(_a.Abgang)</td></tr>
+                    }
+                    <tr class="ergebnis"><td>Gewinn</td><td class="zahl @(_a.Gewinn < 0 ? "minus" : "")">@Eingabe.Betrag(_a.Gewinn)</td></tr>
+                </tbody>
+            </table></div>
+            @if (e.Einnahmen == 0 && e.Ausgaben == 0 && _a.Afa == 0)
+            {
+                <p class="gedimmt klein" style="margin:8px 0 0">Für @_jahr ist noch nichts gebucht.</p>
+            }
+        </section>
+
+        <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
+            <section class="karte" aria-labelledby="e1a-titel">
+                <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px"><h2 id="e1a-titel">Werte für die E1a</h2><span class="pruefen">[prüfen] Zuordnung der Kennzahlen</span></div>
+                <div class="tabelle-box"><table>
+                    <thead><tr><th>KZ</th><th>Bezeichnung</th><th class="zahl">Betrag €</th></tr></thead>
+                    <tbody>
+                        @foreach (var z in _a.E1a)
+                        {
+                            <tr><td class="mono">@z.Kennzahl</td><td>@z.Bezeichnung</td><td class="zahl">@Eingabe.Betrag(z.Betrag)</td></tr>
+                        }
+                    </tbody>
+                </table></div>
+                <p class="gedimmt klein" style="margin:8px 0 0">Vorschlag: Fahrt → 9160, SVS → 9225, alle anderen Kategorien → 9230. Die Zuordnung wird mit der Steuerberatung abgestimmt.</p>
+            </section>
+
+            <section class="karte" aria-labelledby="pausch-titel">
+                <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px"><h2 id="pausch-titel">Vergleich Pauschalierung</h2><span class="pruefen">[prüfen]</span></div>
+                <div class="tabelle-box"><table>
+                    <thead><tr><th>Variante</th><th class="zahl">Ausgaben</th><th class="zahl">Gewinn</th></tr></thead>
+                    <tbody>
+                        @foreach (var v in _a.Pauschalierung)
+                        {
+                            <tr class="@(v.Hinweis is null ? "" : "gedimmt")">
+                                <td>@v.Name @if (v.Guenstigste) { <span class="plakette ok">günstigste</span> } @if (v.Hinweis is { } h) { <span class="plakette neutral">@h</span> }</td>
+                                <td class="zahl">@Eingabe.Betrag(v.Ausgaben)</td>
+                                <td class="zahl">@Eingabe.Betrag(v.Gewinn)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table></div>
+                <p class="gedimmt klein" style="margin:8px 0 0">
+                    Nur eine Vergleichsrechnung, keine Steuerberatung. Sätze kommen aus „Grenzwerte je Jahr“@(_a.SaetzeBestaetigt ? "." : ", für " + _jahr + " noch nicht bestätigt.")
+                </p>
+            </section>
+        </div>
+    </div>
+
+    <section class="karte" style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between" aria-labelledby="paket-titel">
+        <div style="min-width:0">
+            <h2 id="paket-titel">Inhalt des Pakets für die Steuerberatung</h2>
+            <p class="gedimmt klein" style="margin:6px 0 0">E-A-Rechnung @(_jahr).xlsx · Einnahmen.csv · Ausgaben.csv · Anlagenverzeichnis.csv · Belege/ (@_a.Belege @(_a.Belege == 1 ? "Datei" : "Dateien")) · Pruefsummen.txt (SHA-256 je Beleg)</p>
+        </div>
+        <span class="mono gedimmt">Buchhaltung-@(_jahr).zip · ca. @Groesse(_a.BelegeGroesse)</span>
+    </section>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "jahr")] private int? JahrAusAdresse { get; set; }
+
+    private int _jahr;
+    private Auswertung? _a;
+
+    private DateOnly Heute => Ortszeit.Heute(Zeit);
+    private IEnumerable<int> Jahre => Enumerable.Range(Math.Min(_jahr, Heute.Year - 2), Math.Max(Heute.Year, _jahr) - Math.Min(_jahr, Heute.Year - 2) + 1).Reverse();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _jahr = JahrAusAdresse is >= 2000 and <= 2100 ? JahrAusAdresse.Value : Heute.Year;
+        _a = null;
+        var jahr = _jahr;
+        await Versuchen(async () => _a = await Mit<AuswertungDienst, Auswertung>(d => d.JahrAsync(jahr, Benutzer)));
+    }
+
+    private void JahrGewaehlt(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var j)) Navigation.NavigateTo($"auswertungen?jahr={j}");
+    }
+
+    private static string Groesse(long bytes) => bytes < 1024 * 1024 ? $"{Math.Max(1, (bytes + 20_000) / 1024)} KB" : $"{(bytes + 20_000) / 1024d / 1024d:0.0} MB".Replace('.', ',');
+}

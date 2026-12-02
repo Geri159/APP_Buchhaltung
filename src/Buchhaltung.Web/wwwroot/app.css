@@ -199,3 +199,7 @@ textarea.eingabe{min-height:72px;resize:vertical}
 .datei-knopf input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
 .meldungen{margin:0;padding-left:18px;font-size:13px;color:#cfcfcf;display:flex;flex-direction:column;gap:4px}
 @media (max-width:760px){.posten{grid-template-columns:1fr}}
+/* Auswertungen */
+tr.zwischen td{font-weight:700;background:#1b1e25}
+tr.ergebnis td{font-weight:800;font-size:16px;border-top:1px solid rgba(255,255,255,.25);border-bottom:0}
+td.einzug{padding-left:28px}

@@ -1,8 +1,9 @@
 using Buchhaltung.Data.Dienste;
+using Buchhaltung.Web.Sicherheit;
 
 namespace Buchhaltung.Web.Dienste;
 
-/// <summary>Downloads: Rechnungs-PDF, Stundennachweis und CSV der Arbeitszeit.</summary>
+/// <summary>Downloads: Rechnungs-PDF, Belege, Stundennachweis, CSV der Arbeitszeit und Auswertungen (CSV, Excel, Paket).</summary>
 public static class Endpunkte
 {
     public static void Abbilden(WebApplication app)
@@ -60,6 +61,22 @@ public static class Endpunkte
         {
             var (zeilen, name, von) = await Auswahl(ab, kunde, zeit, kunden, uhr, ct);
             return Results.File(Stundennachweis.Csv(zeilen), "text/csv; charset=utf-8", $"Arbeitszeit {name} ab {von:yyyy-MM-dd}.csv");
+        });
+        app.MapGet("/auswertungen/{jahr:int}.csv", async (int jahr, AuswertungDienst dienst, HttpContext http, CancellationToken ct) =>
+            Results.File(await dienst.CsvAsync(jahr, Anmeldung.Name(http.User), ct), "text/csv; charset=utf-8", $"E-A-Rechnung {jahr}.csv"));
+
+        app.MapGet("/auswertungen/{jahr:int}.xlsx", async (int jahr, AuswertungDienst dienst, HttpContext http, CancellationToken ct) =>
+            Results.File(await dienst.ExcelAsync(jahr, Anmeldung.Name(http.User), ct),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"E-A-Rechnung {jahr}.xlsx"));
+
+        app.MapGet("/auswertungen/{jahr:int}/paket.zip", async (int jahr, AuswertungDienst dienst, HttpContext http, CancellationToken ct) =>
+        {
+            // Erst in eine Zwischendatei (ZipArchive schreibt beim Schließen synchron), die beim Schließen wieder verschwindet.
+            var datei = new FileStream(Path.GetTempFileName(), FileMode.Create, FileAccess.ReadWrite, FileShare.None, 81920,
+                FileOptions.DeleteOnClose | FileOptions.Asynchronous);
+            await dienst.PaketSchreibenAsync(jahr, datei, Anmeldung.Name(http.User), ct);
+            datei.Position = 0;
+            return Results.File(datei, "application/zip", $"Buchhaltung-{jahr}.zip");
         });
     }
 

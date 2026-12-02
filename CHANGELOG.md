@@ -41,6 +41,14 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Seite Einnahmen: eigene Rechnungen und DoubleOut-Rechnungen in einer Liste mit Filter (offen, bezahlt, Storno/Gutschrift), Zufluss
   und offener Betrag im Jahr. DoubleOut-CSV-Import wird jetzt gespeichert (Nummer als Schlüssel, nur neue Zahlungen, Abweichungen werden
   gemeldet statt überschrieben, fehlende Kunden ergänzt). Tabellen `DoubleOutRechnungen`, `DoubleOutZahlungen`, `DoubleOutImporte`.
+- Seite Anlagen nach dem Mockup: Anlagenverzeichnis je Jahr mit AfA (ganzes/halbes Jahr), Buchwert 31.12. und AfA-Plan der gewählten
+  Anlage, Altbestand erfassen (Kauf vor dem Start der Buchhaltung, mit Beleg), Ausscheiden einmalig mit Datum und Grund (Restbuchwert
+  geht im Jahr als Ausgabe ab [prüfen]).
+- Seite Auswertungen nach dem Mockup: Einnahmen-Ausgaben-Rechnung je Jahr (Einnahmen je Herkunft, Ausgaben je Kategorie, AfA, Gewinn),
+  Werte für die E1a (Vorschlag Kategorie → Kennzahl [prüfen]), Vergleich mit Basis- und Kleinunternehmerpauschalierung (Sätze aus den
+  Grenzwerten). Download als CSV, Excel (eigene .xlsx-Erzeugung ohne fremde Bibliothek) und Paket für die Steuerberatung (ZIP mit Excel,
+  CSV-Listen, allen Belegen des Jahres und Pruefsummen.txt; jeder Beleg wird beim Einpacken geprüft).
+- Menü um Anlagen und Auswertungen ergänzt, Startseite mit Kacheln zu allen Seiten.
 ### Geändert
 - Veröffentlichen legt von SkiaSharp nur die Linux-x64-Bibliothek bei (ca. 20 statt 446 MB), wie DoubleOut.
 - Rechnungsnummern im Verwendungszweck werden auch ohne „RE-“ und in Kleinbuchstaben erkannt.
