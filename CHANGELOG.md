@@ -10,8 +10,20 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
   (inkl. 15-Tage-Regel), GWG, lineare AfA mit Halbjahresregel, SVS- und Kleinunternehmer-Ampel mit Hochrechnung bis 31.12.
 - Tabelle `Grenzwerte` mit Fassungen statt Überschreiben, Vorlage `Vorlagen/grenzwerte.json`.
 - Bauen und Testen bei Pull Requests mit Code-Änderungen.
+- Eigener Baustein `Buchhaltung.Bankimport`: Leser für Kontoauszüge im Format CAMT.053 (alle gängigen Versionen), mit eindeutigem
+  Schlüssel je Buchung gegen Doppelimporte und Saldoprüfung.
+- Import des DoubleOut-CSV-Exports: Rechnungen werden zu Einnahmen (bezahlter Teil mit Zahlungsdatum, offener Rest für die Hochrechnung).
+- Zuordnungsvorschläge Bankbuchung → Rechnung über Rechnungsnummer im Verwendungszweck bzw. Betrag und Name.
+- Rechnungen schreiben: eigener Nummernkreis RE-Jahr-Nummer, Entwurf mit Positionen und Vorschau, Ausstellen friert den Inhalt ein
+  (SHA-256) und legt das PDF in der Belegablage ab; Korrektur nur über Stornorechnung oder Gutschrift, Zahlungen erfassen.
+- Kundenstamm für Rechnungen und Arbeitszeit (mit Stundensatz), Kunden werden nie gelöscht.
+- Arbeitszeit: Stoppuhr am Server, Zeit nachtragen, Rundung auf den Abrechnungstakt, Kennzahlen und Stunden je Kunde, offene Stunden
+  in eine Rechnung übernehmen oder einer DoubleOut-Rechnung zuordnen, Stundennachweis als PDF und CSV.
+- Protokoll aller Änderungen, Einstellungen als Schlüssel/Wert.
+- App-Rahmen mit Kopf und Menü nach dem Mockup, Seiten Rechnungen und Arbeitszeit.
+- Installationsanleitung `docs/installation.md` (Test-VPS und eigener Server).
 ### Geändert
--
+- Datenbankverbindung ohne automatische Wiederholung, weil die Dienste eigene Transaktionen verwenden.
 ### Behoben
 -
 

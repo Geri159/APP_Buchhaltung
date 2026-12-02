@@ -1,0 +1,50 @@
+using Buchhaltung.Data.Dienste;
+
+namespace Buchhaltung.Web.Dienste;
+
+/// <summary>Downloads: Rechnungs-PDF, Stundennachweis und CSV der Arbeitszeit.</summary>
+public static class Endpunkte
+{
+    public static void Abbilden(WebApplication app)
+    {
+        app.MapGet("/rechnungen/{id:int}/pdf", async (int id, RechnungDienst dienst, CancellationToken ct) =>
+        {
+            try
+            {
+                var (inhalt, name) = await dienst.PdfAsync(id, ct);
+                return Results.File(inhalt, "application/pdf", name, enableRangeProcessing: false);
+            }
+            catch (InvalidOperationException e)
+            {
+                return Results.Problem(e.Message, statusCode: StatusCodes.Status409Conflict);
+            }
+        });
+
+        app.MapGet("/arbeitszeit/nachweis.pdf", async (string? ab, string? kunde, ArbeitszeitDienst zeit, KundenDienst kunden,
+            EinstellungDienst einstellungen, TimeProvider uhr, CancellationToken ct) =>
+        {
+            var (zeilen, name, von) = await Auswahl(ab, kunde, zeit, kunden, uhr, ct);
+            var pdf = Stundennachweis.Pdf(zeilen, name, von, Ortszeit.Heute(uhr), await einstellungen.FirmaAsync(ct), await einstellungen.FarbschemaAsync(ct));
+            return Results.File(pdf, "application/pdf", $"Stundennachweis {name} ab {von:yyyy-MM-dd}.pdf");
+        });
+
+        app.MapGet("/arbeitszeit/export.csv", async (string? ab, string? kunde, ArbeitszeitDienst zeit, KundenDienst kunden,
+            TimeProvider uhr, CancellationToken ct) =>
+        {
+            var (zeilen, name, von) = await Auswahl(ab, kunde, zeit, kunden, uhr, ct);
+            return Results.File(Stundennachweis.Csv(zeilen), "text/csv; charset=utf-8", $"Arbeitszeit {name} ab {von:yyyy-MM-dd}.csv");
+        });
+    }
+
+    private static async Task<(List<Zeitzeile> Zeilen, string Name, DateOnly Von)> Auswahl(string? ab, string? kunde, ArbeitszeitDienst zeit,
+        KundenDienst kunden, TimeProvider uhr, CancellationToken ct)
+    {
+        var heute = Ortszeit.Heute(uhr);
+        var von = Eingabe.Datum(ab) ?? new DateOnly(heute.Year, heute.Month, 1);
+        int? kundeId = int.TryParse(kunde, out var k) ? k : null;
+        var intern = kunde == "intern";
+        var zeilen = (await zeit.ZeilenAsync(von, kundeId, intern, ct)).Where(z => z.Posten.Minuten is not null).ToList();
+        var name = intern ? "Intern" : kundeId is { } id ? (await kunden.LadenAsync(id, ct))?.Name ?? "?" : "alle Kunden";
+        return (zeilen, name, von);
+    }
+}

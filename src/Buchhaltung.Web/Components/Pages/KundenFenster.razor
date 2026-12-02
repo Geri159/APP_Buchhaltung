@@ -1,0 +1,87 @@
+@inherits Seite
+
+<div class="fenster-hintergrund" @onclick="Schliessen">
+    <div class="fenster fenster-breit" @onclick:stopPropagation="true" role="dialog" aria-labelledby="kunden-titel">
+        <div class="knopfreihe" style="justify-content:space-between">
+            <h2 id="kunden-titel">Kunden verwalten</h2>
+            <button class="knopf-rand knopf-klein" type="button" @onclick="Schliessen">Schließen</button>
+        </div>
+        @if (Fehler is not null) { <div class="fehlerbox">@Fehler</div> }
+        <div class="zweispaltig">
+            <div class="haupt" style="flex-basis:300px">
+                <div class="tabelle-box"><table>
+                    <thead><tr><th>Name</th><th>Ort</th><th class="zahl">Stundensatz</th></tr></thead>
+                    <tbody>
+                        @foreach (var k in _kunden)
+                        {
+                            <tr class="klickbar @(k.Id == _bearbeitet.Id ? "gewaehlt" : "")" @onclick="() => Waehlen(k)">
+                                <td>@k.Name @if (!k.Aktiv) { <span class="plakette neutral">inaktiv</span> }</td>
+                                <td class="gedimmt">@k.Ort</td>
+                                <td class="zahl">@(k.Stundensatz is { } s ? Eingabe.Betrag(s) : "—")</td>
+                            </tr>
+                        }
+                        @if (_kunden.Count == 0) { <tr><td colspan="3" class="leer">Noch keine Kunden.</td></tr> }
+                    </tbody>
+                </table></div>
+                <button class="knopf-rand knopf-klein" type="button" style="margin-top:10px" @onclick="Neu">+ Neuer Kunde</button>
+            </div>
+            <div class="seite" style="display:flex;flex-direction:column;gap:10px">
+                <div class="feld"><label for="k-name">Name</label><input id="k-name" class="eingabe" @bind="_bearbeitet.Name" /></div>
+                <div class="feld"><label for="k-strasse">Straße</label><input id="k-strasse" class="eingabe" @bind="_bearbeitet.Strasse" /></div>
+                <div class="felder">
+                    <div class="feld" style="flex:1 1 80px"><label for="k-plz">PLZ</label><input id="k-plz" class="eingabe" @bind="_bearbeitet.Plz" /></div>
+                    <div class="feld" style="flex:3 1 160px"><label for="k-ort">Ort</label><input id="k-ort" class="eingabe" @bind="_bearbeitet.Ort" /></div>
+                </div>
+                <div class="felder">
+                    <div class="feld"><label for="k-land">Land</label><input id="k-land" class="eingabe" maxlength="2" @bind="_bearbeitet.Land" /></div>
+                    <div class="feld"><label for="k-uid">UID</label><input id="k-uid" class="eingabe" @bind="_bearbeitet.Uid" /></div>
+                </div>
+                <div class="feld"><label for="k-mail">E-Mail</label><input id="k-mail" class="eingabe" @bind="_bearbeitet.Email" /></div>
+                <div class="feld"><label for="k-satz">Stundensatz (€)</label><input id="k-satz" class="eingabe" inputmode="decimal" @bind="_satz" /></div>
+                <label class="klein" style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="haken" @bind="_bearbeitet.Aktiv" /> aktiv</label>
+                <button class="knopf" type="button" @onclick="Speichern">Speichern</button>
+                <p class="gedimmt klein" style="margin:0">Kunden werden nie gelöscht, nur inaktiv gesetzt. Jede Änderung steht im Protokoll.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback Geschlossen { get; set; }
+
+    private List<Kunde> _kunden = [];
+    private Kunde _bearbeitet = new();
+    private string? _satz;
+
+    protected override async Task OnInitializedAsync() => await Laden();
+
+    private async Task Laden() => _kunden = await Mit<KundenDienst, List<Kunde>>(d => d.ListeAsync(auchInaktive: true));
+
+    private void Waehlen(Kunde k)
+    {
+        _bearbeitet = new Kunde
+        {
+            Id = k.Id, Name = k.Name, Strasse = k.Strasse, Plz = k.Plz, Ort = k.Ort, Land = k.Land, Uid = k.Uid, Email = k.Email,
+            Stundensatz = k.Stundensatz, Aktiv = k.Aktiv, AusDoubleOut = k.AusDoubleOut, AngelegtAmUtc = k.AngelegtAmUtc,
+        };
+        _satz = k.Stundensatz is { } s ? Eingabe.Betrag(s) : null;
+        Fehler = null;
+    }
+
+    private void Neu() { _bearbeitet = new Kunde(); _satz = null; Fehler = null; }
+
+    private async Task Speichern()
+    {
+        await Versuchen(async () =>
+        {
+            if (!string.IsNullOrWhiteSpace(_satz) && Eingabe.Zahl(_satz) is null) throw new InvalidOperationException("Stundensatz ist keine Zahl.");
+            _bearbeitet.Stundensatz = Eingabe.Zahl(_satz);
+            _bearbeitet.Land = string.IsNullOrWhiteSpace(_bearbeitet.Land) ? "AT" : _bearbeitet.Land.Trim().ToUpperInvariant();
+            var id = await Mit<KundenDienst, int>(d => d.SpeichernAsync(_bearbeitet, Benutzer));
+            await Laden();
+            Waehlen(_kunden.Single(k => k.Id == id));
+        });
+    }
+
+    private Task Schliessen() => Geschlossen.InvokeAsync();
+}

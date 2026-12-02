@@ -10,10 +10,14 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Buchhaltung.Bankimport\Buchhaltung.Bankimport.csproj" />
     <ProjectReference Include="..\..\src\Buchhaltung.Engine\Buchhaltung.Engine.csproj" />
     <ProjectReference Include="..\..\src\Buchhaltung.Data\Buchhaltung.Data.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Testdaten\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

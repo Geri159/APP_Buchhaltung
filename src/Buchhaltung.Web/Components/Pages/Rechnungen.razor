@@ -1,0 +1,487 @@
+@page "/rechnungen"
+@inherits Seite
+@inject NavigationManager Navigation
+
+<PageTitle>Rechnungen · Buchhaltung</PageTitle>
+
+<div class="titelzeile">
+    <div>
+        <h1>Rechnungen</h1>
+        <p class="unter">Eigene Rechnungen für alle Leistungen deines Unternehmens · DoubleOut-Rechnungen kommen weiter über den Import</p>
+    </div>
+    <div class="knopfreihe">
+        <button class="knopf-rand" type="button" @onclick="() => _kundenOffen = true">Kunden verwalten</button>
+        <button class="knopf" type="button" @onclick="NeueRechnung">Neue Rechnung</button>
+    </div>
+</div>
+
+<section class="karte" style="display:flex;flex-direction:column;gap:14px" aria-labelledby="liste-titel">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+        <h2 id="liste-titel">Alle Rechnungen @_jahr</h2>
+        <div style="display:flex;flex-wrap:wrap;gap:8px" role="group" aria-label="Filter">
+            @foreach (var (schluessel, name) in Filter)
+            {
+                var anzahl = Gefiltert(schluessel).Count();
+                <button class="chip @(_filter == schluessel ? "an" : "")" type="button" @onclick="() => _filter = schluessel">@name (@anzahl)</button>
+            }
+        </div>
+    </div>
+    <div class="tabelle-box"><table>
+        <thead><tr><th>Nummer</th><th>Kunde</th><th>Leistung</th><th>Quelle</th><th>Datum</th><th class="zahl">Betrag</th><th>Stand</th></tr></thead>
+        <tbody>
+            @foreach (var z in Gefiltert(_filter))
+            {
+                <tr class="klickbar @(z.Id == _id ? "gewaehlt" : "")" @onclick="() => Oeffnen(z.Id)">
+                    <td class="mono @(z.Nummer is null ? "gedimmt" : "")">@(z.Nummer ?? "Entwurf")</td>
+                    <td>@z.Kunde</td>
+                    <td>@z.Leistung</td>
+                    <td><span class="plakette info">eigene</span></td>
+                    <td>@(z.Stand == Rechnungsstand.Entwurf ? "—" : z.Rechnungsdatum.ToString("dd.MM."))</td>
+                    <td class="zahl">@Eingabe.Betrag(z.Betrag)</td>
+                    <td><span class="plakette @StandKlasse(z)">@StandText(z)</span></td>
+                </tr>
+            }
+            @if (!Gefiltert(_filter).Any()) { <tr><td colspan="7" class="leer">Keine Rechnungen.</td></tr> }
+        </tbody>
+    </table></div>
+    <p class="gedimmt klein" style="margin:0">Eigene Rechnungen haben einen eigenen fortlaufenden Nummernkreis (RE-Jahr-Nummer), DoubleOut behält seinen. Zwei getrennte Kreise sind zulässig, solange jede Nummer nur einmal vorkommt <span class="pruefen">[prüfen]</span>.</p>
+</section>
+
+@if (_editorOffen)
+{
+    <div class="zweispaltig">
+        <section class="haupt karte" style="display:flex;flex-direction:column;gap:16px" aria-labelledby="editor-titel">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+                <h2 id="editor-titel">@(Gesperrt ? $"{Rechnungstexte.Titel(_art)} {_nummer}" : "Rechnung bearbeiten")</h2>
+                @if (Gesperrt) { <span class="plakette ok">ausgestellt · unveränderlich</span> }
+                else { <span class="plakette neutral">Entwurf · Nummer wird beim Ausstellen vergeben</span> }
+            </div>
+            @if (Fehler is not null) { <div class="fehlerbox">@Fehler</div> }
+            @if (_pruefung.Count > 0)
+            {
+                <div class="fehlerbox">Noch nicht ausstellbar:<ul>@foreach (var f in _pruefung) { <li>@f</li> }</ul></div>
+            }
+            @if (_meldung is not null) { <div class="okbox">@_meldung</div> }
+            <fieldset disabled="@Gesperrt" style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:16px;min-width:0">
+                <div class="felder">
+                    <div class="feld" style="flex:2 1 260px"><label for="re-kunde">Kunde</label>
+                        <select id="re-kunde" class="eingabe" value="@_kundeId" @onchange="KundeGewaehlt">
+                            <option value="0">– bitte wählen –</option>
+                            @foreach (var k in _kunden) { <option value="@k.Id">@k.Name</option> }
+                        </select></div>
+                    <div class="feld"><label for="re-datum">Rechnungsdatum</label><input id="re-datum" class="eingabe" @bind="_datum" /></div>
+                    <div class="feld"><label for="re-von">Leistung von</label><input id="re-von" class="eingabe" @bind="_von" /></div>
+                    <div class="feld"><label for="re-bis">Leistung bis</label><input id="re-bis" class="eingabe" @bind="_bis" /></div>
+                    <div class="feld"><label for="re-ziel">Zahlungsziel</label>
+                        <select id="re-ziel" class="eingabe" @bind="_zielTage">
+                            @foreach (var t in new[] { 14, 7, 30, 0 }) { <option value="@t">@(t == 0 ? "sofort" : $"{t} Tage")</option> }
+                        </select></div>
+                </div>
+                <div class="tabelle-box"><table class="pos">
+                    <thead><tr><th>Leistung</th><th class="zahl">Menge</th><th>Einheit</th><th class="zahl">Preis</th><th class="zahl">Summe</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var p in _positionen)
+                        {
+                            <tr>
+                                <td style="min-width:220px"><input class="eingabe" aria-label="Leistung" @bind="p.Text" @bind:event="oninput" /></td>
+                                <td style="width:90px"><input class="eingabe zahl" aria-label="Menge" inputmode="decimal" @bind="p.Menge" @bind:event="oninput" /></td>
+                                <td style="width:120px"><input class="eingabe" aria-label="Einheit" list="einheiten" @bind="p.Einheit" /></td>
+                                <td style="width:110px"><input class="eingabe zahl" aria-label="Preis" inputmode="decimal" @bind="p.Preis" @bind:event="oninput" /></td>
+                                <td class="zahl">@Eingabe.Betrag(p.Position.Summe)</td>
+                                <td class="aktion">@if (!Gesperrt) { <button class="link-knopf" type="button" title="Position entfernen" @onclick="() => _positionen.Remove(p)">✕</button> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table></div>
+                <datalist id="einheiten"><option value="Stunden"></option><option value="Stück"></option><option value="Pauschale"></option></datalist>
+                @if (!Gesperrt)
+                {
+                    <div class="knopfreihe">
+                        <button class="knopf-rand" type="button" @onclick="PositionHinzufuegen">Position hinzufügen</button>
+                        @if (_offeneStunden.Count > 0)
+                        {
+                            <button class="knopf-rand" type="button" @onclick="StundenUebernehmen">Offene Stunden übernehmen (@Eingabe.Stunden(_offeneStunden.Sum(p => p.Minuten ?? 0)))</button>
+                        }
+                    </div>
+                }
+                <div class="feld"><label for="re-text">Text unter der Rechnung</label><input id="re-text" class="eingabe" @bind="_schlusstext" @bind:event="oninput" /></div>
+            </fieldset>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-top:1px solid rgba(255,255,255,.08);padding-top:16px">
+                @if (Gesperrt)
+                {
+                    <a class="knopf" href="rechnungen/@_id/pdf" target="_blank">PDF öffnen</a>
+                    @if (_art == Rechnungsart.Rechnung && Aktuell?.StorniertDurch is null)
+                    {
+                        <button class="knopf-rand" type="button" @onclick="() => _dialog = Dialog.Zahlung">Zahlung erfassen</button>
+                        @if (Aktuell?.Bezahlt == 0) { <button class="knopf-rand" type="button" @onclick="() => _dialog = Dialog.Storno">Stornieren …</button> }
+                        <button class="knopf-rand" type="button" @onclick="() => _dialog = Dialog.Gutschrift">Gutschrift …</button>
+                    }
+                }
+                else
+                {
+                    <button class="knopf" type="button" disabled="@_beschaeftigt" @onclick="Ausstellen">Ausstellen und PDF erzeugen</button>
+                    <button class="knopf-rand" type="button" disabled="@_beschaeftigt" @onclick="EntwurfSpeichern">Als Entwurf speichern</button>
+                    @if (_id != 0) { <button class="link-knopf" type="button" @onclick="Verwerfen">Entwurf verwerfen</button> }
+                }
+                <span class="gedimmt klein" style="margin-left:auto">Summe <b style="color:#fff;font-size:18px">@Eingabe.Betrag(Inhalt().Summe) €</b></span>
+            </div>
+            @if (_dialog != Dialog.Keiner) { @DialogInhalt }
+            <p class="gedimmt klein" style="margin:0">Beim Ausstellen bekommt die Rechnung ihre Nummer, das PDF wird mit Prüfsumme als Beleg abgelegt und die offene Einnahme fließt in die Hochrechnung. Danach ist sie nicht mehr änderbar: Korrekturen nur über Storno- oder Gutschriftsrechnung mit Bezug. Übernommene Stunden werden in der Arbeitszeit automatisch als verrechnet markiert.</p>
+        </section>
+
+        <aside class="seite" style="display:flex;flex-direction:column;gap:12px;flex-basis:380px" aria-label="Vorschau">
+            <div class="gedimmt klein">Vorschau PDF</div>
+            @{ var r = Inhalt(); }
+            <div class="blatt">
+                <div class="blatt-kopf">
+                    <div><div class="logo" aria-hidden="true">@Anfang</div></div>
+                    <div style="text-align:right" class="leise">
+                        @(string.IsNullOrWhiteSpace(_firma.Name) ? "[Firmenname]" : _firma.Name)@(_firma.Beschreibung is { Length: > 0 } b ? $" · {b}" : "")<br />
+                        @(string.IsNullOrWhiteSpace(_firma.Anschrift) ? "[Anschrift in den Einstellungen]" : _firma.Anschrift)<br />
+                        @_firma.Email
+                    </div>
+                </div>
+                <div class="leise" style="font-size:10.5px">
+                    @(string.IsNullOrWhiteSpace(r.Empfaenger.Name) ? "[Kunde]" : r.Empfaenger.Name)<br />
+                    @r.Empfaenger.Strasse<br />
+                    @r.Empfaenger.Plz @r.Empfaenger.Ort
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap">
+                    <h3>@Rechnungstexte.Titel(r.Art)</h3>
+                    <div style="text-align:right" class="leise">Nr. @(r.Nummer ?? "(Entwurf)")<br />Datum @r.Rechnungsdatum.ToString("dd.MM.yyyy")<br />Leistung @r.LeistungVon.ToString("dd.MM.") – @r.LeistungBis.ToString("dd.MM.yyyy")</div>
+                </div>
+                <table>
+                    <thead><tr><th>Leistung</th><th style="text-align:right">Menge</th><th style="text-align:right">Betrag</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in r.Positionen)
+                        {
+                            <tr><td>@p.Text</td><td style="text-align:right">@Eingabe.Menge(p.Menge)@(p.Einheit == "Stunden" ? " h" : "")</td><td style="text-align:right">@Eingabe.Betrag(p.Summe)</td></tr>
+                        }
+                    </tbody>
+                    <tfoot><tr><td colspan="2"><b>Gesamt</b></td><td style="text-align:right"><b>@Eingabe.Betrag(r.Summe) €</b></td></tr></tfoot>
+                </table>
+                <div class="leise" style="font-size:11px">
+                    @Rechnungstexte.Hinweis(r.Steuerfall)<br />
+                    @if (r.Art == Rechnungsart.Rechnung) { <text>Zahlbar bis @r.Faellig.ToString("dd.MM.yyyy") auf das unten angeführte Konto.</text><br /> }
+                    @r.Schlusstext
+                </div>
+                <div class="fuss"><span>@(string.IsNullOrWhiteSpace(_firma.Iban) ? "IBAN [in den Einstellungen]" : $"IBAN {_firma.Iban}")</span><span>Seite 1</span></div>
+            </div>
+            <p class="gedimmt klein" style="margin:0">Logo, Adresse, Bankverbindung und Farbe kommen aus den Einstellungen. Den Kleinunternehmer-Hinweis und die Pflichtangaben setzt die Buchhaltung je Steuerfall selbst ein <span class="pruefen">[prüfen]</span>.</p>
+        </aside>
+    </div>
+}
+
+@if (_kundenOffen)
+{
+    <KundenFenster Geschlossen="KundenGeschlossen" />
+}
+
+@code {
+    private static readonly (string, string)[] Filter = [("alle", "Alle"), ("entwuerfe", "Entwürfe"), ("offen", "Offen"), ("bezahlt", "Bezahlt")];
+
+    private sealed class PosZeile
+    {
+        public string Text { get; set; } = "";
+        public string? Menge { get; set; } = "1";
+        public string Einheit { get; set; } = "Stück";
+        public string? Preis { get; set; }
+        public IReadOnlyList<int>? Ids { get; init; }
+        public Rechnungsposition Position => new(Text, Eingabe.Zahl(Menge) ?? 0, Einheit, Eingabe.Zahl(Preis) ?? 0, Ids);
+    }
+
+    private enum Dialog { Keiner, Zahlung, Storno, Gutschrift }
+
+    [SupplyParameterFromQuery(Name = "stunden")] public int? StundenKunde { get; set; }
+
+    private int _jahr;
+    private List<Rechnungszeile> _liste = [];
+    private string _filter = "alle";
+    private List<Kunde> _kunden = [];
+    private Firmenangaben _firma = new();
+    private bool _kundenOffen, _editorOffen, _beschaeftigt;
+
+    // Editor
+    private int _id, _kundeId, _zielTage = 14;
+    private Rechnungsart _art = Rechnungsart.Rechnung;
+    private string? _nummer, _bezugNummer;
+    private Rechnungsstand _stand = Rechnungsstand.Entwurf;
+    private string? _datum, _von, _bis, _schlusstext;
+    private List<PosZeile> _positionen = [];
+    private List<Zeitposten> _offeneStunden = [];
+    private IReadOnlyList<string> _pruefung = [];
+    private string? _meldung;
+    private Dialog _dialog;
+    private string? _dlgDatum, _dlgBetrag, _dlgText;
+
+    private bool Gesperrt => _stand == Rechnungsstand.Ausgestellt;
+    private Rechnungszeile? Aktuell => _liste.FirstOrDefault(z => z.Id == _id);
+    private string Anfang => string.IsNullOrWhiteSpace(_firma.Name) ? "B" : _firma.Name.Trim()[..1].ToUpperInvariant();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var heute = Ortszeit.Heute(Zeit);
+        _jahr = heute.Year;
+        _firma = await Mit<EinstellungDienst, Firmenangaben>(d => d.FirmaAsync());
+        _zielTage = await Mit<EinstellungDienst, int>(d => d.ZahlungszielAsync());
+        await Laden();
+        if (StundenKunde is { } k && _kunden.Any(x => x.Id == k))
+        {
+            await NeueRechnung();
+            _kundeId = k;
+            await OffeneStundenLaden();
+            StundenUebernehmen();
+        }
+    }
+
+    private async Task Laden()
+    {
+        _liste = await Mit<RechnungDienst, List<Rechnungszeile>>(d => d.ListeAsync(_jahr));
+        _kunden = await Mit<KundenDienst, List<Kunde>>(d => d.ListeAsync());
+    }
+
+    private IEnumerable<Rechnungszeile> Gefiltert(string f) => f switch
+    {
+        "entwuerfe" => _liste.Where(z => z.Stand == Rechnungsstand.Entwurf),
+        "offen" => _liste.Where(z => z.IstOffen),
+        "bezahlt" => _liste.Where(z => z.Art == Rechnungsart.Rechnung && z.Stand == Rechnungsstand.Ausgestellt && z.Bezahlt >= z.Betrag && z.Betrag > 0),
+        _ => _liste,
+    };
+
+    private string StandText(Rechnungszeile z)
+    {
+        var heute = Ortszeit.Heute(Zeit);
+        if (z.Stand == Rechnungsstand.Entwurf) return "Entwurf";
+        if (z.Art == Rechnungsart.Storno) return $"Storno zu {z.BezugNummer}";
+        if (z.Art == Rechnungsart.Gutschrift) return $"Gutschrift zu {z.BezugNummer}";
+        if (z.StorniertDurch is { } s) return $"storniert durch {s}";
+        if (z.Bezahlt >= z.Betrag) return $"bezahlt {z.BezahltAm:dd.MM.}";
+        if (z.Bezahlt > 0) return $"teilweise bezahlt · offen {Eingabe.Betrag(z.Betrag - z.Bezahlt)}";
+        var tage = heute.DayNumber - z.Faellig.DayNumber;
+        return tage > 0 ? $"überfällig {tage} {(tage == 1 ? "Tag" : "Tage")}" : $"offen · fällig {z.Faellig:dd.MM.}";
+    }
+
+    private string StandKlasse(Rechnungszeile z) =>
+        z.Stand == Rechnungsstand.Entwurf || z.Art != Rechnungsart.Rechnung || z.StorniertDurch is not null ? "neutral"
+        : z.Bezahlt >= z.Betrag ? "ok"
+        : Ortszeit.Heute(Zeit) > z.Faellig ? "rot" : "warn";
+
+    private Rechnungsinhalt Inhalt()
+    {
+        var heute = Ortszeit.Heute(Zeit);
+        var kunde = _kunden.FirstOrDefault(k => k.Id == _kundeId);
+        return new Rechnungsinhalt(_art, _nummer, Eingabe.Datum(_datum) ?? heute, Eingabe.Datum(_von) ?? heute, Eingabe.Datum(_bis) ?? heute,
+            _zielTage, kunde is null ? _empfaenger : KundenDienst.Empfaenger(kunde), _positionen.Select(p => p.Position).ToList(),
+            string.IsNullOrWhiteSpace(_schlusstext) ? null : _schlusstext, BezugNummer: _bezugNummer);
+    }
+
+    private Rechnungsempfaenger _empfaenger = new("", null, null, null);
+
+    private async Task NeueRechnung()
+    {
+        var heute = Ortszeit.Heute(Zeit);
+        _id = 0; _kundeId = 0; _art = Rechnungsart.Rechnung; _nummer = null; _bezugNummer = null; _stand = Rechnungsstand.Entwurf;
+        _datum = heute.ToString("dd.MM.yyyy");
+        _von = new DateOnly(heute.Year, heute.Month, 1).ToString("dd.MM.yyyy");
+        _bis = _datum;
+        _zielTage = await Mit<EinstellungDienst, int>(d => d.ZahlungszielAsync());
+        _schlusstext = await Mit<EinstellungDienst, string?>(d => d.LesenAsync(EinstellungDienst.Schlusstext)) ?? "Vielen Dank für Ihren Auftrag!";
+        _positionen = [new PosZeile()];
+        _offeneStunden = [];
+        _pruefung = []; _meldung = null; Fehler = null; _dialog = Dialog.Keiner;
+        _editorOffen = true;
+    }
+
+    private async Task Oeffnen(int id)
+    {
+        var geladen = await Mit<RechnungDienst, (Rechnung, Rechnungsinhalt)?>(d => d.LadenAsync(id));
+        if (geladen is not { } g) return;
+        var (r, inhalt) = g;
+        _id = r.Id; _kundeId = r.KundeId; _art = inhalt.Art; _nummer = inhalt.Nummer; _bezugNummer = inhalt.BezugNummer; _stand = r.Stand;
+        _empfaenger = inhalt.Empfaenger;
+        _datum = inhalt.Rechnungsdatum.ToString("dd.MM.yyyy");
+        _von = inhalt.LeistungVon.ToString("dd.MM.yyyy");
+        _bis = inhalt.LeistungBis.ToString("dd.MM.yyyy");
+        _zielTage = inhalt.ZahlungszielTage;
+        _schlusstext = inhalt.Schlusstext;
+        _positionen = inhalt.Positionen.Select(p => new PosZeile
+        {
+            Text = p.Text, Menge = Eingabe.Menge(p.Menge), Einheit = p.Einheit, Preis = Eingabe.Betrag(p.Einzelpreis), Ids = p.ZeiteintragIds,
+        }).ToList();
+        _pruefung = []; _meldung = null; Fehler = null; _dialog = Dialog.Keiner;
+        _editorOffen = true;
+        await OffeneStundenLaden();
+    }
+
+    private async Task KundeGewaehlt(ChangeEventArgs e)
+    {
+        _kundeId = int.TryParse(e.Value?.ToString(), out var k) ? k : 0;
+        // Stunden eines anderen Kunden passen nicht mehr zur Rechnung.
+        _positionen.RemoveAll(p => p.Ids is not null);
+        if (_positionen.Count == 0) _positionen.Add(new PosZeile());
+        await OffeneStundenLaden();
+    }
+
+    private async Task OffeneStundenLaden()
+    {
+        if (_kundeId == 0 || Gesperrt) { _offeneStunden = []; return; }
+        var drin = _positionen.SelectMany(p => p.Ids ?? []).ToHashSet();
+        var alle = await Mit<ArbeitszeitDienst, List<Zeitposten>>(d => d.PostenAsync());
+        _offeneStunden = alle.Where(p => p.KundeId == _kundeId && p.Stand == Zeitstand.Offen && !drin.Contains(p.Id)).ToList();
+    }
+
+    private void StundenUebernehmen()
+    {
+        var kunde = _kunden.FirstOrDefault(k => k.Id == _kundeId);
+        if (kunde is null || _offeneStunden.Count == 0) return;
+        if (kunde.Stundensatz is null) Fehler = $"Für {kunde.Name} ist kein Stundensatz hinterlegt. Bitte den Preis je Position eintragen oder unter Kunden verwalten ergänzen.";
+        _positionen.RemoveAll(p => string.IsNullOrWhiteSpace(p.Text) && string.IsNullOrWhiteSpace(p.Preis));
+        foreach (var p in Stundenuebernahme.AlsPositionen(_offeneStunden, _kundeId, kunde.Stundensatz ?? 0))
+            _positionen.Add(new PosZeile { Text = p.Text, Menge = Eingabe.Menge(p.Menge), Einheit = p.Einheit, Preis = kunde.Stundensatz is null ? null : Eingabe.Betrag(p.Einzelpreis), Ids = p.ZeiteintragIds });
+        if (Stundenuebernahme.Leistungszeitraum(_offeneStunden) is { } z)
+        {
+            _von = z.Von.ToString("dd.MM.yyyy");
+            if (Eingabe.Datum(_bis) is not { } b || b < z.Bis) _bis = z.Bis.ToString("dd.MM.yyyy");
+        }
+        _offeneStunden = [];
+    }
+
+    private void PositionHinzufuegen() => _positionen.Add(new PosZeile());
+
+    private bool Eingaben()
+    {
+        var fehler = new List<string>();
+        if (_kundeId == 0) fehler.Add("Bitte einen Kunden wählen.");
+        if (Eingabe.Datum(_datum) is null) fehler.Add("Rechnungsdatum bitte als TT.MM.JJJJ.");
+        if (Eingabe.Datum(_von) is null || Eingabe.Datum(_bis) is null) fehler.Add("Leistungszeitraum bitte als TT.MM.JJJJ.");
+        for (var i = 0; i < _positionen.Count; i++)
+        {
+            if (Eingabe.Zahl(_positionen[i].Menge) is null) fehler.Add($"Position {i + 1}: Menge ist keine Zahl.");
+            if (Eingabe.Zahl(_positionen[i].Preis) is null) fehler.Add($"Position {i + 1}: Preis ist keine Zahl.");
+        }
+        _pruefung = fehler;
+        return fehler.Count == 0;
+    }
+
+    private async Task<bool> Speichern()
+    {
+        _meldung = null;
+        if (!Eingaben()) return false;
+        var inhalt = Inhalt();
+        return await Versuchen(async () =>
+        {
+            _id = await Mit<RechnungDienst, int>(d => d.EntwurfSpeichernAsync(_id, _kundeId, inhalt, Benutzer));
+            await Laden();
+        });
+    }
+
+    private async Task EntwurfSpeichern()
+    {
+        _beschaeftigt = true;
+        if (await Speichern()) _meldung = "Entwurf gespeichert.";
+        _beschaeftigt = false;
+    }
+
+    private async Task Ausstellen()
+    {
+        _beschaeftigt = true;
+        try
+        {
+            if (!await Speichern()) return;
+            IReadOnlyList<string> fehler = [];
+            if (!await Versuchen(async () => fehler = await Mit<RechnungDienst, IReadOnlyList<string>>(d => d.AusstellenAsync(_id, Benutzer)))) return;
+            _pruefung = fehler;
+            if (fehler.Count > 0) return;
+            await Laden();
+            await Oeffnen(_id);
+            _meldung = $"Rechnung {_nummer} ausgestellt. Das PDF liegt in der Belegablage.";
+        }
+        finally { _beschaeftigt = false; }
+    }
+
+    private async Task Verwerfen()
+    {
+        if (await Versuchen(() => Mit<RechnungDienst>(d => d.VerwerfenAsync(_id, Benutzer))))
+        {
+            _editorOffen = false;
+            _id = 0;
+            await Laden();
+        }
+    }
+
+    private RenderFragment DialogInhalt => __builder =>
+    {
+        var offen = Aktuell is { } a ? a.Betrag - a.Bezahlt : 0;
+        <div class="karte" style="display:flex;flex-direction:column;gap:12px;background:#121318">
+            @switch (_dialog)
+            {
+                case Dialog.Zahlung:
+                    <h2>Zahlung erfassen</h2>
+                    <div class="felder">
+                        <div class="feld"><label for="z-datum">Zahlungsdatum</label><input id="z-datum" class="eingabe" placeholder="TT.MM.JJJJ" @bind="_dlgDatum" /></div>
+                        <div class="feld"><label for="z-betrag">Betrag (€)</label><input id="z-betrag" class="eingabe" inputmode="decimal" placeholder="@Eingabe.Betrag(offen)" @bind="_dlgBetrag" /></div>
+                    </div>
+                    <p class="gedimmt klein" style="margin:0">Später kommt die Zahlung meist aus dem Bankabgleich. Eine falsche Zahlung wird mit negativem Betrag ausgeglichen.</p>
+                    break;
+                case Dialog.Storno:
+                    <h2>Rechnung stornieren</h2>
+                    <div class="feld"><label for="s-datum">Datum der Stornorechnung</label><input id="s-datum" class="eingabe" placeholder="TT.MM.JJJJ" @bind="_dlgDatum" /></div>
+                    <p class="gedimmt klein" style="margin:0">Es entsteht eine Stornorechnung mit eigener Nummer und Bezug auf @_nummer. Übernommene Stunden werden wieder offen.</p>
+                    break;
+                case Dialog.Gutschrift:
+                    <h2>Gutschrift ausstellen</h2>
+                    <div class="felder">
+                        <div class="feld" style="flex:2 1 240px"><label for="g-text">Text</label><input id="g-text" class="eingabe" placeholder="z. B. Nachlass" @bind="_dlgText" /></div>
+                        <div class="feld"><label for="g-betrag">Betrag (€)</label><input id="g-betrag" class="eingabe" inputmode="decimal" @bind="_dlgBetrag" /></div>
+                        <div class="feld"><label for="g-datum">Datum</label><input id="g-datum" class="eingabe" placeholder="TT.MM.JJJJ" @bind="_dlgDatum" /></div>
+                    </div>
+                    break;
+            }
+            <div class="knopfreihe">
+                <button class="knopf" type="button" @onclick="DialogAusfuehren">@(_dialog switch { Dialog.Zahlung => "Zahlung speichern", Dialog.Storno => "Stornorechnung ausstellen", _ => "Gutschrift ausstellen" })</button>
+                <button class="knopf-rand" type="button" @onclick="() => { _dialog = Dialog.Keiner; _dlgDatum = _dlgBetrag = _dlgText = null; }">Abbrechen</button>
+            </div>
+        </div>
+    };
+
+    private async Task DialogAusfuehren()
+    {
+        var heute = Ortszeit.Heute(Zeit);
+        var datum = string.IsNullOrWhiteSpace(_dlgDatum) ? heute : Eingabe.Datum(_dlgDatum);
+        if (datum is null) { Fehler = "Datum bitte als TT.MM.JJJJ."; return; }
+        var offen = Aktuell is { } a ? a.Betrag - a.Bezahlt : 0;
+        var betrag = string.IsNullOrWhiteSpace(_dlgBetrag) && _dialog == Dialog.Zahlung ? offen : Eingabe.Zahl(_dlgBetrag);
+        var dialog = _dialog;
+        int? neu = null;
+        var ok = await Versuchen(async () =>
+        {
+            switch (dialog)
+            {
+                case Dialog.Zahlung:
+                    if (betrag is null) throw new InvalidOperationException("Betrag ist keine Zahl.");
+                    await Mit<RechnungDienst>(d => d.ZahlungErfassenAsync(_id, datum.Value, betrag.Value, "von Hand", Benutzer));
+                    break;
+                case Dialog.Storno:
+                    neu = await Mit<RechnungDienst, int>(d => d.StornierenAsync(_id, datum.Value, Benutzer));
+                    break;
+                case Dialog.Gutschrift:
+                    if (betrag is null) throw new InvalidOperationException("Betrag ist keine Zahl.");
+                    neu = await Mit<RechnungDienst, int>(d => d.GutschriftAsync(_id, datum.Value, _dlgText ?? "Gutschrift", betrag.Value, Benutzer));
+                    break;
+            }
+        });
+        if (!ok) return;
+        _dialog = Dialog.Keiner;
+        _dlgDatum = _dlgBetrag = _dlgText = null;
+        await Laden();
+        if (neu is { } n) await Oeffnen(n);
+        _meldung = dialog switch { Dialog.Zahlung => "Zahlung gespeichert.", Dialog.Storno => $"Stornorechnung {_nummer} ausgestellt.", _ => $"Gutschrift {_nummer} ausgestellt." };
+    }
+
+    private async Task KundenGeschlossen()
+    {
+        _kundenOffen = false;
+        await Laden();
+        await OffeneStundenLaden();
+    }
+}
