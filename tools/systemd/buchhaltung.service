@@ -1,0 +1,26 @@
+# systemd-Dienst der Buchhaltung. Nach /etc/systemd/system/buchhaltung.service kopieren (docs/einrichtung-mini-pc.md, Schritt 7).
+[Unit]
+Description=Buchhaltung (Blazor)
+After=network.target mysql.service
+Requires=mysql.service
+
+[Service]
+User=buchhaltung
+Group=buchhaltung
+WorkingDirectory=/opt/buchhaltung/app
+EnvironmentFile=/etc/buchhaltung/buchhaltung.env
+ExecStart=/usr/bin/dotnet /opt/buchhaltung/app/Buchhaltung.Web.dll
+Restart=on-failure
+RestartSec=5
+# Obergrenze für den Speicher. Die App braucht etwa 100 bis 200 MB; auf dem knappen Test-VPS 250M/350M.
+MemoryHigh=400M
+MemoryMax=600M
+# Härtung: schreiben nur in die Belegablage und das eigene Heimverzeichnis.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/buchhaltung
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -5,6 +5,12 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 
 ## [Unveröffentlicht]
 ### Neu
+- Zugriff über HTTPS ohne SSH-Tunnel: Die App übernimmt Absender und Schema von einem Webserver davor (`X-Forwarded-For/-Proto`,
+  nur von 127.0.0.1 oder `Proxy__Adressen`); Vorlage `tools/nginx/buchhaltung.conf`, Dienstdatei `tools/systemd/buchhaltung.service`.
+- Eigenständige Anleitung `docs/einrichtung-mini-pc.md` für den Homeserver: VM, Datenbank, Dienst, HTTPS (Tailscale oder nginx),
+  DoubleOut-Anbindung je nach Lage der Service-Instanz (Port 5100), Sicherung, Update, Umzug vom Test-VPS.
+- Sicherung: `tools/sicherung/` mit Skript (Datenbank, Belege und Schlüsselbund in einem Archiv mit Prüfsumme, Aufräumen,
+  Kopie an einen zweiten Ort, ntfy bei Fehlern), Wiederherstellen-Skript und systemd-Timer; Anleitung `docs/sicherung.md`.
 - Kunden aus DoubleOut: Beim Abholen kommen Anschrift, E-Mail und UID mit (nur leere Felder werden gefüllt, nichts überschrieben).
   Neuer Aufruf `GET /api/buchhaltung/kunden` holt auch Vertragskunden ohne Rechnung; ältere DoubleOut-Versionen ohne ihn bleiben unterstützt.
 - Lösung mit Buchhaltung.Web (Blazor), Buchhaltung.Engine (Rechenkern), Buchhaltung.Data (EF Core, MySQL 8) und Buchhaltung.Tests (xUnit).

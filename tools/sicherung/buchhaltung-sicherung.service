@@ -1,0 +1,11 @@
+# Sicherung der Buchhaltung (einmal, vom Timer gestartet). Anleitung: docs/sicherung.md
+[Unit]
+Description=Sicherung der Buchhaltung (Datenbank, Belege, Schlüsselbund)
+After=mysql.service
+Requires=mysql.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/buchhaltung/werkzeuge/buchhaltung-sicherung.sh
+Nice=10
+IOSchedulingClass=idle
