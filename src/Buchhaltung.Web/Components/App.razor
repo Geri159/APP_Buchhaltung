@@ -5,10 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
-    <HeadOutlet @rendermode="InteractiveServer" />
+    <HeadOutlet @rendermode="Modus" />
 </head>
 <body>
-    <Routes @rendermode="InteractiveServer" />
+    <Routes @rendermode="Modus" />
     <script src="_framework/blazor.web.js"></script>
 </body>
 </html>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    // Anmelde- und Kontoseiten laufen ohne Blazor-Verbindung (statisch), weil sie das Anmelde-Cookie setzen. Alles andere interaktiv.
+    private IComponentRenderMode? Modus => HttpContext.AcceptsInteractiveRouting() ? InteractiveServer : null;
+}

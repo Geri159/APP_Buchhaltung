@@ -7,9 +7,9 @@ Diese Anleitung gilt für zwei Fälle:
 
 Die Schritte sind gleich. Wo sie sich unterscheiden, steht es dabei.
 
-> **Wichtig, solange es keine Anmeldung gibt:** Die Anmeldung (Passwort + 2. Faktor) kommt erst mit einem späteren Schritt.
-> Bis dahin darf die Buchhaltung **nicht über nginx oder eine Domain erreichbar sein**. Sie lauscht nur auf `127.0.0.1`, und du
-> öffnest sie über einen SSH-Tunnel (Schritt 8).
+> **Erreichbarkeit:** Die Buchhaltung hat eine Anmeldung mit Passwort und 2. Faktor (Authenticator-App). Trotzdem lauscht sie
+> nur auf `127.0.0.1`, und du öffnest sie über einen SSH-Tunnel (Schritt 9) bzw. später über VPN. Eine öffentliche Domain ist
+> für Buchhaltungsdaten nicht nötig.
 
 > **Auf dem DoubleOut-VPS nur Testdaten.** Eigene Datenbank, eigener Datenbankbenutzer, eigener Linux-Benutzer. Nichts von
 > DoubleOut wird mitbenutzt oder verändert. Echte Buchhaltungsdaten kommen erst auf den eigenen Server.
@@ -69,12 +69,18 @@ ConnectionStrings__Buchhaltung=Server=localhost;Database=buchhaltung_test;User=b
 Belege__Ordner=/var/lib/buchhaltung/belege
 ASPNETCORE_URLS=http://127.0.0.1:5900
 ASPNETCORE_ENVIRONMENT=Production
+Erstbenutzer__Email=deine@adresse.at
+Erstbenutzer__Name=Geri
+Erstbenutzer__Passwort=HIER-START-PASSWORT
 ENV
 sudo chown root:buchhaltung /etc/buchhaltung/buchhaltung.env
 sudo chmod 640 /etc/buchhaltung/buchhaltung.env
 ```
 
 Eigener Server: `Database=buchhaltung;User=buchhaltung`.
+
+`Erstbenutzer__*` legt beim ersten Start den ersten Benutzer an, aber nur, solange es noch keinen gibt. Das Start-Passwort muss
+mindestens 12 Zeichen haben. Nach der ersten Anmeldung die Zeile `Erstbenutzer__Passwort` wieder löschen (Schritt 7).
 
 ## 5. Programm bauen und hochladen
 
@@ -143,7 +149,37 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5900/   # 200
 
 Die App braucht etwa 100 bis 180 MB (lokal gemessen: 175 MB nach einigen Rechnungen und PDFs). Den tatsächlichen Wert zeigt `systemctl status buchhaltung` unter „Memory“.
 
-## 7. Erste Schritte in der App
+## 7. Erste Anmeldung und 2. Faktor
+
+1. Tunnel öffnen (Schritt 9) und **http://localhost:5900** aufrufen. Mit der E-Mail-Adresse und dem Start-Passwort anmelden.
+2. Die App verlangt sofort den 2. Faktor: QR-Code mit einer Authenticator-App scannen (Microsoft/Google Authenticator, Aegis,
+   2FAS …) und den 6-stelligen Code eingeben.
+3. Die 10 **Wiederherstellungscodes** ausdrucken oder sicher ablegen. Sie werden nur einmal angezeigt. Jeder gilt einmal, falls
+   das Handy fehlt.
+4. Unter **Mein Konto** (Name oben rechts) ein eigenes Passwort setzen.
+5. Am Server das Start-Passwort aus der Umgebungsdatei löschen:
+
+   ```bash
+   sudo sed -i '/^Erstbenutzer__Passwort=/d' /etc/buchhaltung/buchhaltung.env
+   ```
+
+Nach 5 falschen Versuchen ist die Anmeldung 15 Minuten gesperrt. Jede Anmeldung (auch fehlgeschlagene) steht im Protokoll.
+„Diesem Gerät 30 Tage vertrauen“ spart den Code auf dem eigenen PC.
+
+**Passwort vergessen oder Handy und Wiederherstellungscodes weg:** Eine E-Mail zum Zurücksetzen gibt es nicht. Am Server:
+
+```bash
+sudo tee -a /etc/buchhaltung/buchhaltung.env >/dev/null <<'ENV'
+Erstbenutzer__Passwort=NEUES-PASSWORT-MIN-12-ZEICHEN
+Erstbenutzer__Zuruecksetzen=true
+ENV
+sudo systemctl restart buchhaltung
+```
+
+Das setzt das Passwort des Benutzers mit `Erstbenutzer__Email` neu und schaltet den 2. Faktor ab (bei der nächsten Anmeldung neu
+einrichten). Danach beide Zeilen wieder löschen und neu starten, sonst wird bei jedem Start zurückgesetzt.
+
+## 8. Erste Schritte in der App
 
 - **Rechnungen → Kunden verwalten:** Kunden mit Anschrift und Stundensatz anlegen.
 - **Firmenangaben** (Name, Anschrift, IBAN) und Farbschema kommen mit der Einstellungsseite. Bis dahin stehen auf Rechnungen
@@ -157,7 +193,7 @@ Die App braucht etwa 100 bis 180 MB (lokal gemessen: 175 MB nach einigen Rechnun
 - Ausgestellte Rechnungen sind endgültig (Nummer, PDF in der Belegablage). Zum Testen also ruhig ausprobieren, aber auf dem
   Test-VPS keine echten Rechnungen ausstellen.
 
-## 8. Öffnen über einen SSH-Tunnel
+## 9. Öffnen über einen SSH-Tunnel
 
 Am PC:
 
@@ -168,9 +204,10 @@ ssh -L 5900:127.0.0.1:5900 BENUTZER@SERVER
 Solange die Verbindung offen ist, im Browser **http://localhost:5900** öffnen. Unter Windows geht das genauso in PowerShell
 (OpenSSH ist dabei) oder mit PuTTY (Connection → SSH → Tunnels: Source port 5900, Destination 127.0.0.1:5900).
 
-Erst wenn die Anmeldung fertig ist, kommt die Buchhaltung hinter nginx mit HTTPS, und auch dann am besten nur über VPN.
+Auch mit Anmeldung bleibt die Buchhaltung am besten hinter Tunnel oder VPN. Eine Einrichtung hinter nginx mit HTTPS ist noch
+nicht vorgesehen.
 
-## 9. Sicherung
+## 10. Sicherung
 
 Täglich Datenbank und Belege sichern, z. B. per Cron um 3 Uhr:
 
@@ -182,7 +219,7 @@ CRON
 
 Eigener Server: Datenbankname `buchhaltung`, und die Sicherung zusätzlich außerhalb des Mini-PCs ablegen (NAS oder Cloud).
 
-## 10. Update
+## 11. Update
 
 ```bash
 # am PC: Schritt 5 (publish + scp)
@@ -192,9 +229,9 @@ sudo systemctl start buchhaltung
 journalctl -u buchhaltung -n 30 --no-pager
 ```
 
-Neue Migrationen spielt die App beim Start selbst ein. Vorher sichern (Schritt 9 von Hand ausführen).
+Neue Migrationen spielt die App beim Start selbst ein. Vorher sichern (Schritt 10 von Hand ausführen).
 
-## 11. Vom Test-VPS wieder entfernen
+## 12. Vom Test-VPS wieder entfernen
 
 Wenn der eigene Server läuft und der Test vorbei ist:
 

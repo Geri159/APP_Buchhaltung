@@ -1,0 +1,84 @@
+@page "/anmelden"
+@attribute [AllowAnonymous]
+@inject SignInManager<Benutzer> AnmeldeManager
+@inject UserManager<Benutzer> Benutzerverwaltung
+@inject Anmeldeprotokoll Protokoll
+@inject NavigationManager Navigation
+@using Microsoft.AspNetCore.Authentication
+
+<PageTitle>Anmelden · Buchhaltung</PageTitle>
+
+<EditForm class="karte anm-karte" Model="Eingabe" FormName="anmelden" OnValidSubmit="AnmeldenAsync" method="post">
+    <div><h1>Anmelden</h1><p class="gedimmt klein anm-unter">Nur für berechtigte Benutzer.</p></div>
+    @if (_fehler is not null)
+    {
+        <div class="fehlerbox" role="alert">@_fehler</div>
+    }
+    <div class="feld"><label for="benutzer">E-Mail oder Benutzername</label><InputText id="benutzer" class="eingabe" autocomplete="username" @bind-Value="Eingabe.Benutzer" required autofocus /></div>
+    <div class="feld"><label for="passwort">Passwort</label><InputText id="passwort" class="eingabe" type="password" autocomplete="current-password" @bind-Value="Eingabe.Passwort" required /></div>
+    <label class="anm-haken"><InputCheckbox @bind-Value="Eingabe.Bleiben" /> Angemeldet bleiben (30 Tage)</label>
+    <button class="knopf anm-breit" type="submit">Weiter</button>
+    <details class="anm-details">
+        <summary class="link-knopf">Passwort vergessen?</summary>
+        <div class="hinweis-text gedimmt klein">Eine E-Mail zum Zurücksetzen gibt es nicht. Am Server in der Umgebungsdatei <span class="mono">Erstbenutzer__Passwort</span> (neues Passwort) und <span class="mono">Erstbenutzer__Zuruecksetzen=true</span> setzen und die Buchhaltung neu starten. Danach den 2. Faktor neu einrichten und beide Zeilen wieder entfernen (Installationsanleitung, Abschnitt Anmeldung).</div>
+    </details>
+</EditForm>
+
+@code {
+    private string? _fehler;
+
+    [SupplyParameterFromForm] private Felder Eingabe { get; set; } = default!;
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Eingabe ??= new();
+        // Neue Anmeldung: halbe Anmeldung (Passwort ohne Code) verwerfen.
+        if (HttpMethods.IsGet(HttpContext.Request.Method))
+            await HttpContext.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
+    }
+
+    private async Task AnmeldenAsync()
+    {
+        var name = Eingabe.Benutzer.Trim();
+        var user = await Benutzerverwaltung.FindByNameAsync(name) ?? await Benutzerverwaltung.FindByEmailAsync(name);
+        if (user is null)
+        {
+            // Gleiche Meldung wie bei falschem Passwort: Ob es den Benutzer gibt, bleibt offen.
+            _fehler = "Benutzer oder Passwort stimmt nicht.";
+            await Protokoll.SchreibenAsync(name, "Anmeldung fehlgeschlagen", HttpContext, "unbekannter Benutzer");
+            return;
+        }
+
+        var r = await AnmeldeManager.PasswordSignInAsync(user, Eingabe.Passwort, Eingabe.Bleiben, lockoutOnFailure: true);
+        if (r.RequiresTwoFactor)
+        {
+            Navigation.NavigateTo($"anmelden/code?bleiben={Eingabe.Bleiben}&returnUrl={Uri.EscapeDataString(Ziel)}");
+            return;
+        }
+        if (r.Succeeded)
+        {
+            await Protokoll.SchreibenAsync(user.UserName!, "angemeldet", HttpContext, user.TwoFactorEnabled ? "vertrautes Gerät" : "2. Faktor noch nicht eingerichtet");
+            Navigation.NavigateTo(user.TwoFactorEnabled ? Ziel : "konto/zweiter-faktor", forceLoad: true);
+            return;
+        }
+        if (r.IsLockedOut)
+        {
+            _fehler = $"Zu viele falsche Versuche. Die Anmeldung ist für {(int)Anmeldung.Sperre.TotalMinutes} Minuten gesperrt.";
+            await Protokoll.SchreibenAsync(user.UserName!, "Anmeldung gesperrt", HttpContext);
+            return;
+        }
+        _fehler = "Benutzer oder Passwort stimmt nicht.";
+        await Protokoll.SchreibenAsync(user.UserName!, "Anmeldung fehlgeschlagen", HttpContext, "falsches Passwort");
+    }
+
+    private string Ziel => Ruecksprung.Sicher(ReturnUrl);
+
+    private sealed class Felder
+    {
+        [Required] public string Benutzer { get; set; } = "";
+        [Required] public string Passwort { get; set; } = "";
+        public bool Bleiben { get; set; }
+    }
+}

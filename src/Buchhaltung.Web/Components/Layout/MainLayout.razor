@@ -7,6 +7,12 @@
         <a class="marke" href=""><span class="marke-zeichen" aria-hidden="true">B</span><span><b>Buchhaltung</b><small>Einnahmen-Ausgaben-Rechnung</small></span></a>
         <div class="kopf-rechts">
             <span class="plakette info">Kleinunternehmer</span>
+            <AuthorizeView>
+                <Authorized>
+                    <a class="kopf-benutzer" href="konto" title="Mein Konto">@Anmeldung.Name(context.User)</a>
+                    <form method="post" action="abmelden" class="kopf-abmelden"><AntiforgeryToken /><button class="link-knopf" type="submit">Abmelden</button></form>
+                </Authorized>
+            </AuthorizeView>
         </div>
     </header>
     <div class="rumpf">

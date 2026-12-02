@@ -1,0 +1,99 @@
+@page "/anmelden/code"
+@attribute [AllowAnonymous]
+@inject SignInManager<Benutzer> AnmeldeManager
+@inject Anmeldeprotokoll Protokoll
+@inject NavigationManager Navigation
+
+<PageTitle>Bestätigungscode · Buchhaltung</PageTitle>
+
+@if (_wiederherstellung)
+{
+    <EditForm class="karte anm-karte" Model="Eingabe" FormName="wiederherstellung" OnValidSubmit="WiederherstellenAsync" method="post">
+        <div><h1>Wiederherstellungscode</h1><p class="gedimmt klein anm-unter">Gib einen der Codes ein, die du beim Einrichten ausgedruckt hast. Jeder Code gilt nur einmal.</p></div>
+        @if (_fehler is not null)
+        {
+            <div class="fehlerbox" role="alert">@_fehler</div>
+        }
+        <div class="feld"><label for="code">Wiederherstellungscode</label><InputText id="code" class="eingabe mono" autocomplete="off" @bind-Value="Eingabe.Code" required autofocus /></div>
+        <button class="knopf anm-breit" type="submit">Anmelden</button>
+        <a class="link-knopf anm-links" href="@($"anmelden/code?bleiben={Bleiben}&returnUrl={Uri.EscapeDataString(Ziel)}")">Zurück zum Code aus der App</a>
+    </EditForm>
+}
+else
+{
+    <EditForm class="karte anm-karte" Model="Eingabe" FormName="code" OnValidSubmit="CodeAsync" method="post">
+        <div><h1>Bestätigungscode</h1><p class="gedimmt klein anm-unter">Gib den 6-stelligen Code aus deiner Authenticator-App ein.</p></div>
+        @if (_fehler is not null)
+        {
+            <div class="fehlerbox" role="alert">@_fehler</div>
+        }
+        <div class="feld"><label for="code">Code</label><InputText id="code" class="eingabe anm-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" @bind-Value="Eingabe.Code" required autofocus /></div>
+        <label class="anm-haken"><InputCheckbox @bind-Value="Eingabe.Vertrauen" /> Diesem Gerät 30 Tage vertrauen</label>
+        <button class="knopf anm-breit" type="submit">Anmelden</button>
+        <div class="anm-hinweis">Handy verloren? <a href="@($"anmelden/code?wiederherstellung=true&bleiben={Bleiben}&returnUrl={Uri.EscapeDataString(Ziel)}")">Mit einem der Wiederherstellungscodes anmelden</a>, die du beim Einrichten ausgedruckt hast.</div>
+        <a class="link-knopf anm-links" href="anmelden">Zurück</a>
+    </EditForm>
+}
+
+@code {
+    private string? _fehler;
+    private bool _wiederherstellung;
+    private Benutzer? _user;
+
+    [SupplyParameterFromForm] private Felder Eingabe { get; set; } = default!;
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+    [SupplyParameterFromQuery] private bool Bleiben { get; set; }
+    [SupplyParameterFromQuery(Name = "wiederherstellung")] private bool Wiederherstellung { get; set; }
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Eingabe ??= new();
+        _wiederherstellung = Wiederherstellung;
+        // Nur nach richtigem Passwort (Zwischen-Cookie von Identity); sonst zurück zur Anmeldung.
+        _user = await AnmeldeManager.GetTwoFactorAuthenticationUserAsync();
+        if (_user is null) Navigation.NavigateTo("anmelden");
+    }
+
+    private async Task CodeAsync()
+    {
+        if (_user is null) return;
+        var code = Eingabe.Code.Replace(" ", "").Replace("-", "");
+        var r = await AnmeldeManager.TwoFactorAuthenticatorSignInAsync(code, Bleiben, Eingabe.Vertrauen);
+        await Auswerten(r, "Code aus der App");
+    }
+
+    private async Task WiederherstellenAsync()
+    {
+        if (_user is null) return;
+        var r = await AnmeldeManager.TwoFactorRecoveryCodeSignInAsync(Eingabe.Code.Replace(" ", ""));
+        await Auswerten(r, "Wiederherstellungscode");
+    }
+
+    private async Task Auswerten(SignInResult r, string womit)
+    {
+        var name = _user!.UserName!;
+        if (r.Succeeded)
+        {
+            await Protokoll.SchreibenAsync(name, "angemeldet", HttpContext, womit);
+            Navigation.NavigateTo(Ziel, forceLoad: true);
+            return;
+        }
+        if (r.IsLockedOut)
+        {
+            _fehler = $"Zu viele falsche Versuche. Die Anmeldung ist für {(int)Anmeldung.Sperre.TotalMinutes} Minuten gesperrt.";
+            await Protokoll.SchreibenAsync(name, "Anmeldung gesperrt", HttpContext, womit);
+            return;
+        }
+        _fehler = womit == "Wiederherstellungscode" ? "Der Wiederherstellungscode stimmt nicht oder wurde schon verwendet." : "Der Code stimmt nicht. Achte darauf, dass die Uhr am Handy stimmt.";
+        await Protokoll.SchreibenAsync(name, "Anmeldung fehlgeschlagen", HttpContext, womit + " falsch");
+    }
+
+    private string Ziel => Ruecksprung.Sicher(ReturnUrl);
+
+    private sealed class Felder
+    {
+        [Required] public string Code { get; set; } = "";
+        public bool Vertrauen { get; set; }
+    }
+}

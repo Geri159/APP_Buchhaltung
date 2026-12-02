@@ -121,3 +121,35 @@ tbody tr.klickbar:hover td{background:rgba(255,255,255,.03)}
 .leer{padding:18px 4px;color:#a7a7a7}
 .haken{width:18px;height:18px;accent-color:var(--tv-akzent)}
 .blatt td:last-child,.blatt td:nth-child(2){white-space:nowrap}
+/* Anmeldung (Mockup Anmeldung) */
+.anm{min-height:100vh;display:flex;flex-direction:column}
+.anm-mitte{flex:1;display:flex;align-items:center;justify-content:center;padding:48px 16px}
+.anm-karte{width:100%;max-width:400px;padding:32px 28px;display:flex;flex-direction:column;gap:18px;border-radius:14px}
+.anm-breit-karte{max-width:520px}
+.anm-karte h1{margin:0;font-size:24px;font-weight:800}
+.anm-unter{margin:6px 0 0}
+.anm-breit{width:100%;justify-content:center}
+.anm-code{font-size:24px;letter-spacing:.4em;text-align:center;font-variant-numeric:tabular-nums}
+.anm-haken{display:flex;gap:10px;align-items:center;font-size:14px}
+.anm-haken input{width:18px;height:18px;accent-color:var(--tv-akzent)}
+.anm-hinweis{border-radius:8px;padding:10px 12px;font-size:13px;background:rgba(255,255,255,.06);color:#cfcfcf}
+.anm-links{align-self:flex-start;font-size:14px;min-height:44px;display:inline-flex;align-items:center;padding:8px 0}
+.anm-details summary{list-style:none;padding:8px 0;min-height:28px;font-size:14px;display:inline-block}
+.anm-details summary::-webkit-details-marker{display:none}
+.anm-details .hinweis-text{margin-top:6px;line-height:1.5}
+.anm-fuss{text-align:center;margin:0 0 24px}
+.anm-schritte{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:10px;font-size:14px}
+.anm-qr{background:#fff;border-radius:10px;padding:10px;width:max-content;margin:10px 0 8px}
+.anm-qr svg{display:block;width:200px;height:200px}
+.anm-schluessel{color:#e6e6e6;word-break:break-all}
+.anm-codes{columns:2;margin:0;padding-left:28px;font-size:16px;line-height:1.9}
+.kopf-benutzer{color:#e6e6e6;font-weight:600;font-size:14px;text-decoration:none}
+.kopf-benutzer:hover{color:#fff;text-decoration:underline}
+.kopf-abmelden{margin:0}
+.konto-raster{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-top:16px;align-items:start}
+.konto-karte{display:flex;flex-direction:column;gap:14px}
+.konto-karte h2{margin:0;font-size:17px}
+.konto-karte p{margin:0}
+.konto-zeile{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.konto-teil{display:flex;flex-direction:column;gap:10px;padding-top:6px}
+@media print{.kopf,.menue,.anm-fuss,.knopfreihe{display:none!important}.anm-karte,.konto-karte{border:0;background:#fff;color:#000}}
