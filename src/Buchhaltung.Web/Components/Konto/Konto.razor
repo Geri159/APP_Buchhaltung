@@ -63,9 +63,9 @@
             <div class="knopfreihe"><button class="knopf-rand" type="submit">Wiederherstellungscodes neu erzeugen</button></div>
         </EditForm>
         <EditForm Model="Neu" FormName="neu" OnValidSubmit="NeuEinrichtenAsync" method="post" class="konto-teil">
-            <p class="gedimmt klein">Neues Handy? Danach gilt nur noch die neu eingerichtete App.</p>
+            <p class="gedimmt klein">Neues Handy, oder hat jemand den Schlüssel bzw. QR-Code gesehen? Das erzeugt einen neuen Schlüssel, danach gilt nur noch die neu eingerichtete App.</p>
             <div class="feld"><label for="pw-neu">Passwort zur Bestätigung</label><InputText id="pw-neu" class="eingabe" type="password" autocomplete="current-password" @bind-Value="Neu.Passwort" required /></div>
-            <div class="knopfreihe"><button class="knopf-rand" type="submit">2. Faktor neu einrichten</button></div>
+            <div class="knopfreihe"><button class="knopf-rand" type="submit">Neuen Schlüssel erzeugen und 2. Faktor neu einrichten</button></div>
         </EditForm>
         <EditForm Model="Geraete" FormName="geraete" OnValidSubmit="GeraeteVergessenAsync" method="post" class="konto-teil" id="geraete">
             <h2>Vertraute Geräte</h2>
