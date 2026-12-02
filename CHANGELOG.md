@@ -62,7 +62,9 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Rechnungsnummern im Verwendungszweck werden auch ohne „RE-“ und in Kleinbuchstaben erkannt.
 - Datenbankverbindung ohne automatische Wiederholung, weil die Dienste eigene Transaktionen verwenden.
 ### Behoben
--
+- QR-Code beim Einrichten des 2. Faktors wurde rechts und unten abgeschnitten. Er passt sich jetzt der Fensterbreite an und bleibt
+  mit Ruhezone ganz sichtbar und scannbar. Auf der Einrichtungsseite gibt es „Neuen Schlüssel erzeugen“ (vor dem Einrichten, im
+  Protokoll), in „Mein Konto“ heißt der Knopf jetzt „Neuen Schlüssel erzeugen und 2. Faktor neu einrichten“.
 
 ## [0.1.0] – JJJJ-MM-TT
 ### Neu

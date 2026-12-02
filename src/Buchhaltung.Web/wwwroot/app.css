@@ -139,8 +139,8 @@ tbody tr.klickbar:hover td{background:rgba(255,255,255,.03)}
 .anm-details .hinweis-text{margin-top:6px;line-height:1.5}
 .anm-fuss{text-align:center;margin:0 0 24px}
 .anm-schritte{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:10px;font-size:14px}
-.anm-qr{background:#fff;border-radius:10px;padding:10px;width:max-content;margin:10px 0 8px}
-.anm-qr svg{display:block;width:200px;height:200px}
+.anm-qr{background:#fff;border-radius:10px;padding:4px;width:220px;max-width:100%;box-sizing:border-box;margin:10px 0 8px}
+.anm-qr svg{display:block;width:100%;height:auto;aspect-ratio:1/1}
 .anm-schluessel{color:#e6e6e6;word-break:break-all}
 .anm-codes{columns:2;margin:0;padding-left:28px;font-size:16px;line-height:1.9}
 .kopf-benutzer{color:#e6e6e6;font-weight:600;font-size:14px;text-decoration:none}

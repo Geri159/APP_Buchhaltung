@@ -31,6 +31,10 @@ else if (_user is not null)
         {
             <div class="fehlerbox" role="alert">@_fehler</div>
         }
+        @if (_hinweis is not null)
+        {
+            <div class="okbox" role="status">@_hinweis</div>
+        }
         <ol class="anm-schritte">
             <li>App am Handy öffnen und „Konto hinzufügen“ wählen.</li>
             <li>
@@ -42,8 +46,12 @@ else if (_user is not null)
         </ol>
         <div class="feld"><label for="code">Code</label><InputText id="code" class="eingabe anm-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" @bind-Value="Eingabe.Code" required autofocus /></div>
         <button class="knopf anm-breit" type="submit">Bestätigen</button>
-        <button class="link-knopf anm-links" type="submit" form="abmelden">Abmelden</button>
+        <div class="anm-links" style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <button class="link-knopf" type="submit" form="neuer-schluessel" formnovalidate>Neuen Schlüssel erzeugen</button>
+            <button class="link-knopf" type="submit" form="abmelden" formnovalidate>Abmelden</button>
+        </div>
     </EditForm>
+    <form id="neuer-schluessel" method="post" @formname="neuer-schluessel" @onsubmit="NeuerSchluesselAsync" hidden><AntiforgeryToken /></form>
     <form id="abmelden" method="post" action="abmelden" hidden><AntiforgeryToken /></form>
 }
 
@@ -51,7 +59,7 @@ else if (_user is not null)
     private Benutzer? _user;
     private string _schluessel = "";
     private string _qr = "";
-    private string? _fehler;
+    private string? _fehler, _hinweis;
     private IReadOnlyList<string>? _codes;
 
     [SupplyParameterFromForm] private Felder Eingabe { get; set; } = default!;
@@ -78,8 +86,24 @@ else if (_user is not null)
             await Benutzerverwaltung.ResetAuthenticatorKeyAsync(_user);
             schluessel = await Benutzerverwaltung.GetAuthenticatorKeyAsync(_user);
         }
-        _schluessel = schluessel!;
-        _qr = Authenticator.QrSvg(Authenticator.Adresse(_user.Email ?? _user.UserName!, _schluessel));
+        Anzeigen(schluessel!);
+    }
+
+    private void Anzeigen(string schluessel)
+    {
+        _schluessel = schluessel;
+        _qr = Authenticator.QrSvg(Authenticator.Adresse(_user!.Email ?? _user.UserName!, _schluessel));
+    }
+
+    /// <summary>Neuer Schlüssel, solange der 2. Faktor noch nicht eingerichtet ist (z. B. weil jemand den alten gesehen hat).</summary>
+    private async Task NeuerSchluesselAsync()
+    {
+        if (_user is null || _user.TwoFactorEnabled) return;
+        await Benutzerverwaltung.ResetAuthenticatorKeyAsync(_user);
+        Anzeigen((await Benutzerverwaltung.GetAuthenticatorKeyAsync(_user))!);
+        _fehler = null;
+        _hinweis = "Neuer Schlüssel erzeugt. Einen früher gescannten Eintrag in der App bitte löschen.";
+        await Protokoll.SchreibenAsync(_user.UserName!, "Neuer Schlüssel für den 2. Faktor", HttpContext, "vor dem Einrichten");
     }
 
     private async Task BestaetigenAsync()
