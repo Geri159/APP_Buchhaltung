@@ -88,4 +88,32 @@ public sealed class GrenzwertDienstTests : IDisposable
     public async Task Bestaetigen_ohne_angelegtes_Jahr_ist_ein_Fehler() =>
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             _dienst.BestaetigenAsync(2030, GrenzwertArt.GwgGrenze, 1000m, "Geri", null));
+
+    [Fact]
+    public async Task Protokoll_zeigt_Anlegen_Bestaetigen_und_Aendern()
+    {
+        await _dienst.JahrAnlegenAsync(2027, "Geri");
+        await _dienst.BestaetigenAsync(2027, GrenzwertArt.GwgGrenze, 1000m, "Geri", null);
+        await _dienst.BestaetigenAsync(2027, GrenzwertArt.SvsVersicherungsgrenze, 6800m, "Geri", "SVS-Schreiben");
+
+        var p = await _dienst.ProtokollAsync(2027);
+
+        Assert.Contains(p, a => a.Art == GrenzwertArt.GwgGrenze && a.Aenderung == Grenzwertaenderungsart.Bestaetigt);
+        Assert.Contains(p, a => a.Art == GrenzwertArt.SvsVersicherungsgrenze && a.Aenderung == Grenzwertaenderungsart.Geaendert && a.Alt == 6613.20m && a.Neu == 6800m);
+        Assert.Equal(Enum.GetValues<GrenzwertArt>().Length, p.Count(a => a.Aenderung == Grenzwertaenderungsart.Angelegt));
+        Assert.Equal([2027], await _dienst.JahreAsync());
+        Assert.Contains(await _db.Protokoll.ToListAsync(), e => e.Bereich == "Grenzwert" && e.Aktion == "geändert");
+    }
+
+    [Fact]
+    public async Task Unsinnige_Werte_und_gelb_ueber_rot_werden_abgelehnt()
+    {
+        await _dienst.JahrAnlegenAsync(2027, "Geri");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _dienst.BestaetigenAsync(2027, GrenzwertArt.GwgGrenze, 0m, "Geri", null));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _dienst.BestaetigenAsync(2027, GrenzwertArt.Basispauschalierung, 120m, "Geri", null));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _dienst.BestaetigenAsync(2027, GrenzwertArt.AmpelGelbProzent, 95m, "Geri", null));
+        await _dienst.BestaetigenAsync(2027, GrenzwertArt.AmpelGelbProzent, 80m, "Geri", null);
+        Assert.Equal(80m, (await _dienst.LadenAsync(2027))![GrenzwertArt.AmpelGelbProzent]);
+    }
 }

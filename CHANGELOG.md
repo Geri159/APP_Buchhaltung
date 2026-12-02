@@ -53,6 +53,9 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
   wiederkehrende Ausgaben, keine lineare Hochrechnung), Balken mit Grenze, Kennzahlen Einnahmen/Ausgaben/AfA/Gewinn, „Zu erledigen“
   (Bankbuchungen ohne Zuordnung, Ausgaben ohne Beleg, überfällige Rechnungen, unbestätigte Grenzwerte) und die letzten Buchungen.
   Wiederkehrende Ausgaben erkennt der Rechenkern aus den Zahlungen der letzten 13 Monate (monatlich, vierteljährlich, halb- und ganzjährlich).
+- Seite „Grenzwerte je Jahr“ nach dem Mockup: Werte des Jahres mit Grundlage und Stand (Vorschlag/bestätigt/Einstellung), Bestätigen
+  und Ändern mit optionaler Notiz (immer als neue Fassung), nächstes Jahr aus Vorjahr bzw. Vorlage anlegen, Protokoll aus der Kette der
+  Fassungen. Prüfung der Werte (Prozent 0–100, Beträge > 0, Ampel gelb ≤ rot); Änderungen zusätzlich im allgemeinen Protokoll.
 ### Geändert
 - Veröffentlichen legt von SkiaSharp nur die Linux-x64-Bibliothek bei (ca. 20 statt 446 MB), wie DoubleOut.
 - Rechnungsnummern im Verwendungszweck werden auch ohne „RE-“ und in Kleinbuchstaben erkannt.
