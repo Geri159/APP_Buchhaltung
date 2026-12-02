@@ -1,0 +1,90 @@
+using System.Globalization;
+
+namespace Buchhaltung.Engine.Ampel;
+
+/// <summary>Kreis an einer Menükachel: rot = dringend, gelb = offen, grün = läuft. <see cref="Zahl"/> null zeigt „!“ bzw. einen Punkt.</summary>
+public sealed record Menuepunkt(int? Zahl, Ampelfarbe Farbe, string Hinweis);
+
+/// <summary>Balken unter dem Kacheltitel: <see cref="Anteil"/> 0–1, Farbe wie die Ampeln, kurzer Text zum Stand.</summary>
+public sealed record Menuebalken(decimal Anteil, Ampelfarbe Farbe, string Text);
+
+/// <summary>Stand einer Menükachel. Beides darf fehlen (dann nur der Titel).</summary>
+public sealed record Menuekachel(Menuepunkt? Punkt = null, Menuebalken? Balken = null);
+
+/// <summary>
+/// Rechnet aus Zählern den Stand der Menükacheln (Geri 02.12.2026): Kreise, wenn etwas offen ist, Balken mit Standinfo. Nur Zahlen rein,
+/// keine Datenbank, damit die Regeln testbar sind.
+/// </summary>
+public static class Menuestand
+{
+    private static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-AT");
+
+    /// <summary>Grün ab 100 %, gelb ab 80 %, sonst rot.</summary>
+    public static Ampelfarbe NachAnteil(decimal anteil) => anteil >= 1m ? Ampelfarbe.Gruen : anteil >= 0.8m ? Ampelfarbe.Gelb : Ampelfarbe.Rot;
+
+    public static Menuekachel Uebersicht(Ampelstand kleinunternehmer, Ampelstand svs, int aufgaben, bool dringend)
+    {
+        var schlimmer = (Ampelfarbe)Math.Max((int)kleinunternehmer.Farbe, (int)svs.Farbe);
+        var anteil = Math.Max(kleinunternehmer.Prozent, svs.Prozent) / 100m;
+        var punkt = aufgaben > 0 ? new Menuepunkt(aufgaben, dringend ? Ampelfarbe.Rot : Ampelfarbe.Gelb, $"{aufgaben} zu erledigen") : null;
+        return new(punkt, new Menuebalken(Kappen(anteil), schlimmer, $"KU {Prozent(kleinunternehmer.Prozent)} · SVS {Prozent(svs.Prozent)}"));
+    }
+
+    /// <param name="offen">Offener Betrag der eigenen Rechnungen (ohne Storno).</param>
+    /// <param name="bezahltAnteil">Bezahlter Anteil der im Jahr gestellten Rechnungen, null = keine gestellt.</param>
+    public static Menuekachel Rechnungen(decimal offen, int ueberfaellig, int entwuerfe, decimal? bezahltAnteil)
+    {
+        Menuepunkt? punkt = ueberfaellig > 0 ? new(ueberfaellig, Ampelfarbe.Rot, $"{ueberfaellig} überfällig")
+            : entwuerfe > 0 ? new(entwuerfe, Ampelfarbe.Gelb, entwuerfe == 1 ? "1 Entwurf" : $"{entwuerfe} Entwürfe") : null;
+        if (bezahltAnteil is null && offen == 0) return new(punkt);
+        var farbe = ueberfaellig > 0 ? Ampelfarbe.Rot : offen > 0 ? Ampelfarbe.Gelb : Ampelfarbe.Gruen;
+        var text = offen == 0 ? "alles bezahlt" : $"{Betrag(offen)} offen" + (ueberfaellig > 0 ? $" · {ueberfaellig} überfällig" : "");
+        return new(punkt, new Menuebalken(Kappen(bezahltAnteil ?? 0m), farbe, text));
+    }
+
+    public static Menuekachel Einnahmen(int ueberfaellig) =>
+        new(ueberfaellig > 0 ? new Menuepunkt(ueberfaellig, Ampelfarbe.Rot, $"{ueberfaellig} überfällig") : null);
+
+    /// <param name="mitBeleg">Ausgaben des Jahres mit Beleg (ohne Privat und Gegenbuchungen).</param>
+    public static Menuekachel Ausgaben(int mitBeleg, int gesamt)
+    {
+        if (gesamt == 0) return new();
+        var ohne = gesamt - mitBeleg;
+        var anteil = (decimal)mitBeleg / gesamt;
+        return new(ohne > 0 ? new Menuepunkt(ohne, Ampelfarbe.Gelb, ohne == 1 ? "1 ohne Beleg" : $"{ohne} ohne Beleg") : null,
+            new Menuebalken(anteil, NachAnteil(anteil), ohne == 0 ? "alle mit Beleg" : $"{mitBeleg} von {gesamt} mit Beleg"));
+    }
+
+    public static Menuekachel Bank(int offen, int gesamt)
+    {
+        if (gesamt == 0) return new();
+        var anteil = (decimal)(gesamt - offen) / gesamt;
+        return new(offen > 0 ? new Menuepunkt(offen, Ampelfarbe.Rot, offen == 1 ? "1 ohne Zuordnung" : $"{offen} ohne Zuordnung") : null,
+            new Menuebalken(anteil, NachAnteil(anteil), offen == 0 ? "alles zugeordnet" : $"{gesamt - offen} von {gesamt} zugeordnet"));
+    }
+
+    /// <param name="offenMinuten">Verrechenbare, noch nicht verrechnete Minuten.</param>
+    /// <param name="offenWert">Deren Wert nach Stundensatz.</param>
+    public static Menuekachel Arbeitszeit(int offenMinuten, decimal offenWert, int verrechnetMinuten, bool laeuft)
+    {
+        var punkt = laeuft ? new Menuepunkt(null, Ampelfarbe.Gruen, "Stoppuhr läuft") : null;
+        var summe = offenMinuten + verrechnetMinuten;
+        if (summe == 0) return new(punkt);
+        var anteil = (decimal)verrechnetMinuten / summe;
+        var text = offenMinuten == 0 ? "alles verrechnet"
+            : $"{(offenMinuten / 60m).ToString("0.#", De)} h offen" + (offenWert > 0 ? $" · {Betrag(offenWert)}" : "");
+        return new(punkt, new Menuebalken(anteil, offenMinuten == 0 ? Ampelfarbe.Gruen : Ampelfarbe.Gelb, text));
+    }
+
+    public static Menuekachel Grenzwerte(int unbestaetigt) =>
+        new(unbestaetigt > 0 ? new Menuepunkt(unbestaetigt, Ampelfarbe.Gelb, $"{unbestaetigt} nicht bestätigt") : null);
+
+    public static Menuekachel Einstellungen(string? doubleOutFehler) =>
+        new(doubleOutFehler is null ? null : new Menuepunkt(null, Ampelfarbe.Rot, "DoubleOut: " + doubleOutFehler));
+
+    private static decimal Kappen(decimal a) => Math.Clamp(a, 0m, 1m);
+
+    private static string Prozent(decimal p) => p.ToString("0", De) + " %";
+
+    private static string Betrag(decimal b) => b.ToString("#,##0", De) + " €";
+}

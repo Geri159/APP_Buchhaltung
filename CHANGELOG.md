@@ -63,6 +63,10 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
   Beleg (HTML) und eingefrorener Inhalt landen in der Belegablage, der Inhalt geprüft gegen die SHA-256-Prüfsumme. „Verbindung testen“ prüft
   jetzt auch den Schlüssel. Bei „Gleicher Server“ meldet die Buchhaltung Zahlungen aus dem Bankabgleich an DoubleOut (gleich nach dem
   Bestätigen, idempotent über die Referenz); bei HTTPS und internem Netz wird nichts geschrieben.
+- Menü als Kacheln: roter Kreis bei Dringendem (Bankbewegungen ohne Zuordnung, überfällige Rechnungen, fehlgeschlagenes Abholen aus
+  DoubleOut), gelber bei Offenem (Ausgaben ohne Beleg, Entwürfe, unbestätigte Grenzwerte, „Zu erledigen“), grüner Punkt bei laufender
+  Stoppuhr. Darunter ein Balken in Ampelfarben mit Standinfo: Übersicht = Kleinunternehmer-/SVS-Grenze in %, Rechnungen = bezahlt/offen/
+  überfällig, Ausgaben = Anteil mit Beleg, Bank = Anteil zugeordnet, Arbeitszeit = noch nicht verrechnete Stunden. Am Handy zwei Spalten.
 ### Geändert
 - Veröffentlichen legt von SkiaSharp nur die Linux-x64-Bibliothek bei (ca. 20 statt 446 MB), wie DoubleOut.
 - Rechnungsnummern im Verwendungszweck werden auch ohne „RE-“ und in Kleinbuchstaben erkannt.

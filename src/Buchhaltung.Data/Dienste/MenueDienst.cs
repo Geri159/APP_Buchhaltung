@@ -1,0 +1,79 @@
+using Buchhaltung.Data.Entities;
+using Buchhaltung.Engine.Ampel;
+using Buchhaltung.Engine.Arbeitszeit;
+using Buchhaltung.Engine.Ea;
+using Buchhaltung.Engine.Grenzwerte;
+using Microsoft.EntityFrameworkCore;
+
+namespace Buchhaltung.Data.Dienste;
+
+/// <summary>Stand aller Menükacheln, Schlüssel = Adresse der Seite („“ = Übersicht).</summary>
+public sealed record Menue(IReadOnlyDictionary<string, Menuekachel> Kacheln)
+{
+    public Menuekachel this[string seite] => Kacheln.TryGetValue(seite, out var k) ? k : new();
+}
+
+/// <summary>
+/// Sammelt die Zahlen für die Menükacheln des laufenden Jahres (Kreise und Balken, Regeln in <see cref="Menuestand"/>). Nur lesend bis
+/// auf die Vorschläge für fehlende Grenzwerte, die auch die Übersicht anlegt.
+/// </summary>
+public sealed class MenueDienst(BuchhaltungDb db, TimeProvider zeit, UebersichtDienst uebersicht, EinnahmenDienst einnahmen, ArbeitszeitDienst arbeitszeit,
+    GrenzwertDienst grenzwerte, EinstellungDienst einstellungen)
+{
+    public async Task<Menue> StandAsync(CancellationToken ct = default)
+    {
+        var heute = Ortszeit.Heute(zeit);
+        var jahr = heute.Year;
+        var k = new Dictionary<string, Menuekachel>();
+
+        // Übersicht: Kleinunternehmer- und SVS-Ampel mit Hochrechnung, „Zu erledigen“.
+        var u = await uebersicht.JahrAsync(jahr, "System", ct);
+        k[""] = Menuestand.Uebersicht(u.Kleinunternehmer.Stand, u.Svs.Stand, u.Aufgaben.Count, u.Aufgaben.Any(a => a.Dringend));
+
+        // Rechnungen (eigene) und Einnahmen (alle Quellen).
+        var zeilen = await einnahmen.ZeilenAsync(jahr, ct);
+        bool Ueberfaellig(Einnahmezeile z) => z.IstOffen && z.Faellig is { } f && f < heute;
+        var eigene = zeilen.Where(z => z.Quelle == Einnahmequelle.Eigen).ToList();
+        var gestellt = eigene.Where(z => z.Rechnungsdatum.Year == jahr && !z.IstStornoOderGutschrift).ToList();
+        var summe = gestellt.Sum(z => z.Betrag);
+        var entwuerfe = await db.Rechnungen.CountAsync(r => r.Stand == Rechnungsstand.Entwurf, ct);
+        k["rechnungen"] = Menuestand.Rechnungen(eigene.Sum(z => z.Offen), eigene.Count(Ueberfaellig), entwuerfe,
+            summe > 0 ? gestellt.Sum(z => Math.Min(z.Bezahlt, z.Betrag)) / summe : null);
+        k["einnahmen"] = Menuestand.Einnahmen(zeilen.Count(Ueberfaellig));
+
+        // Ausgaben des Jahres mit Beleg (wie „Zu erledigen“: ohne Privat, Gegenbuchungen und Aufgehobenes).
+        var buchungen = await db.Ausgaben.AsNoTracking().Where(a => a.Bezahlt.Year >= jahr - 1 && a.Bezahlt.Year <= jahr + 1).ToListAsync(ct);
+        var aufgehoben = buchungen.Where(a => a.GegenbuchungZuId != null).Select(a => a.GegenbuchungZuId!.Value).ToHashSet();
+        var pflicht = buchungen.Where(a => Zufluss.Jahr(a.Bezahlt, a.RegelmaessigWiederkehrend, a.WirtschaftlichesJahr) == jahr
+            && a.GegenbuchungZuId == null && !aufgehoben.Contains(a.Id) && a.Zahlungsweg != Zahlungsweg.Privat).ToList();
+        k["ausgaben"] = Menuestand.Ausgaben(pflicht.Count(a => a.BelegId != null), pflicht.Count);
+
+        // Bank: Kreis = alle offenen, Balken = Bewegungen des Jahres.
+        var bankOffen = await db.Bankumsaetze.CountAsync(b => b.Stand == Bankstand.Offen, ct);
+        var bankJahr = await db.Bankumsaetze.Where(b => b.Buchungsdatum.Year == jahr).GroupBy(b => b.Stand == Bankstand.Offen)
+            .Select(g => new { Offen = g.Key, Anzahl = g.Count() }).ToListAsync(ct);
+        var jahrOffen = bankJahr.Where(x => x.Offen).Sum(x => x.Anzahl);
+        var bank = Menuestand.Bank(jahrOffen, bankJahr.Sum(x => x.Anzahl));
+        k["bank"] = bankOffen > 0
+            ? bank with { Punkt = new Menuepunkt(bankOffen, Ampelfarbe.Rot, bankOffen == 1 ? "1 ohne Zuordnung" : $"{bankOffen} ohne Zuordnung") }
+            : bank;
+
+        // Arbeitszeit: noch nicht verrechnete Stunden (alle Jahre), verrechnete des Jahres für den Balken.
+        var posten = await arbeitszeit.PostenAsync(ct);
+        var saetze = await arbeitszeit.StundensaetzeAsync(ct);
+        var offen = posten.Where(p => p.Stand == Zeitstand.Offen).ToList();
+        k["arbeitszeit"] = Menuestand.Arbeitszeit(offen.Sum(p => p.Minuten ?? 0),
+            offen.Sum(p => p.KundeId is { } kid && saetze.TryGetValue(kid, out var s) ? s * (p.Minuten ?? 0) / 60m : 0m),
+            posten.Where(p => p.Stand == Zeitstand.Verrechnet && p.Datum.Year == jahr).Sum(p => p.Minuten ?? 0),
+            posten.Any(p => p.Stand == Zeitstand.Laeuft));
+
+        // Grenzwerte und Einstellungen.
+        var g = await grenzwerte.LadenAsync(jahr, ct);
+        k["grenzwerte"] = Menuestand.Grenzwerte(g?.Unbestaetigt.Count(a => a is not (GrenzwertArt.AmpelGelbProzent or GrenzwertArt.AmpelRotProzent)) ?? 0);
+        var verbindung = await einstellungen.DoubleOutAsync(ct);
+        var lauf = verbindung.Art == DoubleOutArt.Keine ? null
+            : await db.DoubleOutImporte.AsNoTracking().Where(l => l.Dateiname == DoubleOutAbgleichDienst.Laufname).OrderByDescending(l => l.Id).FirstOrDefaultAsync(ct);
+        k["einstellungen"] = Menuestand.Einstellungen(lauf is { StandUtc: null } ? "letztes Abholen fehlgeschlagen" : null);
+        return new Menue(k);
+    }
+}
