@@ -26,14 +26,19 @@ public sealed class DoubleOutAbholerTests : IDisposable
     {
         public readonly List<(SsRechnung R, string Inhalt)> Rechnungen = [];
         public readonly List<string> Aufrufe = [];
+        /// <summary>null = ältere DoubleOut-Version ohne <c>/kunden</c> (404).</summary>
+        public List<SsVertragskunde>? Kunden;
         public DateTime Jetzt = new(2027, 6, 12, 8, 0, 0, DateTimeKind.Utc);
 
-        public void Rechnung(string nummer, decimal brutto, string kunde, params SsZahlung[] zahlungen)
+        public void Rechnung(string nummer, decimal brutto, string kunde, params SsZahlung[] zahlungen) =>
+            Rechnung(nummer, brutto, new SsKunde("k1", kunde, "AT", null, null, null, null, null), zahlungen);
+
+        public void Rechnung(string nummer, decimal brutto, SsKunde kunde, params SsZahlung[] zahlungen)
         {
             var inhalt = $$"""{"titel":"Rechnung","nummer":"{{nummer}}","brutto":{{brutto.ToString(System.Globalization.CultureInfo.InvariantCulture)}}}""";
             var summe = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(inhalt)));
             Rechnungen.Add((new SsRechnung(nummer, "Rechnung", new DateOnly(2027, 6, 1), new DateOnly(2027, 6, 15),
-                new SsKunde("k1", kunde, "AT", null, null, null, null, null), "Jahresabo 2027/28", new DateOnly(2027, 6, 1), new DateOnly(2028, 5, 31),
+                kunde, "Jahresabo 2027/28", new DateOnly(2027, 6, 1), new DateOnly(2028, 5, 31),
                 brutto, 0m, brutto, "Kleinunternehmer", "offen", zahlungen.Sum(z => z.Betrag), null, null, zahlungen, summe, Jetzt), inhalt));
         }
 
@@ -53,6 +58,8 @@ public sealed class DoubleOutAbholerTests : IDisposable
             if (!anfrage.Headers.TryGetValues(DoubleOutSchnittstelle.Header, out var s) || s.Single() != Schluessel)
                 return Json(HttpStatusCode.Unauthorized, new { fehler = "Schlüssel falsch" });
             if (pfad == "/api/buchhaltung/ping") return Json(HttpStatusCode.OK, new SsPing("doubleout", "1.5.0", Jetzt));
+            if (pfad == "/api/buchhaltung/kunden")
+                return Kunden is null ? Json(HttpStatusCode.NotFound, new { fehler = "unbekannt" }) : Json(HttpStatusCode.OK, new SsKundenliste(Jetzt, Kunden));
             if (pfad == "/api/buchhaltung/rechnungen")
             {
                 var q = System.Web.HttpUtility.ParseQueryString(anfrage.RequestUri.Query)["seit"];
@@ -157,6 +164,57 @@ public sealed class DoubleOutAbholerTests : IDisposable
         Assert.Contains(_do.Aufrufe, a => a.StartsWith("GET /api/buchhaltung/rechnungen?seit=2027-06-12T07%3A55"));
         Assert.Equal(2, Db(db => db.DoubleOutZahlungen.Count()));
         Assert.Equal(4, Db(db => db.Belege.Count()));
+    }
+
+    [Fact]
+    public async Task Kunde_kommt_mit_Anschrift_und_E_Mail_und_Vorhandenes_bleibt()
+    {
+        using (var s = _dienste.CreateScope())
+        {
+            var db = s.ServiceProvider.GetRequiredService<BuchhaltungDb>();
+            db.Kunden.Add(new Kunde { Name = "DC Oche Innsbruck", Ort = "Innsbruck (Vereinslokal)", AngelegtAmUtc = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+        await Verbinden(DoubleOutArt.Https, "https://service.double-out.at");
+        _do.Rechnung("2027-0012", 380m, new SsKunde("k1", "DC Power Dart", "AT", "ATU12345678", "Hauptstraße 1", "6020", "Innsbruck", "obmann@powerdart.at"));
+        _do.Rechnung("2027-0013", 380m, new SsKunde("k2", "DC Oche Innsbruck", "AT", null, "Museumstraße 5", "6020", "Innsbruck", "info@oche.at"));
+
+        var bericht = await _abholer.JetztAsync("Geri");
+        Assert.True(bericht.Ok, bericht.Text);
+
+        var neu = Db(db => db.Kunden.Single(k => k.Name == "DC Power Dart"));
+        Assert.Equal(("Hauptstraße 1", "6020", "Innsbruck", "obmann@powerdart.at", "ATU12345678"), (neu.Strasse, neu.Plz, neu.Ort, neu.Email, neu.Uid));
+        Assert.True(neu.AusDoubleOut);
+        var alt = Db(db => db.Kunden.Single(k => k.Name == "DC Oche Innsbruck"));
+        Assert.Equal(("Museumstraße 5", "6020", "Innsbruck (Vereinslokal)", "info@oche.at"), (alt.Strasse, alt.Plz, alt.Ort, alt.Email));
+        Assert.Equal(2, Db(db => db.Kunden.Count()));
+    }
+
+    [Fact]
+    public async Task Vertragskunden_ohne_Rechnung_kommen_auch()
+    {
+        await Verbinden(DoubleOutArt.GleicherServer, "http://127.0.0.1:5100");
+        _do.Rechnung("2027-0013", 380m, "DC Oche Innsbruck");
+        _do.Kunden =
+        [
+            new("k1", "DC Power Dart", "AT", null, "Hauptstraße 1", "6020", "Innsbruck", "obmann@powerdart.at", new DateOnly(2026, 11, 20), null),
+            new("k2", "DC Oche Innsbruck", "AT", null, "Museumstraße 5", "6020", "Innsbruck", null, new DateOnly(2026, 6, 1), null),
+        ];
+
+        var bericht = await _abholer.JetztAsync("Geri");
+        Assert.True(bericht.Ok, bericht.Text);
+        Assert.Contains("1 Kunde neu", bericht.Text);
+        var kunden = Db(db => db.Kunden.OrderBy(k => k.Name).ToList());
+        Assert.Equal(["DC Oche Innsbruck", "DC Power Dart"], kunden.Select(k => k.Name));
+        Assert.All(kunden, k => Assert.True(k.AusDoubleOut));
+        Assert.Equal(("Hauptstraße 1", "obmann@powerdart.at"), (kunden[1].Strasse, kunden[1].Email));
+        Assert.Equal("Museumstraße 5", kunden[0].Strasse);
+
+        // Zweites Abholen legt nichts doppelt an.
+        bericht = await _abholer.JetztAsync("Geri");
+        Assert.True(bericht.Ok, bericht.Text);
+        Assert.DoesNotContain("Kunde", bericht.Text);
+        Assert.Equal(2, Db(db => db.Kunden.Count()));
     }
 
     [Fact]
