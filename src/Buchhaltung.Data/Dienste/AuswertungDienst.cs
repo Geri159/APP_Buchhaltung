@@ -20,7 +20,7 @@ public sealed record Einnahmegruppe(string Name, decimal Betrag);
 public sealed record Auswertung(
     int Jahr, DateOnly Stand, bool Vorlaeufig, Jahresergebnis Ergebnis, IReadOnlyList<Einnahmegruppe> EinnahmenJeQuelle,
     decimal Afa, decimal Abgang, IReadOnlyList<E1aZeile> E1a, IReadOnlyList<Pauschalvariante> Pauschalierung, bool SaetzeBestaetigt,
-    int Belege, long BelegeGroesse)
+    int Belege, long BelegeGroesse, E1aZuordnung? Zuordnung = null)
 {
     public decimal Gewinn => Ergebnis.Gewinn;
 }
@@ -41,7 +41,7 @@ public sealed class AuswertungDienst(BuchhaltungDb db, TimeProvider zeit, Belega
     private sealed record Daten(
         int Jahr, List<(Einnahme Einnahme, string Quelle)> Einnahmen, List<Ausgabebuchung> Ausgaben, List<Anlagezeile> Anlagen,
         decimal Afa, decimal Abgang, Jahresergebnis Ergebnis, Jahresgrenzwerte Grenzwerte, List<Paketdatei> Belege,
-        Dictionary<int, string> BelegPfade, Dictionary<string, string> RechnungPfade);
+        Dictionary<int, string> BelegPfade, Dictionary<string, string> RechnungPfade, E1aZuordnung Zuordnung);
 
     public async Task<Auswertung> JahrAsync(int jahr, string von, CancellationToken ct = default) =>
         Auswerten(await LadenAsync(jahr, von, ct));
@@ -59,8 +59,8 @@ public sealed class AuswertungDienst(BuchhaltungDb db, TimeProvider zeit, Belega
             g[GrenzwertArt.KleinunternehmerpauschalierungDienstleistung], g[GrenzwertArt.Kleinunternehmergrenze]);
         var bestaetigt = g.IstBestaetigt(GrenzwertArt.Basispauschalierung) && g.IstBestaetigt(GrenzwertArt.KleinunternehmerpauschalierungDienstleistung)
             && g.IstBestaetigt(GrenzwertArt.Kleinunternehmergrenze);
-        return new Auswertung(jahr, heute, jahr >= heute.Year, e, gruppen, d.Afa, d.Abgang, E1a.Werte(e, d.Afa, d.Abgang), pausch, bestaetigt,
-            d.Belege.Count, d.Belege.Sum(b => b.Groesse));
+        return new Auswertung(jahr, heute, jahr >= heute.Year, e, gruppen, d.Afa, d.Abgang, E1a.Werte(e, d.Afa, d.Abgang, d.Zuordnung), pausch, bestaetigt,
+            d.Belege.Count, d.Belege.Sum(b => b.Groesse), d.Zuordnung);
     }
 
     /// <summary>Tabellenblätter: E-A-Rechnung, E1a, Einnahmen, Ausgaben, Anlagenverzeichnis.</summary>
@@ -194,7 +194,8 @@ public sealed class AuswertungDienst(BuchhaltungDb db, TimeProvider zeit, Belega
             dateien.Add(new Paketdatei(pfad, b.Datei, b.Pruefsumme, b.Groesse));
         }
 
-        return new Daten(jahr, ein.Select(x => (x.e, x.Item2)).ToList(), aus, anl, afa, abgang, ergebnis, g, dateien, belegPfade, rechnungPfade);
+        return new Daten(jahr, ein.Select(x => (x.e, x.Item2)).ToList(), aus, anl, afa, abgang, ergebnis, g, dateien, belegPfade, rechnungPfade,
+            await new EinstellungDienst(db, zeit).E1aAsync(ct));
     }
 
     private static List<Tabellenblatt> Blaetter(Daten d, Auswertung a)
@@ -211,7 +212,7 @@ public sealed class AuswertungDienst(BuchhaltungDb db, TimeProvider zeit, Belega
 
         var e1a = new List<IReadOnlyList<object?>> { new object?[] { "KZ", "Bezeichnung", "Betrag €" } };
         e1a.AddRange(a.E1a.Select(z => (IReadOnlyList<object?>)[z.Kennzahl, z.Bezeichnung, z.Betrag]));
-        e1a.Add(["Zuordnung Kategorie → Kennzahl ist ein Vorschlag [prüfen]", null, null]);
+        e1a.Add([(a.Zuordnung?.IstVorschlag ?? true) ? "Zuordnung Kategorie → Kennzahl ist ein Vorschlag [prüfen]" : "Zuordnung Kategorie → Kennzahl in der Buchhaltung eingestellt", null, null]);
 
         var ein = new List<IReadOnlyList<object?>> { new object?[] { "Beleg", "Herkunft", "Rechnungsdatum", "Bezahlt", "Betrag €", "Datei" } };
         ein.AddRange(d.Einnahmen.Select(x => (IReadOnlyList<object?>)[x.Einnahme.Beleg, x.Quelle, x.Einnahme.Rechnungsdatum, x.Einnahme.Bezahlt,
