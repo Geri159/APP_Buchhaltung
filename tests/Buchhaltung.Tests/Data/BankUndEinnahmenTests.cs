@@ -172,4 +172,18 @@ public sealed class BankUndEinnahmenTests : IDisposable
         var b = new Bankimport.Bankbuchung("k", new DateOnly(2027, 9, 1), null, 100m, "EUR", "X", null, "RE-2027-0001 und 2027-0002", null, false, true);
         Assert.Equal(["RE-2027-0001", "2027-0002"], Zuordnung.NummernIn(b));
     }
+
+    [Fact]
+    public async Task CSV_nach_CAMT_uebernimmt_nur_Neues()
+    {
+        await _bank.EinlesenAsync(Auszug(Eintrag("18.90", "DBIT", "2027-09-12", "HETZNER ONLINE GMBH", "Server", "E3")), "camt.xml", "Geri");
+        var csv = Encoding.UTF8.GetBytes("Buchungsdatum;Partnername;Verwendungszweck;Betrag\r\n" +
+            "12.09.2027;HETZNER ONLINE GMBH;Server;-18,90\r\n" +
+            "14.09.2027;A1 Telekom;Handy;-25,00\r\n");
+        var erg = await _bank.EinlesenAsync(csv, "umsaetze.csv", "Geri");
+        Assert.Equal((1, 1), (erg.Neu, erg.Doppelt));
+        Assert.Equal((0, 2), ((await _bank.EinlesenAsync(csv, "umsaetze.csv", "Geri")).Neu, 2));
+        Assert.Equal(2, await _db.Bankumsaetze.CountAsync());
+        Assert.Equal("text/csv", (await _db.Belege.OrderBy(b => b.Id).LastAsync()).Typ);
+    }
 }

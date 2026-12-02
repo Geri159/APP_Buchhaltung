@@ -35,7 +35,7 @@ public abstract record Bankentscheidung
 }
 
 /// <summary>
-/// Bankabgleich: Kontoauszüge (CAMT.053) einlesen, jede Bewegung nur einmal übernehmen (Schlüssel), Zuordnung vorschlagen und erst nach
+/// Bankabgleich: Kontoauszüge (CAMT.053, ersatzweise CSV-Umsatzliste) einlesen, jede Bewegung nur einmal übernehmen (Schlüssel), Zuordnung vorschlagen und erst nach
 /// Bestätigung buchen. Rückgängig bucht einen Gegenbetrag bzw. hebt die angelegte Ausgabe mit einer Gegenbuchung auf; nichts wird gelöscht.
 /// </summary>
 public sealed class BankDienst(BuchhaltungDb db, TimeProvider zeit, Belegablage ablage, EinnahmenDienst einnahmen, AusgabenDienst ausgaben,
@@ -47,13 +47,19 @@ public sealed class BankDienst(BuchhaltungDb db, TimeProvider zeit, Belegablage 
     {
         if (inhalt.Length > HoechstGroesse) throw new InvalidOperationException("Der Kontoauszug darf höchstens 20 MB groß sein.");
         IReadOnlyList<Bankimport.Kontoauszug> auszuege;
+        var istCsv = !SiehtAusWieXml(inhalt);
         try
         {
-            auszuege = Camt053Leser.Lesen(new MemoryStream(inhalt));
+            // Konto für eine CSV ohne IBAN-Spalte: aus den Einstellungen, sonst das des letzten Kontoauszugs.
+            var konto = Iban.Bereinigen((await einstellungen.FirmaAsync(ct)).Iban) is { Length: > 0 } i ? i
+                : await db.Kontoauszuege.AsNoTracking().OrderByDescending(k => k.Id).Select(k => k.Iban).FirstOrDefaultAsync(ct);
+            auszuege = istCsv
+                ? [CsvUmsatzLeser.Lesen(inhalt, konto)]
+                : Camt053Leser.Lesen(new MemoryStream(inhalt));
         }
         catch (Exception e) when (e is FormatException or System.Xml.XmlException or InvalidOperationException)
         {
-            throw new InvalidOperationException("Kein lesbarer Kontoauszug im Format CAMT.053: " + e.Message);
+            throw new InvalidOperationException((istCsv ? "Keine lesbare CSV-Umsatzliste: " : "Kein lesbarer Kontoauszug im Format CAMT.053: ") + e.Message);
         }
         if (auszuege.Count == 0) throw new InvalidOperationException("Die Datei enthält keinen Kontoauszug.");
 
@@ -61,10 +67,23 @@ public sealed class BankDienst(BuchhaltungDb db, TimeProvider zeit, Belegablage 
         var eigeneIban = Iban.Bereinigen((await einstellungen.FirmaAsync(ct)).Iban);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var beleg = await Belegspeicher.AnlegenAsync(db, zeit, ablage, $"bank/{auszuege.Max(a => a.Bis ?? Ortszeit.Heute(zeit)).Year}",
-            dateiname, inhalt, "application/xml", "xml", von, ct);
+            dateiname, inhalt, istCsv ? "text/csv" : "application/xml", istCsv ? "csv" : "xml", von, ct);
         var schluessel = auszuege.SelectMany(a => a.Buchungen).Select(b => b.Schluessel).ToList();
         var bekannt = (await db.Bankumsaetze.Where(u => schluessel.Contains(u.Schluessel)).Select(u => u.Schluessel).ToListAsync(ct)).ToHashSet();
         int neu = 0, doppelt = 0, vorgemerkt = 0;
+        // CSV hat keine Bankreferenz: Bewegungen, die schon (z. B. aus einem CAMT-Auszug) mit gleichem Konto, Tag, Betrag und Text da sind,
+        // zählen als schon eingelesen, so oft sie schon da sind.
+        var vorhanden = new Dictionary<string, int>();
+        if (istCsv)
+        {
+            var von_ = auszuege.Min(a => a.Von);
+            var bis_ = auszuege.Max(a => a.Bis);
+            foreach (var u in await db.Bankumsaetze.AsNoTracking().Where(u => u.Buchungsdatum >= von_ && u.Buchungsdatum <= bis_).ToListAsync(ct))
+            {
+                var key = Vergleich(u.Iban, u.Buchungsdatum, u.Betrag, u.Verwendungszweck);
+                vorhanden[key] = vorhanden.GetValueOrDefault(key) + 1;
+            }
+        }
         foreach (var a in auszuege)
         {
             if (eigeneIban.Length > 0 && Iban.Bereinigen(a.Iban) != eigeneIban)
@@ -82,6 +101,12 @@ public sealed class BankDienst(BuchhaltungDb db, TimeProvider zeit, Belegablage 
                 // Vorgemerkte Umsätze sind noch nicht endgültig; sie kommen mit dem nächsten Auszug als gebuchte.
                 if (!b.Gebucht) { vorgemerkt++; continue; }
                 if (!bekannt.Add(b.Schluessel)) { doppelt++; continue; }
+                if (istCsv && vorhanden.GetValueOrDefault(Vergleich(Iban.Bereinigen(a.Iban), b.Buchungsdatum, b.Betrag, Kuerzen(b.Verwendungszweck, 1000) ?? "")) is > 0 and var n)
+                {
+                    vorhanden[Vergleich(Iban.Bereinigen(a.Iban), b.Buchungsdatum, b.Betrag, Kuerzen(b.Verwendungszweck, 1000) ?? "")] = n - 1;
+                    doppelt++;
+                    continue;
+                }
                 db.Bankumsaetze.Add(new Bankumsatz
                 {
                     Schluessel = b.Schluessel, KontoauszugId = k.Id, Iban = k.Iban, Buchungsdatum = b.Buchungsdatum, Valuta = b.Valuta, Betrag = b.Betrag,
@@ -286,6 +311,20 @@ public sealed class BankDienst(BuchhaltungDb db, TimeProvider zeit, Belegablage 
             await einnahmen.DoubleOutZahlungAsync(nummer, datum, betrag, quelle, von, ct);
         }
     }
+
+    private static bool SiehtAusWieXml(byte[] inhalt)
+    {
+        var start = inhalt.AsSpan(0, Math.Min(inhalt.Length, 200));
+        foreach (var b in start)
+        {
+            if (b is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n' or 0xEF or 0xBB or 0xBF or 0xFF or 0xFE or 0) continue;
+            return b == (byte)'<';
+        }
+        return false;
+    }
+
+    private static string Vergleich(string iban, DateOnly tag, decimal betrag, string zweck) =>
+        $"{iban}|{tag:yyyy-MM-dd}|{betrag.ToString(System.Globalization.CultureInfo.InvariantCulture)}|{string.Join(" ", zweck.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant()}";
 
     private static string? Kuerzen(string? s, int n) => s is null ? null : s.Length > n ? s[..n] : s;
 }
