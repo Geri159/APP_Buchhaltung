@@ -10,9 +10,13 @@ namespace Buchhaltung.Data.Dienste;
 /// <summary>Eine neue Belegdatei (noch nicht gespeichert).</summary>
 public sealed record NeuerBeleg(string Dateiname, byte[] Inhalt);
 
-/// <summary>Eingabe einer neuen Ausgabe. <see cref="NutzungsdauerJahre"/> nur über der GWG-Grenze (Anlage).</summary>
+/// <summary>
+/// Eingabe einer neuen Ausgabe. <see cref="NutzungsdauerJahre"/> nur über der GWG-Grenze (Anlage). <see cref="Waren"/> nur beim Wareneinkauf:
+/// die Stück gehen ins Lager, der Rest des Betrags ist Versand (auf Wunsch nach Betrag auf die Artikel aufgeteilt).
+/// </summary>
 public sealed record NeueAusgabe(string Text, string Kategorie, DateOnly? Rechnungsdatum, DateOnly Bezahlt, decimal Betrag,
-    Zahlungsweg Zahlungsweg, NeuerBeleg? Beleg = null, int? NutzungsdauerJahre = null, string? Notiz = null);
+    Zahlungsweg Zahlungsweg, NeuerBeleg? Beleg = null, int? NutzungsdauerJahre = null, string? Notiz = null,
+    IReadOnlyList<Wareneinkaufzeile>? Waren = null, bool VersandAufteilen = true);
 
 /// <summary>Eine Zeile der Ausgabenliste.</summary>
 public sealed record Ausgabezeile(Ausgabebuchung Buchung, Beleg? Beleg, string? Anlagenummer, bool Aufgehoben)
@@ -69,8 +73,12 @@ public sealed class AusgabenDienst(BuchhaltungDb db, TimeProvider zeit, Belegabl
     {
         var fehler = Ausgabepruefung.Fehler(n.Text, n.Kategorie, n.Rechnungsdatum, n.Bezahlt, n.Betrag, Ortszeit.Heute(zeit));
         if (fehler.Count > 0) throw new InvalidOperationException(string.Join(" ", fehler));
+        var wareneinkauf = n.Kategorie.Trim() == Ausgabekategorien.Wareneinkauf;
+        if (n.Waren is { Count: > 0 } && !wareneinkauf) throw new InvalidOperationException("Artikel ins Lager gehen nur mit der Kategorie Wareneinkauf.");
+        if (n.Waren is { Count: > 0 } w && Lagerbuchung.Fehler(w, n.Betrag) is { Count: > 0 } lf) throw new InvalidOperationException(string.Join(" ", lf));
         var grenze = await GwgGrenzeAsync(n.Bezahlt.Year, von, ct);
-        var istAnlage = !Gwg.IstSofortAusgabe(n.Betrag, grenze);
+        // Waren zum Weiterverkaufen sind Umlaufvermögen, nie ein Anlagegut [prüfen].
+        var istAnlage = !wareneinkauf && !Gwg.IstSofortAusgabe(n.Betrag, grenze);
         if (istAnlage && n.NutzungsdauerJahre is not (>= 1 and <= 50))
             throw new InvalidOperationException($"Über der GWG-Grenze von {grenze:#,##0.00} € wird ein Anlagegut angelegt. Bitte die Nutzungsdauer in Jahren angeben.");
 
@@ -101,6 +109,7 @@ public sealed class AusgabenDienst(BuchhaltungDb db, TimeProvider zeit, Belegabl
         await db.SaveChangesAsync(ct);
         Protokoll.Schreiben(db, zeit, von, "Ausgabe", b.Id, istAnlage ? "gebucht (Anlage)" : "gebucht",
             $"{b.Bezahlt:dd.MM.yyyy} {b.Text}, {b.Kategorie}, {b.Betrag:0.00} €{(beleg is null ? ", ohne Beleg" : $", Beleg {beleg.Pruefsumme[..12]}")}");
+        if (n.Waren is { Count: > 0 } waren) await Lagerbuchung.ZugangAsync(db, zeit, b, waren, n.VersandAufteilen, von, ct);
         await db.SaveChangesAsync(ct);
         if (tx is not null) await tx.CommitAsync(ct);
         return b.Id;
@@ -120,10 +129,13 @@ public sealed class AusgabenDienst(BuchhaltungDb db, TimeProvider zeit, Belegabl
             Text = $"Gegenbuchung: {a.Text}", Kategorie = a.Kategorie, Rechnungsdatum = a.Rechnungsdatum, Bezahlt = datum, Betrag = -a.Betrag,
             Zahlungsweg = a.Zahlungsweg, GegenbuchungZuId = a.Id, Notiz = grund.Trim(), AngelegtAmUtc = zeit.GetUtcNow().UtcDateTime, AngelegtVon = von,
         };
+        await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         db.Ausgaben.Add(g);
         await db.SaveChangesAsync(ct);
         Protokoll.Schreiben(db, zeit, von, "Ausgabe", g.Id, "Gegenbuchung", $"hebt Ausgabe {a.Id} auf ({a.Betrag:0.00} €): {grund.Trim()}");
+        await Lagerbuchung.GegenbuchungAsync(db, zeit, a, g, von, ct);
         await db.SaveChangesAsync(ct);
+        if (tx is not null) await tx.CommitAsync(ct);
         return g.Id;
     }
 

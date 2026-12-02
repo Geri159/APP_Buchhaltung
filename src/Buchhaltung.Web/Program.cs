@@ -33,6 +33,7 @@ if (!string.IsNullOrWhiteSpace(verbindung))
     builder.Services.AddScoped<EinnahmenDienst>();
     builder.Services.AddScoped<BankDienst>();
     builder.Services.AddScoped<AnlagenDienst>();
+    builder.Services.AddScoped<LagerDienst>();
     builder.Services.AddScoped<AuswertungDienst>();
     builder.Services.AddScoped<UebersichtDienst>();
     builder.Services.AddScoped<MenueDienst>();

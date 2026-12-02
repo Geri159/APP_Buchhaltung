@@ -5,6 +5,13 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 
 ## [Unveröffentlicht]
 ### Neu
+- Artikel & Lager (Zubehör, z. B. gelaserte NFC-Karten): neue Seite `/lager` mit Artikelstamm (ZB-001 …), Bestand mit gleitendem
+  Durchschnittspreis, Mindestbestand (gelber Kreis an der Menükachel), Lagerbewegungen und „Bestand korrigieren“ nur mit Grund.
+  Rechnungen bekommen „Artikel hinzufügen“ (Preis und Text aus dem Artikelstamm, Hinweis bei zu wenig Bestand, bei reinen Waren
+  „Lieferdatum“); Ausstellen bucht ab, ein Storno bucht zum ursprünglichen Einkaufswert zurück. Neue Ausgabekategorie
+  „Wareneinkauf“ (E1a 9100, nie Anlagegut) mit Artikelzeilen und Versand nach Betrag aufgeteilt; Gegenbuchung nimmt die Stück
+  wieder heraus, Wareneinkäufe ohne Stück (z. B. aus der Bank) lassen sich auf der Lagerseite nachtragen. Auswertungen zeigen die
+  Marge je Artikel. Tabellen `Artikel` und `Lagerbewegungen` (Migration `ArtikelUndLager`), nichts wird gelöscht.
 - Zugriff über HTTPS ohne SSH-Tunnel: Die App übernimmt Absender und Schema von einem Webserver davor (`X-Forwarded-For/-Proto`,
   nur von 127.0.0.1 oder `Proxy__Adressen`); Vorlage `tools/nginx/buchhaltung.conf`, Dienstdatei `tools/systemd/buchhaltung.service`.
 - Eigenständige Anleitung `docs/einrichtung-mini-pc.md` für den Homeserver: VM, Datenbank, Dienst, HTTPS (Tailscale oder nginx),
@@ -85,6 +92,8 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Rechnungsnummern im Verwendungszweck werden auch ohne „RE-“ und in Kleinbuchstaben erkannt.
 - Datenbankverbindung ohne automatische Wiederholung, weil die Dienste eigene Transaktionen verwenden.
 ### Behoben
+- Grenzwerte eines Jahres konnten beim ersten Aufruf doppelt angelegt werden (Menü und Seite gleichzeitig), danach schlug z. B. das
+  Buchen einer Ausgabe fehl. Das Anlegen läuft jetzt nacheinander; schon doppelte Werte werden beim Laden zusammengeführt.
 - Installationsanleitung: DoubleOut-Service-Instanz am Test-VPS läuft auf Port 5100, nicht 5000.
 - QR-Code beim Einrichten des 2. Faktors wurde rechts und unten abgeschnitten. Er passt sich jetzt der Fensterbreite an und bleibt
   mit Ruhezone ganz sichtbar und scannbar. Auf der Einrichtungsseite gibt es „Neuen Schlüssel erzeugen“ (vor dem Einrichten, im

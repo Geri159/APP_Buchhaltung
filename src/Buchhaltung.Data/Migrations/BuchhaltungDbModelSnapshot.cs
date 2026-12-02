@@ -78,6 +78,61 @@ namespace Buchhaltung.Data.Migrations
                     b.ToTable("Anlagen", (string)null);
                 });
 
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Artikel", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Aktiv")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime>("AngelegtAmUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("AngelegtVon")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Einheit")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<decimal>("Mindestbestand")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("Nummer")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<decimal>("Verkaufspreis")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Nummer")
+                        .IsUnique();
+
+                    b.ToTable("Artikel", (string)null);
+                });
+
             modelBuilder.Entity("Buchhaltung.Data.Entities.Ausgabebuchung", b =>
                 {
                     b.Property<int>("Id")
@@ -781,6 +836,69 @@ namespace Buchhaltung.Data.Migrations
                     b.ToTable("Kunden", (string)null);
                 });
 
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Lagerbewegung", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AngelegtAmUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("AngelegtVon")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Art")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("ArtikelId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("AusgabeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("Datum")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Einkaufswert")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("Menge")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("RechnungId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<decimal?>("Verkaufswert")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AusgabeId");
+
+                    b.HasIndex("Datum");
+
+                    b.HasIndex("RechnungId");
+
+                    b.HasIndex("ArtikelId", "Id");
+
+                    b.ToTable("Lagerbewegungen", (string)null);
+                });
+
             modelBuilder.Entity("Buchhaltung.Data.Entities.Protokolleintrag", b =>
                 {
                     b.Property<long>("Id")
@@ -1194,6 +1312,25 @@ namespace Buchhaltung.Data.Migrations
                     b.HasOne("Buchhaltung.Data.Entities.Beleg", null)
                         .WithMany()
                         .HasForeignKey("BelegId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Lagerbewegung", b =>
+                {
+                    b.HasOne("Buchhaltung.Data.Entities.Artikel", null)
+                        .WithMany()
+                        .HasForeignKey("ArtikelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Buchhaltung.Data.Entities.Ausgabebuchung", null)
+                        .WithMany()
+                        .HasForeignKey("AusgabeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Buchhaltung.Data.Entities.Rechnung", null)
+                        .WithMany()
+                        .HasForeignKey("RechnungId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 

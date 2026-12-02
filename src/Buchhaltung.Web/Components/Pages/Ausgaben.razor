@@ -158,6 +158,10 @@
             {
                 <div class="hinweis neutral">Diese Ausgabe ist mit einer Gegenbuchung aufgehoben.</div>
             }
+            @if (g.Buchung.Kategorie == Buchhaltung.Engine.Ea.Ausgabekategorien.Wareneinkauf)
+            {
+                <a class="link-knopf" style="align-self:flex-start" href="lager">Bestand unter Artikel &amp; Lager ansehen</a>
+            }
             <button class="link-knopf" type="button" style="align-self:flex-start" @onclick="Neu">← Neue Ausgabe erfassen</button>
         </aside>
     }
@@ -212,7 +216,11 @@
                     </select>
                 </div>
             </div>
-            @if (IstAnlage)
+            @if (IstWareneinkauf)
+            {
+                <div class="hinweis info">Wareneinkauf zählt im Jahr der Zahlung voll als Ausgabe (E1a 9100) und wird nie ein Anlagegut <span class="pruefen">[prüfen]</span>. Die Stück für das Lager unten eintragen.</div>
+            }
+            else if (IstAnlage)
             {
                 <div class="hinweis info">Über der GWG-Grenze von @Eingabe.Betrag(_gwg ?? 0) € (Kleinunternehmer: brutto <span class="pruefen">[prüfen]</span>): Diese Ausgabe wird ins <b>Anlagenverzeichnis</b> übernommen und über die Nutzungsdauer abgeschrieben.</div>
                 <div class="feld"><label for="nd">Nutzungsdauer (Jahre)</label><input id="nd" class="eingabe" type="number" min="1" max="50" @bind="_nutzungsdauer" /></div>
@@ -230,8 +238,21 @@
     }
 </div>
 
+@if (_gewaehlt is null && IstWareneinkauf)
+{
+    <section class="karte" style="display:flex;flex-direction:column;gap:16px;margin-top:20px" aria-labelledby="we-titel">
+        <div>
+            <h2 id="we-titel">Wareneinkauf: Stück ins Lager</h2>
+            <p class="gedimmt klein" style="margin:4px 0 0">Der Beleg geht in die Ausgaben, die Stück ins Lager. Was nach den Artikeln vom Betrag übrig bleibt, ist Versand.</p>
+        </div>
+        <WarenZeilen Zeilen="_waren" Artikel="_artikel" Gesamt="Eingabe.Zahl(_betrag)" @bind-Aufteilen="_aufteilen" />
+        <p class="gedimmt klein" style="margin:0">In der Einnahmen-Ausgaben-Rechnung zählt der Wareneinkauf im Jahr der Zahlung (hier @_bezahlt.ToString("dd.MM.yyyy")) voll als Ausgabe, Kennzahl 9100 im E1a <span class="pruefen">[prüfen]</span>. Der Lagerzugang ist davon unabhängig und dient nur Bestand und Marge. Ohne Artikel gebucht, lassen sich die Stück später unter <a href="lager">Artikel &amp; Lager</a> nachtragen.</p>
+    </section>
+}
+
 @code {
     [SupplyParameterFromQuery(Name = "jahr")] private int? JahrAusAdresse { get; set; }
+    [SupplyParameterFromQuery(Name = "wareneinkauf")] private int? Wareneinkauf { get; set; }
 
     private int _jahr;
     private string _filter = "";
@@ -251,6 +272,9 @@
     private DateOnly _bezahlt;
     private Zahlungsweg _weg = Zahlungsweg.Bank;
     private int? _nutzungsdauer = 3;
+    private List<WarenZeilen.WarenZeile> _waren = [new()];
+    private List<Artikelzeile> _artikel = [];
+    private bool _aufteilen = true;
     private decimal? _gwg;
     private int _dateiSchluessel;
     private DateOnly _gegenDatum;
@@ -260,12 +284,15 @@
     private IEnumerable<int> Jahre => Enumerable.Range(Math.Min(_jahr, Heute.Year - 2), Math.Max(Heute.Year, _jahr) - Math.Min(_jahr, Heute.Year - 2) + 1).Reverse();
     private IEnumerable<string> Kategorien => Buchhaltung.Engine.Ea.Ausgabekategorien.Alle.Union(_zeilen?.Select(z => z.Buchung.Kategorie) ?? []).Distinct();
     private List<Ausgabezeile> Gefiltert => (_zeilen ?? []).Where(z => _filter == "" || z.Buchung.Kategorie == _filter).ToList();
-    private bool IstAnlage => Eingabe.Zahl(_betrag) is { } b && _gwg is { } g && !Buchhaltung.Engine.Anlagen.Gwg.IstSofortAusgabe(b, g);
+    private bool IstWareneinkauf => _kategorie == Buchhaltung.Engine.Ea.Ausgabekategorien.Wareneinkauf;
+    private bool IstAnlage => !IstWareneinkauf && Eingabe.Zahl(_betrag) is { } b && _gwg is { } g && !Buchhaltung.Engine.Anlagen.Gwg.IstSofortAusgabe(b, g);
 
     protected override async Task OnParametersSetAsync()
     {
         _jahr = JahrAusAdresse is >= 2000 and <= 2100 ? JahrAusAdresse.Value : Heute.Year;
         if (_bezahlt == default) _bezahlt = Heute;
+        if (Wareneinkauf == 1) _kategorie = Buchhaltung.Engine.Ea.Ausgabekategorien.Wareneinkauf;
+        _artikel = (await Mit<LagerDienst, List<Artikelzeile>>(d => d.AuswahlAsync()));
         await Laden();
         await GrenzeLaden();
     }
@@ -316,6 +343,8 @@
         _bezahlt = Heute;
         _weg = Zahlungsweg.Bank;
         _nutzungsdauer = 3;
+        _waren = [new()];
+        _aufteilen = true;
         _dateiSchluessel++;
         Fehler = null;
     }
@@ -359,7 +388,15 @@
             Fehler = "Bitte den Betrag eingeben, z. B. 18,90.";
             return;
         }
-        var neu = new NeueAusgabe(_text ?? "", _kategorie, _rechnungsdatum, _bezahlt, betrag, _weg, _beleg, IstAnlage ? _nutzungsdauer : null, _notiz);
+        List<Wareneinkaufzeile>? waren = null;
+        if (IstWareneinkauf)
+        {
+            var (zeilen, fehler) = WarenZeilen.Lesen(_waren);
+            if (fehler.Count > 0) { Fehler = string.Join(" ", fehler); return; }
+            waren = zeilen;
+        }
+        var neu = new NeueAusgabe(_text ?? "", _kategorie, _rechnungsdatum, _bezahlt, betrag, _weg, _beleg, IstAnlage ? _nutzungsdauer : null, _notiz,
+            waren, _aufteilen);
         _bucht = true;
         try
         {
@@ -373,7 +410,8 @@
         Neu();
         if (neu.Bezahlt.Year != _jahr) Navigation.NavigateTo($"ausgaben?jahr={neu.Bezahlt.Year}");
         else await Laden();
-        _ok = IstAnlageText(neu) ?? $"„{text}“ gebucht.";
+        _ok = IstAnlageText(neu) ?? (neu.Waren is { Count: > 0 } w ? $"„{text}“ gebucht, {w.Count} Artikel ins Lager gebucht." : $"„{text}“ gebucht.");
+        _artikel = await Mit<LagerDienst, List<Artikelzeile>>(d => d.AuswahlAsync());
     }
 
     private string? IstAnlageText(NeueAusgabe n) => n.NutzungsdauerJahre is not null ? $"„{n.Text}“ als Anlagegut gebucht ({n.NutzungsdauerJahre} Jahre Nutzungsdauer)." : null;

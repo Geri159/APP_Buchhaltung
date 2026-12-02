@@ -1,0 +1,84 @@
+@* Artikelzeilen eines Wareneinkaufs (Mockup „Wareneinkauf erfassen“): Menge und Betrag je Artikel, Versand = Rest des Belegs. *@
+
+<div class="tabelle-box"><table class="pos">
+    <thead><tr><th>Artikel</th><th class="zahl">Menge</th><th class="zahl">Betrag</th><th class="zahl">Einkauf je Stück</th><th class="zahl">Ø Einkauf danach</th><th></th></tr></thead>
+    <tbody>
+        @{ var anteile = Anteile(); }
+        @for (var i = 0; i < Zeilen.Count; i++)
+        {
+            var z = Zeilen[i];
+            var anteil = anteile[i];
+            var artikel = Artikel.FirstOrDefault(a => a.Artikel.Id == z.ArtikelId);
+            var menge = Eingabe.Zahl(z.Menge);
+            var betrag = Eingabe.Zahl(z.Betrag);
+            <tr>
+                <td style="min-width:220px">
+                    <select class="eingabe" aria-label="Artikel" value="@z.ArtikelId" @onchange="e => { z.ArtikelId = int.TryParse(e.Value?.ToString(), out var id) ? id : 0; }">
+                        <option value="0">– Artikel wählen –</option>
+                        @foreach (var a in Artikel) { <option value="@a.Artikel.Id">@a.Artikel.Nummer · @a.Artikel.Name</option> }
+                    </select>
+                </td>
+                <td style="width:90px"><input class="eingabe zahl" aria-label="Menge" inputmode="decimal" @bind="z.Menge" @bind:event="oninput" /></td>
+                <td style="width:120px"><input class="eingabe zahl" aria-label="Betrag" inputmode="decimal" placeholder="0,00" @bind="z.Betrag" @bind:event="oninput" /></td>
+                <td class="zahl">@(menge is > 0 && betrag is { } b1 ? Eingabe.Betrag((b1 + anteil) / menge.Value) + " €" : "—")</td>
+                <td class="zahl gedimmt">@(artikel is not null && menge is > 0 && betrag is { } b2 ? Eingabe.Betrag(artikel.Stand.SchnittNach(menge.Value, b2 + anteil)) + " €" : "—")</td>
+                <td class="aktion"><button class="link-knopf" type="button" title="Zeile entfernen" @onclick="() => Zeilen.Remove(z)">✕</button></td>
+            </tr>
+        }
+        <tr>
+            <td>Versand und Nebenkosten</td><td class="zahl">—</td><td class="zahl">@(Versand is { } v ? Eingabe.Betrag(v) : "—")</td><td></td>
+            <td class="zahl gedimmt">@(Versand is > 0 ? (Aufteilen ? "auf die Artikel verteilt" : "nur Ausgabe, nicht im Lagerwert") : "")</td><td></td>
+        </tr>
+    </tbody>
+    <tfoot><tr><td colspan="2">Gesamt laut Beleg</td><td class="zahl">@(Gesamt is { } g ? Eingabe.Betrag(g) + " €" : "—")</td><td colspan="3"></td></tr></tfoot>
+</table></div>
+@if (Versand is < 0)
+{
+    <div class="hinweis warn">Die Artikel ergeben mehr als der Beleg. Bitte Beträge prüfen.</div>
+}
+<div class="knopfreihe">
+    <button class="knopf-rand knopf-klein" type="button" @onclick="() => Zeilen.Add(new WarenZeile())">Artikel hinzufügen</button>
+    @if (Artikel.Count == 0) { <span class="gedimmt klein">Noch keine Artikel. Zuerst unter <a href="lager">Artikel &amp; Lager</a> anlegen.</span> }
+</div>
+<label class="schalter"><input type="checkbox" checked="@Aufteilen" @onchange="e => AufteilenChanged.InvokeAsync(e.Value is true)" /> Versand auf die Artikel aufteilen (nach Betrag), damit die Marge stimmt</label>
+
+@code {
+    /// <summary>Eine Eingabezeile (Texte, damit halbe Eingaben stehen bleiben).</summary>
+    public sealed class WarenZeile
+    {
+        public int ArtikelId { get; set; }
+        public string? Menge { get; set; }
+        public string? Betrag { get; set; }
+    }
+
+    [Parameter, EditorRequired] public List<WarenZeile> Zeilen { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<Artikelzeile> Artikel { get; set; } = [];
+    [Parameter] public decimal? Gesamt { get; set; }
+    [Parameter] public bool Aufteilen { get; set; } = true;
+    [Parameter] public EventCallback<bool> AufteilenChanged { get; set; }
+
+    private decimal? Versand => Gesamt is { } g ? g - Zeilen.Sum(z => Eingabe.Zahl(z.Betrag) ?? 0) : null;
+
+    private IReadOnlyList<decimal> Anteile() =>
+        Aufteilen && Versand is > 0 and var v
+            ? Versandaufteilung.Aufteilen(Zeilen.Select(z => Eingabe.Zahl(z.Betrag) ?? 0).ToList(), v)
+            : Zeilen.Select(_ => 0m).ToList();
+
+    /// <summary>Liest die Zeilen; leere Zeilen fallen weg. Fehler als Text.</summary>
+    public static (List<Wareneinkaufzeile> Zeilen, List<string> Fehler) Lesen(IEnumerable<WarenZeile> zeilen)
+    {
+        var liste = new List<Wareneinkaufzeile>();
+        var fehler = new List<string>();
+        var i = 0;
+        foreach (var z in zeilen)
+        {
+            i++;
+            if (z.ArtikelId == 0 && string.IsNullOrWhiteSpace(z.Menge) && string.IsNullOrWhiteSpace(z.Betrag)) continue;
+            if (z.ArtikelId == 0) fehler.Add($"Zeile {i}: Bitte einen Artikel wählen.");
+            if (Eingabe.Zahl(z.Menge) is not { } m) { fehler.Add($"Zeile {i}: Menge ist keine Zahl."); continue; }
+            if (Eingabe.Zahl(z.Betrag) is not { } b) { fehler.Add($"Zeile {i}: Betrag ist keine Zahl."); continue; }
+            liste.Add(new Wareneinkaufzeile(z.ArtikelId, m, b));
+        }
+        return (liste, fehler);
+    }
+}

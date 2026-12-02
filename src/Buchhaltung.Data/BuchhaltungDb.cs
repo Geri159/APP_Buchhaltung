@@ -25,6 +25,8 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
     public DbSet<DoubleOutRechnungseintrag> DoubleOutRechnungen => Set<DoubleOutRechnungseintrag>();
     public DbSet<DoubleOutZahlung> DoubleOutZahlungen => Set<DoubleOutZahlung>();
     public DbSet<DoubleOutImportlauf> DoubleOutImporte => Set<DoubleOutImportlauf>();
+    public DbSet<Artikel> Artikel => Set<Artikel>();
+    public DbSet<Lagerbewegung> Lagerbewegungen => Set<Lagerbewegung>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -241,6 +243,35 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
             e.Property(x => x.Dateiname).HasMaxLength(255);
             e.Property(x => x.Von).HasMaxLength(100);
             e.Property(x => x.Meldungen).HasMaxLength(8000);
+        });
+
+        b.Entity<Artikel>(e =>
+        {
+            e.ToTable("Artikel");
+            e.Property(x => x.Nummer).HasMaxLength(20);
+            e.HasIndex(x => x.Nummer).IsUnique();
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Text).HasMaxLength(300);
+            e.Property(x => x.Einheit).HasMaxLength(30);
+            e.Property(x => x.Verkaufspreis).HasPrecision(18, 2);
+            e.Property(x => x.Mindestbestand).HasPrecision(18, 2);
+            e.Property(x => x.AngelegtVon).HasMaxLength(100);
+        });
+
+        b.Entity<Lagerbewegung>(e =>
+        {
+            e.ToTable("Lagerbewegungen");
+            e.Property(x => x.Art).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Menge).HasPrecision(18, 2);
+            e.Property(x => x.Einkaufswert).HasPrecision(18, 2);
+            e.Property(x => x.Verkaufswert).HasPrecision(18, 2);
+            e.Property(x => x.Text).HasMaxLength(300);
+            e.Property(x => x.AngelegtVon).HasMaxLength(100);
+            e.HasIndex(x => new { x.ArtikelId, x.Id });
+            e.HasIndex(x => x.Datum);
+            e.HasOne<Artikel>().WithMany().HasForeignKey(x => x.ArtikelId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Rechnung>().WithMany().HasForeignKey(x => x.RechnungId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Ausgabebuchung>().WithMany().HasForeignKey(x => x.AusgabeId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

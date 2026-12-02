@@ -116,4 +116,44 @@ public sealed class GrenzwertDienstTests : IDisposable
         await _dienst.BestaetigenAsync(2027, GrenzwertArt.AmpelGelbProzent, 80m, "Geri", null);
         Assert.Equal(80m, (await _dienst.LadenAsync(2027))![GrenzwertArt.AmpelGelbProzent]);
     }
+
+    [Fact]
+    public async Task Doppelt_angelegtes_Jahr_wird_beim_Laden_zusammengefuehrt()
+    {
+        // Früher konnten Menü und Seite ein Jahr gleichzeitig anlegen; dann gab es jeden Wert zweimal.
+        await _dienst.JahrAnlegenAsync(2026, "System");
+        foreach (var e in await _db.Grenzwerte.AsNoTracking().ToListAsync())
+            _db.Grenzwerte.Add(new Buchhaltung.Data.Entities.GrenzwertEintrag
+            {
+                Jahr = e.Jahr, Art = e.Art, Wert = e.Wert, Quelle = e.Quelle, AngelegtAmUtc = e.AngelegtAmUtc, AngelegtVon = e.AngelegtVon,
+            });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        var jahr = await _dienst.LadenAsync(2026);
+        Assert.NotNull(jahr);
+        Assert.Equal(Enum.GetValues<GrenzwertArt>().Length, (await _dienst.GueltigeAsync(2026)).Count);
+        await _dienst.BestaetigenAsync(2026, GrenzwertArt.GwgGrenze, 1000m, "Geri", null);
+        Assert.NotEmpty(await _dienst.ProtokollAsync(2026));
+        Assert.Equal(0, await _dienst.JahrAnlegenAsync(2026, "System"));
+    }
+
+    [Fact]
+    public async Task Gleichzeitiges_Anlegen_legt_jedes_Jahr_nur_einmal_an()
+    {
+        var pfad = Path.Combine(Path.GetTempPath(), $"grenzwerte-{Guid.NewGuid():N}.db");
+        try
+        {
+            BuchhaltungDb Neu() => new(new DbContextOptionsBuilder<BuchhaltungDb>().UseSqlite($"Data Source={pfad};Pooling=False").Options);
+            await using (var db = Neu()) await db.Database.EnsureCreatedAsync();
+            await Task.WhenAll(Enumerable.Range(0, 4).Select(async _ =>
+            {
+                await using var db = Neu();
+                await new GrenzwertDienst(db, TimeProvider.System).JahrAnlegenAsync(2028, "System");
+            }));
+            await using var pruef = Neu();
+            Assert.Equal(Enum.GetValues<GrenzwertArt>().Length, await pruef.Grenzwerte.CountAsync(e => e.Jahr == 2028));
+        }
+        finally { File.Delete(pfad); }
+    }
 }

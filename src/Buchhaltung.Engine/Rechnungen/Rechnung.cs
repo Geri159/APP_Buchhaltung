@@ -9,7 +9,9 @@ public enum Steuerfall { Kleinunternehmer }
 /// <summary>Eine Zeile der Rechnung. Kleinunternehmer: Preise ohne Umsatzsteuer, Netto = Brutto.</summary>
 /// <param name="Einheit">Frei, z. B. „Stunden“, „Stück“, „Pauschale“.</param>
 /// <param name="ZeiteintragIds">Aus der Arbeitszeit übernommene Einträge; sie gelten mit dem Ausstellen als verrechnet.</param>
-public sealed record Rechnungsposition(string Text, decimal Menge, string Einheit, decimal Einzelpreis, IReadOnlyList<int>? ZeiteintragIds = null)
+/// <param name="ArtikelId">Artikel aus dem Lager; beim Ausstellen wird die Menge abgebucht, ein Storno bucht sie zurück.</param>
+public sealed record Rechnungsposition(string Text, decimal Menge, string Einheit, decimal Einzelpreis, IReadOnlyList<int>? ZeiteintragIds = null,
+    int? ArtikelId = null)
 {
     public decimal Summe => Geld.Runden(Menge * Einzelpreis);
 }
@@ -36,6 +38,11 @@ public sealed record Rechnungsinhalt(
 {
     public decimal Summe => Geld.Runden(Positionen.Sum(p => p.Summe));
     public DateOnly Faellig => Rechnungsdatum.AddDays(ZahlungszielTage);
+
+    /// <summary>Nur Artikel aus dem Lager (dann steht „Lieferung“ statt „Leistung“ auf der Rechnung).</summary>
+    public bool NurWaren => Positionen.Count > 0 && Positionen.All(p => p.ArtikelId is not null);
+
+    public bool MitWaren => Positionen.Any(p => p.ArtikelId is not null);
 }
 
 /// <summary>Feste Texte auf der Rechnung je Steuerfall.</summary>
@@ -48,6 +55,15 @@ public static class Rechnungstexte
     {
         _ => Kleinunternehmer,
     };
+
+    /// <summary>
+    /// Zeile mit Leistungszeitraum bzw. Lieferdatum. Bei Waren steht das Lieferdatum auf der Rechnung, gemischt beides in einem [prüfen].
+    /// </summary>
+    public static string Leistungszeile(Rechnungsinhalt r)
+    {
+        var wort = r.NurWaren ? "Lieferung" : r.MitWaren ? "Leistung/Lieferung" : "Leistung";
+        return r.LeistungVon == r.LeistungBis ? $"{wort} {r.LeistungVon:dd.MM.yyyy}" : $"{wort} {r.LeistungVon:dd.MM.} – {r.LeistungBis:dd.MM.yyyy}";
+    }
 
     public static string Titel(Rechnungsart art) => art switch
     {

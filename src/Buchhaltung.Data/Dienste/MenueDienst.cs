@@ -67,6 +67,10 @@ public sealed class MenueDienst(BuchhaltungDb db, TimeProvider zeit, UebersichtD
             posten.Where(p => p.Stand == Zeitstand.Verrechnet && p.Datum.Year == jahr).Sum(p => p.Minuten ?? 0),
             posten.Any(p => p.Stand == Zeitstand.Laeuft));
 
+        // Artikel & Lager: aktive Artikel unter dem Mindestbestand.
+        var lager = await new LagerDienst(db, zeit).UebersichtAsync(jahr, ct);
+        k["lager"] = Menuestand.Lager(lager.Nachbestellen, lager.Artikel.Count(a => a.Artikel.Aktiv));
+
         // Grenzwerte und Einstellungen.
         var g = await grenzwerte.LadenAsync(jahr, ct);
         k["grenzwerte"] = Menuestand.Grenzwerte(g?.Unbestaetigt.Count(a => a is not (GrenzwertArt.AmpelGelbProzent or GrenzwertArt.AmpelRotProzent)) ?? 0);

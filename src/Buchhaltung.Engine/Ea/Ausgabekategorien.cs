@@ -3,8 +3,14 @@ namespace Buchhaltung.Engine.Ea;
 /// <summary>Kategorien der Ausgaben (wie im Mockup). Für die Auswertung je Kategorie und das Paket für die Steuerberatung.</summary>
 public static class Ausgabekategorien
 {
+    /// <summary>
+    /// Waren zum Weiterverkaufen (Zubehör). Zählt im Jahr der Zahlung voll als Ausgabe (E1a 9100) und ist nie ein Anlagegut; die Stück
+    /// gehen zusätzlich ins Lager [prüfen].
+    /// </summary>
+    public const string Wareneinkauf = "Wareneinkauf";
+
     public static readonly IReadOnlyList<string> Alle =
-        ["Server/Hosting", "Software", "Hardware", "Versicherung", "WKO/Grundumlage", "SVS", "Fahrt", "Büro", "Sonstiges"];
+        ["Server/Hosting", "Software", "Hardware", "Wareneinkauf", "Versicherung", "WKO/Grundumlage", "SVS", "Fahrt", "Büro", "Sonstiges"];
 
     /// <summary>
     /// SVS-Beiträge sind Betriebsausgaben, werden aber in der Auswertung eigens gezeigt [prüfen]. Alles andere ist frei wählbar;
