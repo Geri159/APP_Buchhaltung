@@ -16,6 +16,7 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
     public DbSet<Zeiteintrag> Zeiteintraege => Set<Zeiteintrag>();
     public DbSet<Protokolleintrag> Protokoll => Set<Protokolleintrag>();
     public DbSet<Einstellung> Einstellungen => Set<Einstellung>();
+    public DbSet<Bild> Bilder => Set<Bild>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -110,6 +111,15 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
             e.HasKey(x => x.Schluessel);
             e.Property(x => x.Schluessel).HasMaxLength(60);
             e.Property(x => x.Wert).HasMaxLength(8000);
+        });
+
+        b.Entity<Bild>(e =>
+        {
+            e.ToTable("Bilder");
+            e.HasKey(x => x.Schluessel);
+            e.Property(x => x.Schluessel).HasMaxLength(60);
+            e.Property(x => x.Typ).HasMaxLength(40);
+            e.Property(x => x.Pruefsumme).HasMaxLength(64);
         });
     }
 }

@@ -1,0 +1,380 @@
+@page "/einstellungen"
+@inherits Seite
+@inject Darstellung Darstellung
+@inject DoubleOutAnbindung Anbindung
+
+<PageTitle>Einstellungen · Buchhaltung</PageTitle>
+
+<div class="titelzeile">
+    <div>
+        <h1>Einstellungen</h1>
+        <p class="unter">Firmendaten, Logo und Darstellung. Firmendaten und Logo erscheinen auf Rechnungen, Exporten und im Paket für die Steuerberatung.</p>
+    </div>
+</div>
+
+@if (Fehler is not null)
+{
+    <div class="fehlerbox" role="alert">@Fehler</div>
+}
+@if (_ok is not null)
+{
+    <div class="okbox" role="status">@_ok</div>
+}
+
+@if (_f is null)
+{
+    <p class="gedimmt">Einstellungen werden geladen.</p>
+}
+else
+{
+    <div class="raster2">
+        <section class="karte" aria-labelledby="firma-titel">
+            <h2 id="firma-titel">Firma</h2>
+            <div class="felder">
+                <div class="feld breit"><label for="f-name">Firmenname</label><input id="f-name" class="eingabe" placeholder="[Firmenname]" @bind="_f.Name" /></div>
+                <div class="feld"><label for="f-inhaber">Inhaber</label><input id="f-inhaber" class="eingabe" @bind="_f.Inhaber" /></div>
+                <div class="feld">
+                    <label for="f-rechtsform">Rechtsform</label>
+                    <select id="f-rechtsform" class="eingabe" @bind="_f.Rechtsform">
+                        @foreach (var r in Firmenangaben.Rechtsformen)
+                        {
+                            <option value="@r">@r</option>
+                        }
+                    </select>
+                </div>
+                <div class="feld breit"><label for="f-beschreibung">Firmenbeschreibung</label><textarea id="f-beschreibung" class="eingabe" @bind="_f.Beschreibung"></textarea></div>
+                <div class="feld"><label for="f-branche">WKO-Fachgruppe</label><input id="f-branche" class="eingabe" @bind="_f.Fachgruppe" /></div>
+                <div class="feld"><label for="f-beginn">Beginn der Tätigkeit</label><input id="f-beginn" class="eingabe" type="date" @bind="_f.Beginn" /></div>
+            </div>
+        </section>
+
+        <section class="karte" aria-labelledby="adresse-titel">
+            <h2 id="adresse-titel">Adresse und Kontakt</h2>
+            <div class="felder">
+                <div class="feld breit"><label for="a-strasse">Straße und Hausnummer</label><input id="a-strasse" class="eingabe" placeholder="[Straße Nr.]" @bind="_f.Strasse" /></div>
+                <div class="feld"><label for="a-plz">PLZ</label><input id="a-plz" class="eingabe" placeholder="[PLZ]" @bind="_f.Plz" /></div>
+                <div class="feld"><label for="a-ort">Ort</label><input id="a-ort" class="eingabe" placeholder="[Ort]" @bind="_f.Ort" /></div>
+                <div class="feld">
+                    <label for="a-land">Land</label>
+                    <select id="a-land" class="eingabe" @bind="_f.Land">
+                        @foreach (var (kuerzel, landname) in Firmenangaben.Laender)
+                        {
+                            <option value="@kuerzel">@landname</option>
+                        }
+                    </select>
+                </div>
+                <div class="feld"><label for="a-tel">Telefon</label><input id="a-tel" class="eingabe" type="tel" placeholder="[Telefon]" @bind="_f.Telefon" /></div>
+                <div class="feld"><label for="a-mail">E-Mail</label><input id="a-mail" class="eingabe" type="email" @bind="_f.Email" /></div>
+                <div class="feld"><label for="a-web">Webseite</label><input id="a-web" class="eingabe" @bind="_f.Webseite" /></div>
+            </div>
+        </section>
+
+        <section class="karte" aria-labelledby="logo-titel">
+            <h2 id="logo-titel">Firmenlogo</h2>
+            <div class="logo-zeile">
+                <div class="logo-vorschau" aria-label="Vorschau des Logos" role="img">
+                    @if (Darstellung.Logo is { } logo)
+                    {
+                        <img src="einstellungen/logo?v=@logo[..12]" alt="Firmenlogo" />
+                    }
+                    else
+                    {
+                        <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true"><rect width="76" height="76" rx="14" style="fill:var(--tv-akzent)"></rect><text x="38" y="52" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="40" fill="#fff">B</text></svg>
+                    }
+                </div>
+                <div class="logo-ablage @(_ziehen ? "ziehen" : "")" @ondragenter="() => _ziehen = true" @ondragleave="() => _ziehen = false" @ondrop="() => _ziehen = false">
+                    <InputFile OnChange="LogoGewaehlt" accept="image/png,image/jpeg" aria-label="Logo-Datei wählen" />
+                    <b>Logo hierher ziehen oder Datei wählen</b>
+                    <span class="gedimmt klein">PNG oder JPG, höchstens 2 MB. Am besten quadratisch oder quer, mit durchsichtigem Hintergrund. Wird sofort gespeichert.</span>
+                    <div class="knopfreihe">
+                        <span class="knopf-rand" aria-hidden="true">Datei wählen</span>
+                        @if (Darstellung.Logo is not null)
+                        {
+                            <button class="knopf-rand" type="button" @onclick="LogoEntfernen">Entfernen</button>
+                        }
+                    </div>
+                </div>
+            </div>
+            <p class="gedimmt klein" style="margin:0">Wird im Kopf der App und auf Rechnungen und Stundennachweisen verwendet. Ohne Logo erscheint ein „B“ in der Akzentfarbe.</p>
+        </section>
+
+        <section class="karte" aria-labelledby="farbe-titel">
+            <h2 id="farbe-titel">Farbschema</h2>
+            <p class="gedimmt klein" style="margin:0">Dieselben Schemata wie in DoubleOut. Die Auswahl gilt sofort, hier zum Ausprobieren. Gespeichert wird mit „Speichern“.</p>
+            <div class="muster" role="group" aria-label="Farbschema wählen">
+                @foreach (var s in Farbschemata.Alle)
+                {
+                    <button type="button" class="muster-knopf @(s.Schluessel == _schema ? "an" : "")" aria-pressed="@(s.Schluessel == _schema ? "true" : "false")" @onclick="() => SchemaWaehlen(s.Schluessel)">
+                        <span class="muster-farbe" style="background:@s.Akzent" aria-hidden="true"></span>@s.Name
+                    </button>
+                }
+            </div>
+        </section>
+
+        <section class="karte" aria-labelledby="steuer-titel">
+            <h2 id="steuer-titel">Steuerliche Grundeinstellungen</h2>
+            <div>
+                <div class="zeile"><span>Gewinnermittlung</span><b>Einnahmen-Ausgaben-Rechnung</b></div>
+                <div class="zeile"><span>Umsatzsteuer</span><b>Kleinunternehmer (keine USt)</b></div>
+                <div class="zeile"><span>Wirtschaftsjahr</span><b>Kalenderjahr</b></div>
+                <div class="zeile"><label for="s-stnr">Steuernummer</label><input id="s-stnr" class="eingabe" style="max-width:200px" placeholder="[Steuernummer]" @bind="_f.Steuernummer" /></div>
+                <div class="zeile"><label for="s-uid">UID-Nummer <span class="pruefen">[prüfen]</span></label><input id="s-uid" class="eingabe" style="max-width:200px" placeholder="[ATU…] falls vorhanden" @bind="_f.Uid" /></div>
+                <div class="zeile"><label for="s-iban">Geschäftskonto (IBAN)</label><input id="s-iban" class="eingabe mono" style="max-width:260px" placeholder="[AT.. .... ....]" @bind="_f.Iban" /></div>
+                <div class="zeile"><label for="s-bic">BIC</label><input id="s-bic" class="eingabe mono" style="max-width:200px" placeholder="[BIC] optional" @bind="_f.Bic" /></div>
+            </div>
+            <p class="gedimmt klein" style="margin:0">IBAN und BIC stehen in der Fußzeile der Rechnungen. Grenzen und Sätze kommen mit der Seite „Grenzwerte je Jahr“.</p>
+        </section>
+
+        <section class="karte" aria-labelledby="do-titel">
+            <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                <h2 id="do-titel">Verbindung zu DoubleOut</h2>
+                @if (_do.Art == DoubleOutArt.Keine)
+                {
+                    <span class="plakette neutral">keine Verbindung</span>
+                }
+                else if (_do.ZuletztErreichbar is { } erreichbar && _do.ZuletztGeprueftUtc is { } wann)
+                {
+                    <span class="plakette @(erreichbar ? "ok" : "rot")">@(erreichbar ? "erreichbar" : "nicht erreichbar") · geprüft @Ortszeit.AusUtc(wann).ToString("dd.MM. HH:mm")</span>
+                }
+                else
+                {
+                    <span class="plakette neutral">nicht geprüft</span>
+                }
+            </div>
+            <div class="felder">
+                <div class="feld breit">
+                    <label for="do-art">Wo läuft die Service-Instanz?</label>
+                    <select id="do-art" class="eingabe" value="@_doArt" @onchange="ArtGewaehlt">
+                        <option value="@DoubleOutArt.Https">Anderer Server, über HTTPS (z. B. https://service.double-out.at)</option>
+                        <option value="@DoubleOutArt.GleicherServer">Gleicher Server (@DoubleOutAnbindung.StandardLokal)</option>
+                        <option value="@DoubleOutArt.InternesNetz">Andere VM am eigenen Server, internes Netz (z. B. http://192.168.100.10:5100)</option>
+                        <option value="@DoubleOutArt.Keine">Keine Verbindung, nur CSV-Import von Hand</option>
+                    </select>
+                </div>
+                @if (_doArt != DoubleOutArt.Keine)
+                {
+                    <div class="feld breit"><label for="do-adresse">Adresse</label><input id="do-adresse" class="eingabe" @bind="_doAdresse" /></div>
+                    <div class="feld"><label for="do-schluessel">Schlüssel</label><input id="do-schluessel" class="eingabe" type="password" autocomplete="new-password" placeholder="@(_hatSchluessel ? "gespeichert · leer lassen = unverändert" : "Schlüssel eingeben")" @bind="_doSchluessel" /></div>
+                    <div class="feld">
+                        <label for="do-takt">Abholen</label>
+                        <select id="do-takt" class="eingabe" @bind="_doTakt">
+                            <option value="@DoubleOutTakt.Stuendlich">stündlich</option>
+                            <option value="@DoubleOutTakt.Taeglich">täglich</option>
+                            <option value="@DoubleOutTakt.NurVonHand">nur von Hand</option>
+                        </select>
+                    </div>
+                }
+            </div>
+            @if (_doArt != DoubleOutArt.Keine)
+            {
+                <div class="knopfreihe">
+                    <button class="knopf-rand" type="button" disabled="@_testet" @onclick="Testen">Verbindung testen</button>
+                    <button class="knopf-rand" type="button" disabled title="Kommt, sobald DoubleOut die Schnittstelle zum Abholen hat">Jetzt abholen</button>
+                </div>
+                @if (_testText is not null)
+                {
+                    <div class="@(_testOk ? "okbox" : "fehlerbox")" role="status">@_testText</div>
+                }
+            }
+            <p class="gedimmt klein" style="margin:0">Anderer Server und andere VM: Die Buchhaltung holt nur ab (Pull) und schreibt nichts nach DoubleOut, am Router muss nichts geöffnet werden. Gleicher Server (127.0.0.1): Beide Apps tauschen sich in beide Richtungen aus, zum Beispiel meldet die Buchhaltung bezahlte Rechnungen an DoubleOut. Der Schlüssel wird verschlüsselt gespeichert, nicht im Klartext. Das automatische Abholen folgt, sobald DoubleOut die Schnittstelle dafür hat; bis dahin den CSV-Export von DoubleOut importieren.</p>
+        </section>
+
+        <section class="karte" aria-labelledby="sicher-titel">
+            <h2 id="sicher-titel">Anmeldung und Sicherheit</h2>
+            <div>
+                <div class="zeile"><span>Passwort</span><a class="knopf-rand" href="konto">Passwort ändern</a></div>
+                <div class="zeile"><span>Bestätigungscode (Authenticator-App)</span><span class="plakette ok">eingerichtet</span></div>
+                <div class="zeile"><span>Wiederherstellungscodes</span><a class="knopf-rand" href="konto">Neu erzeugen</a></div>
+                <div class="zeile"><span>Vertraute Geräte</span><span class="gedimmt"><a href="konto#geraete">verwalten</a></span></div>
+            </div>
+        </section>
+    </div>
+
+    <div class="speicherleiste">
+        @if (Geaendert)
+        {
+            <span class="gedimmt klein">Ungespeicherte Änderungen</span>
+        }
+        <button class="knopf-rand" type="button" @onclick="Verwerfen">Verwerfen</button>
+        <button class="knopf" type="button" @onclick="Speichern">Speichern</button>
+    </div>
+}
+
+@code {
+    private Felder? _f;
+    private Firmenangaben _gespeichert = new();
+    private string _schema = "rot", _schemaGespeichert = "rot";
+    private DoubleOutVerbindung _do = new();
+    private DoubleOutArt _doArt;
+    private DoubleOutTakt _doTakt;
+    private string? _doAdresse, _doSchluessel;
+    private bool _hatSchluessel, _ziehen, _testet, _testOk;
+    private string? _ok, _testText;
+
+    protected override Task OnInitializedAsync() => Laden();
+
+    private async Task Laden()
+    {
+        await Mit<EinstellungDienst>(async d =>
+        {
+            _gespeichert = await d.FirmaAsync();
+            _schemaGespeichert = await d.FarbschemaAsync();
+            _do = await d.DoubleOutAsync();
+            _hatSchluessel = !string.IsNullOrEmpty(await d.LesenAsync(EinstellungDienst.DoubleOutSchluessel));
+        });
+        _f = Felder.Aus(_gespeichert);
+        _schema = _schemaGespeichert;
+        _doArt = _do.Art;
+        _doTakt = _do.Takt;
+        _doAdresse = _do.Adresse;
+        _doSchluessel = null;
+    }
+
+    private bool Geaendert => _f is not null && (_f.Nach(_gespeichert) != _gespeichert || _schema != _schemaGespeichert
+        || _doArt != _do.Art || _doTakt != _do.Takt || (_doAdresse ?? "") != (_do.Adresse ?? "") || !string.IsNullOrEmpty(_doSchluessel));
+
+    private void SchemaWaehlen(string schema)
+    {
+        _schema = schema;
+        Darstellung.SchemaSetzen(schema);
+    }
+
+    private void ArtGewaehlt(ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<DoubleOutArt>(e.Value?.ToString(), out var art)) return;
+        _doArt = art;
+        _testText = null;
+        if (art == DoubleOutArt.GleicherServer && string.IsNullOrWhiteSpace(_doAdresse)) _doAdresse = DoubleOutAnbindung.StandardLokal;
+        if (art == DoubleOutArt.Https && (string.IsNullOrWhiteSpace(_doAdresse) || _doAdresse == DoubleOutAnbindung.StandardLokal)) _doAdresse = "https://service.double-out.at";
+        if (art == DoubleOutArt.InternesNetz && (_doAdresse == DoubleOutAnbindung.StandardLokal || _doAdresse?.StartsWith("https://service") == true)) _doAdresse = "http://";
+    }
+
+    private async Task Speichern()
+    {
+        _ok = null;
+        if (_f is null) return;
+        var firma = _f.Nach(_gespeichert);
+        if (!string.IsNullOrWhiteSpace(firma.Iban) && !Buchhaltung.Engine.Bank.Iban.Gueltig(firma.Iban))
+        {
+            Fehler = "Die IBAN stimmt nicht (Prüfziffer oder Länge). Bitte prüfen.";
+            return;
+        }
+        if (!string.IsNullOrWhiteSpace(firma.Email) && !firma.Email.Contains('@'))
+        {
+            Fehler = "Die E-Mail-Adresse ist ungültig.";
+            return;
+        }
+        if (DoubleOutAnbindung.AdresseFehler(_doArt, _doAdresse) is { } adressfehler)
+        {
+            Fehler = adressfehler;
+            return;
+        }
+        if (_doArt != DoubleOutArt.Keine && !_hatSchluessel && string.IsNullOrWhiteSpace(_doSchluessel))
+        {
+            Fehler = "Für die Verbindung zu DoubleOut ist ein Schlüssel nötig.";
+            return;
+        }
+        firma = firma with { Iban = string.IsNullOrWhiteSpace(firma.Iban) ? null : Buchhaltung.Engine.Bank.Iban.Formatieren(firma.Iban) };
+        var verbindung = _do with { Art = _doArt, Takt = _doTakt, Adresse = _doArt == DoubleOutArt.Keine ? null : _doAdresse?.Trim().TrimEnd('/') };
+        if (verbindung.Adresse != _do.Adresse || verbindung.Art != _do.Art) verbindung = verbindung with { ZuletztErreichbar = null, ZuletztGeprueftUtc = null };
+        var neuerSchluessel = string.IsNullOrWhiteSpace(_doSchluessel) ? null : Anbindung.Verschluesseln(_doSchluessel.Trim());
+        if (!await Versuchen(() => Mit<EinstellungDienst>(async d =>
+            {
+                await d.FirmaSetzenAsync(firma, Benutzer);
+                await d.FarbschemaSetzenAsync(_schema, Benutzer);
+                await d.DoubleOutSetzenAsync(verbindung, Benutzer);
+                if (neuerSchluessel is not null) await d.SetzenAsync(EinstellungDienst.DoubleOutSchluessel, neuerSchluessel, Benutzer, geheim: true);
+            }))) return;
+        await Laden();
+        _ok = "Einstellungen gespeichert.";
+    }
+
+    private async Task Verwerfen()
+    {
+        Fehler = null;
+        _ok = null;
+        _testText = null;
+        await Laden();
+        Darstellung.SchemaSetzen(_schemaGespeichert);
+    }
+
+    private async Task LogoGewaehlt(InputFileChangeEventArgs e)
+    {
+        _ok = null;
+        _ziehen = false;
+        if (e.File.Size > Logobild.HoechstGroesse)
+        {
+            Fehler = "Das Logo darf höchstens 2 MB groß sein.";
+            return;
+        }
+        if (!await Versuchen(async () =>
+            {
+                using var puffer = new MemoryStream();
+                await e.File.OpenReadStream(Logobild.HoechstGroesse).CopyToAsync(puffer);
+                var png = Logobild.Aufbereiten(puffer.ToArray());
+                await Mit<EinstellungDienst>(d => d.LogoSetzenAsync(png, "image/png", Benutzer));
+                Darstellung.LogoSetzen(Buchhaltung.Data.Dienste.Belegablage.Pruefsumme(png));
+            })) return;
+        _ok = "Logo gespeichert.";
+    }
+
+    private async Task LogoEntfernen()
+    {
+        _ok = null;
+        if (!await Versuchen(() => Mit<EinstellungDienst>(d => d.LogoEntfernenAsync(Benutzer)))) return;
+        Darstellung.LogoSetzen(null);
+        _ok = "Logo entfernt.";
+    }
+
+    private async Task Testen()
+    {
+        _testText = null;
+        if (DoubleOutAnbindung.AdresseFehler(_doArt, _doAdresse) is { } f)
+        {
+            _testOk = false;
+            _testText = f;
+            return;
+        }
+        _testet = true;
+        try
+        {
+            var (ok, text) = await Anbindung.TestenAsync(_doAdresse!.Trim());
+            _testOk = ok;
+            _testText = text;
+            // Ergebnis nur festhalten, wenn die geprüfte Adresse die gespeicherte ist.
+            if (_doArt == _do.Art && _doAdresse!.Trim().TrimEnd('/') == _do.Adresse)
+            {
+                _do = _do with { ZuletztErreichbar = ok, ZuletztGeprueftUtc = Zeit.GetUtcNow().UtcDateTime };
+                var stand = _do;
+                await Mit<EinstellungDienst>(d => d.DoubleOutSetzenAsync(stand, Benutzer));
+            }
+        }
+        finally
+        {
+            _testet = false;
+        }
+    }
+
+    private sealed class Felder
+    {
+        public string? Name, Inhaber, Rechtsform, Beschreibung, Fachgruppe, Strasse, Plz, Ort, Telefon, Email, Webseite, Steuernummer, Uid, Iban, Bic;
+        public string Land = "AT";
+        public DateOnly? Beginn;
+
+        public static Felder Aus(Firmenangaben f) => new()
+        {
+            Name = f.Name, Inhaber = f.Inhaber, Rechtsform = f.Rechtsform ?? Firmenangaben.Rechtsformen[0], Beschreibung = f.Beschreibung,
+            Fachgruppe = f.Fachgruppe, Beginn = f.Beginn, Strasse = f.Strasse, Plz = f.Plz, Ort = f.Ort, Land = f.Land, Telefon = f.Telefon,
+            Email = f.Email, Webseite = f.Webseite, Steuernummer = f.Steuernummer, Uid = f.Uid, Iban = f.Iban, Bic = f.Bic,
+        };
+
+        public Firmenangaben Nach(Firmenangaben alt) => alt with
+        {
+            Name = Text(Name) ?? "", Inhaber = Text(Inhaber), Rechtsform = Text(Rechtsform), Beschreibung = Text(Beschreibung), Fachgruppe = Text(Fachgruppe),
+            Beginn = Beginn, Strasse = Text(Strasse), Plz = Text(Plz), Ort = Text(Ort), Land = Land, Telefon = Text(Telefon), Email = Text(Email),
+            Webseite = Text(Webseite), Steuernummer = Text(Steuernummer), Uid = Text(Uid)?.ToUpperInvariant(), Iban = Text(Iban), Bic = Text(Bic)?.ToUpperInvariant(),
+        };
+
+        private static string? Text(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+    }
+}

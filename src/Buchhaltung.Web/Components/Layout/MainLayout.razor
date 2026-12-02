@@ -1,10 +1,22 @@
 @inherits LayoutComponentBase
+@implements IDisposable
 @inject IServiceScopeFactory Bereiche
 @inject Datenbankstand Datenbank
+@inject Darstellung Darstellung
 
-<div class="app schema-@_schema">
+<div class="app schema-@(Darstellung.Schema ?? "rot")">
     <header class="kopf">
-        <a class="marke" href=""><span class="marke-zeichen" aria-hidden="true">B</span><span><b>Buchhaltung</b><small>Einnahmen-Ausgaben-Rechnung</small></span></a>
+        <a class="marke" href="">
+            @if (Darstellung.Logo is { } logo)
+            {
+                <img class="marke-logo" src="einstellungen/logo?v=@logo[..12]" alt="" />
+            }
+            else
+            {
+                <span class="marke-zeichen" aria-hidden="true">B</span>
+            }
+            <span><b>Buchhaltung</b><small>Einnahmen-Ausgaben-Rechnung</small></span>
+        </a>
         <div class="kopf-rechts">
             <span class="plakette info">Kleinunternehmer</span>
             <AuthorizeView>
@@ -20,6 +32,8 @@
             <NavLink href="" Match="NavLinkMatch.All" ActiveClass="aktiv">Übersicht</NavLink>
             <NavLink href="rechnungen" ActiveClass="aktiv">Rechnungen</NavLink>
             <NavLink href="arbeitszeit" ActiveClass="aktiv">Arbeitszeit</NavLink>
+            <div class="trenner"></div>
+            <NavLink href="einstellungen" ActiveClass="aktiv">Einstellungen</NavLink>
         </nav>
         <main class="inhalt">
             @if (!Datenbank.Eingerichtet)
@@ -35,12 +49,16 @@
 </div>
 
 @code {
-    private string _schema = "rot";
-
     protected override async Task OnInitializedAsync()
     {
-        if (!Datenbank.Eingerichtet) return;
+        Darstellung.Geaendert += Neu;
+        if (!Datenbank.Eingerichtet || Darstellung.Geladen) return;
         await using var bereich = Bereiche.CreateAsyncScope();
-        _schema = await bereich.ServiceProvider.GetRequiredService<Buchhaltung.Data.Dienste.EinstellungDienst>().FarbschemaAsync();
+        var e = bereich.ServiceProvider.GetRequiredService<EinstellungDienst>();
+        Darstellung.Laden(await e.FarbschemaAsync(), (await e.LogoAsync())?.Pruefsumme);
     }
+
+    private void Neu() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Darstellung.Geaendert -= Neu;
 }

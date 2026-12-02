@@ -26,6 +26,10 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
   Sperre nach 5 Fehlversuchen für 15 Minuten, „Angemeldet bleiben“ und „Gerät 30 Tage vertrauen“, jede Anmeldung im Protokoll.
   Seite „Mein Konto“ (Name, Passwort, neue Wiederherstellungscodes, 2. Faktor neu einrichten). Erster Benutzer und Notfall-Zurücksetzen
   über `Erstbenutzer__*` in der Umgebungsdatei. Alle Seiten, PDFs und Exporte nur noch angemeldet.
+- Einstellungsseite nach dem Mockup: Firma, Adresse und Kontakt, Steuernummer/UID/IBAN (mit Prüfziffer), Firmenlogo (PNG/JPG, am Server
+  neu gezeichnet, in der Datenbank gespeichert, auf Rechnungen und Stundennachweis), Farbschema mit Vorschau, Verbindung zu DoubleOut
+  (anderer Server über HTTPS, gleicher Server, andere VM im internen Netz; Schlüssel verschlüsselt; Verbindung testen), Link zu „Mein Konto“.
+- „Mein Konto“: allen vertrauten Geräten das Vertrauen entziehen.
 ### Geändert
 - Veröffentlichen legt von SkiaSharp nur die Linux-x64-Bibliothek bei (ca. 20 statt 446 MB), wie DoubleOut.
 - Datenbankverbindung ohne automatische Wiederholung, weil die Dienste eigene Transaktionen verwenden.

@@ -11,18 +11,16 @@ namespace Buchhaltung.Web.Dienste;
 /// </summary>
 public sealed class RechnungPdf : IRechnungsPdf
 {
-    public byte[] Erzeugen(Rechnungsinhalt r, Firmenangaben firma, string farbschema)
+    public byte[] Erzeugen(Rechnungsinhalt r, Briefkopf kopf)
     {
-        var akzent = SKColor.Parse(Farbschemata.Fuer(farbschema).Akzent);
+        var firma = kopf.Firma;
+        var akzent = SKColor.Parse(Farbschemata.Fuer(kopf.Farbschema).Akzent);
         var titel = Rechnungstexte.Titel(r.Art);
         using var satz = new PdfSatz($"{titel} {r.Nummer ?? "Entwurf"}", firma.Name);
 
         void Kopf()
         {
-            // Logo-Feld: Anfangsbuchstabe in der Akzentfarbe (eigenes Logo folgt mit der Einstellungsseite).
-            satz.Flaeche(new SKRect(Rand, 18 * Mm, Rand + 15 * Mm, 33 * Mm), akzent, 3 * Mm);
-            var zeichen = string.IsNullOrWhiteSpace(firma.Name) ? "B" : firma.Name.Trim()[..1].ToUpperInvariant();
-            satz.Schreiben(zeichen, Rand + 7.5f * Mm, 28.6f * Mm, 20, SKColors.White, true, SKTextAlign.Center);
+            satz.Logo(kopf, akzent, new SKRect(Rand, 18 * Mm, Rand + 15 * Mm, 33 * Mm));
             var y = 21 * Mm;
             foreach (var z in new[] { Zusammen(" · ", firma.Name, firma.Beschreibung), firma.Anschrift, Zusammen(" · ", firma.Email, firma.Telefon) }
                          .Where(t => !string.IsNullOrWhiteSpace(t)))

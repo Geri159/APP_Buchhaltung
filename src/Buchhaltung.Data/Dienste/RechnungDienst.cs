@@ -10,7 +10,7 @@ namespace Buchhaltung.Data.Dienste;
 /// <summary>Erzeugt das PDF einer Rechnung (in der Web-App mit SkiaSharp umgesetzt).</summary>
 public interface IRechnungsPdf
 {
-    byte[] Erzeugen(Rechnungsinhalt inhalt, Firmenangaben firma, string farbschema);
+    byte[] Erzeugen(Rechnungsinhalt inhalt, Briefkopf kopf);
 }
 
 /// <summary>Eine Zeile der Rechnungsliste.</summary>
@@ -195,7 +195,7 @@ public sealed class RechnungDienst(BuchhaltungDb db, TimeProvider zeit, Belegabl
         }
         var kunde = await db.Kunden.AsNoTracking().SingleAsync(k => k.Id == r.KundeId, ct);
         var inhalt = Lesen(r) with { Empfaenger = KundenDienst.Empfaenger(kunde) };
-        return (pdf.Erzeugen(inhalt, await einstellungen.FirmaAsync(ct), await einstellungen.FarbschemaAsync(ct)), "Entwurf.pdf");
+        return (pdf.Erzeugen(inhalt, await einstellungen.BriefkopfAsync(ct)), "Entwurf.pdf");
     }
 
     /// <summary>Prüfsumme über den gespeicherten Inhalt (zum Nachweis, dass eine ausgestellte Rechnung unverändert ist).</summary>
@@ -214,7 +214,7 @@ public sealed class RechnungDienst(BuchhaltungDb db, TimeProvider zeit, Belegabl
         r.Pruefsumme = InhaltPruefsumme(r.Inhalt);
         r.AusgestelltAmUtc = zeit.GetUtcNow().UtcDateTime;
         r.AusgestelltVon = von;
-        var bytes = pdf.Erzeugen(inhalt, await einstellungen.FirmaAsync(ct), await einstellungen.FarbschemaAsync(ct));
+        var bytes = pdf.Erzeugen(inhalt, await einstellungen.BriefkopfAsync(ct));
         r.PdfDatei = $"rechnungen/{jahr}/{nummer}.pdf";
         r.PdfPruefsumme = await ablage.AblegenAsync(r.PdfDatei, bytes, ct);
         Protokoll.Schreiben(db, zeit, von, "Rechnung", r.Id, $"{Rechnungstexte.Titel(inhalt.Art)} ausgestellt",

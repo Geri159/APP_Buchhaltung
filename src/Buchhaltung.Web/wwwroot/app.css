@@ -153,3 +153,27 @@ tbody tr.klickbar:hover td{background:rgba(255,255,255,.03)}
 .konto-zeile{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)}
 .konto-teil{display:flex;flex-direction:column;gap:10px;padding-top:6px}
 @media print{.kopf,.menue,.anm-fuss,.knopfreihe{display:none!important}.anm-karte,.konto-karte{border:0;background:#fff;color:#000}}
+/* Einstellungen (Mockup Einstellungen) */
+.menue .trenner{height:1px;background:rgba(255,255,255,.08);margin:10px 6px}
+.marke-logo{width:32px;height:32px;object-fit:contain;border-radius:6px;background:#fff}
+.raster2{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:20px;align-items:start}
+.raster2 .karte{display:flex;flex-direction:column;gap:14px}
+.raster2 h2{margin:0;font-size:17px}
+.felder .feld.breit{flex-basis:100%}
+textarea.eingabe{min-height:72px;resize:vertical}
+.logo-zeile{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.logo-vorschau{width:120px;height:120px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
+.logo-vorschau img{max-width:104px;max-height:104px;object-fit:contain}
+.logo-ablage{flex:1 1 220px;border:1.5px dashed #4a4f5a;border-radius:10px;padding:16px;background:#13151a;display:flex;flex-direction:column;gap:8px;position:relative}
+.logo-ablage.ziehen{border-color:var(--tv-akzent);background:rgba(var(--tv-akzent-rgb),.08)}
+.logo-ablage input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
+.logo-ablage .knopfreihe{position:relative;z-index:1}
+.muster{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.muster-knopf{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:10px;border-radius:10px;background:#1b1e25;border:2px solid transparent;color:#e6e6e6;font:inherit;font-size:14px;font-weight:600;cursor:pointer;min-height:44px;text-align:left}
+.muster-knopf.an{border-color:#fff}
+.muster-farbe{width:100%;height:28px;border-radius:6px}
+.zeile{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.zeile:last-child{border-bottom:0}
+.speicherleiste{position:sticky;bottom:0;display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 0;background:linear-gradient(rgba(15,17,23,0),#0f1117 40%)}
+@media (max-width:760px){.raster2{grid-template-columns:1fr}.menue .trenner{display:none}}
+.logo-bild{max-height:42px;max-width:126px;object-fit:contain}
