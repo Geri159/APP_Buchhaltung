@@ -106,6 +106,29 @@ public sealed class PdfSatz : IDisposable
         Leinwand.DrawLine(x1, y, x2, y, p);
     }
 
+    /// <summary>
+    /// Firmenlogo in das Feld <paramref name="feld"/> (Höhe fix, Breite bis zum 3-fachen, Seitenverhältnis bleibt).
+    /// Ohne Logo: Anfangsbuchstabe der Firma auf der Akzentfarbe.
+    /// </summary>
+    public void Logo(Buchhaltung.Data.Dienste.Briefkopf kopf, SKColor akzent, SKRect feld)
+    {
+        if (kopf.Logo is { Length: > 0 } daten && SKImage.FromEncodedData(daten) is { } bild)
+        {
+            using (bild)
+            {
+                var hoehe = feld.Height;
+                var breite = Math.Min(hoehe * bild.Width / bild.Height, hoehe * 3);
+                hoehe = breite * bild.Height / bild.Width;
+                var ziel = SKRect.Create(feld.Left, feld.Top + (feld.Height - hoehe) / 2, breite, hoehe);
+                Leinwand.DrawImage(bild, ziel, new SKSamplingOptions(SKCubicResampler.Mitchell));
+                return;
+            }
+        }
+        Flaeche(feld, akzent, 3 * Mm);
+        var zeichen = string.IsNullOrWhiteSpace(kopf.Firma.Name) ? "B" : kopf.Firma.Name.Trim()[..1].ToUpperInvariant();
+        Schreiben(zeichen, feld.MidX, feld.Top + feld.Height * 0.7f, feld.Height * 0.47f, SKColors.White, true, SKTextAlign.Center);
+    }
+
     public void Flaeche(SKRect r, SKColor farbe, float radius = 0)
     {
         using var p = new SKPaint { Color = farbe, IsAntialias = true };

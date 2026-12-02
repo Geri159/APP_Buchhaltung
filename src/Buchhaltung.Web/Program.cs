@@ -21,12 +21,16 @@ if (!string.IsNullOrWhiteSpace(verbindung))
     builder.Services.AddScoped<RechnungDienst>();
     builder.Services.AddScoped<ArbeitszeitDienst>();
     Anmeldung.Einrichten(builder.Services);
+    builder.Services.AddScoped<Darstellung>();
+    builder.Services.AddSingleton<DoubleOutAnbindung>();
+    builder.Services.AddHttpClient("DoubleOut", c => c.Timeout = TimeSpan.FromSeconds(10));
 }
 else
 {
     // Ohne Datenbank gibt es keine Benutzer: nur die Hinweisseite, keine Daten.
     builder.Services.AddCascadingAuthenticationState();
     builder.Services.AddAuthorization();
+    builder.Services.AddScoped<Darstellung>();
 }
 builder.Services.AddSingleton(new Datenbankstand(!string.IsNullOrWhiteSpace(verbindung)));
 builder.Services.AddSingleton<IRechnungsPdf, RechnungPdf>();

@@ -20,11 +20,20 @@ public static class Endpunkte
             }
         });
 
+        // Firmenlogo für Kopf und Einstellungen (nur angemeldet). Die Adresse trägt die Prüfsumme, daher lange zwischenspeichern.
+        app.MapGet("/einstellungen/logo", async (EinstellungDienst einstellungen, HttpContext http, CancellationToken ct) =>
+        {
+            if (await einstellungen.LogoAsync(ct) is not { } logo) return Results.NotFound();
+            http.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
+            http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            return Results.File(logo.Inhalt, logo.Typ);
+        });
+
         app.MapGet("/arbeitszeit/nachweis.pdf", async (string? ab, string? kunde, ArbeitszeitDienst zeit, KundenDienst kunden,
             EinstellungDienst einstellungen, TimeProvider uhr, CancellationToken ct) =>
         {
             var (zeilen, name, von) = await Auswahl(ab, kunde, zeit, kunden, uhr, ct);
-            var pdf = Stundennachweis.Pdf(zeilen, name, von, Ortszeit.Heute(uhr), await einstellungen.FirmaAsync(ct), await einstellungen.FarbschemaAsync(ct));
+            var pdf = Stundennachweis.Pdf(zeilen, name, von, Ortszeit.Heute(uhr), await einstellungen.BriefkopfAsync(ct));
             return Results.File(pdf, "application/pdf", $"Stundennachweis {name} ab {von:yyyy-MM-dd}.pdf");
         });
 

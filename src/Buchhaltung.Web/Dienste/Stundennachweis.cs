@@ -10,10 +10,12 @@ namespace Buchhaltung.Web.Dienste;
 /// <summary>Stundennachweis (PDF) und CSV-Export der Arbeitszeit.</summary>
 public static class Stundennachweis
 {
-    public static byte[] Pdf(IReadOnlyList<Zeitzeile> zeilen, string kunde, DateOnly von, DateOnly bis, Firmenangaben firma, string farbschema)
+    public static byte[] Pdf(IReadOnlyList<Zeitzeile> zeilen, string kunde, DateOnly von, DateOnly bis, Briefkopf kopf)
     {
-        var akzent = SKColor.Parse(Farbschemata.Fuer(farbschema).Akzent);
+        var firma = kopf.Firma;
+        var akzent = SKColor.Parse(Farbschemata.Fuer(kopf.Farbschema).Akzent);
         using var satz = new PdfSatz($"Stundennachweis {kunde}", firma.Name);
+        if (kopf.Logo is not null) satz.Logo(kopf, akzent, new SKRect(Rand, 12 * Mm, Rand + 10 * Mm, 22 * Mm));
         satz.Schreiben(firma.Name, Rechts, 21 * Mm, 9, Grau, ausrichtung: SKTextAlign.Right);
         satz.Schreiben("Stundennachweis", Rand, 30 * Mm, 20, akzent, true);
         satz.Schreiben($"{kunde} · {von:dd.MM.yyyy} – {bis:dd.MM.yyyy}", Rand, 38 * Mm, 10.5f, Text);

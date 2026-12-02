@@ -1,5 +1,6 @@
 @page "/rechnungen"
 @inherits Seite
+@inject Darstellung Darstellung
 @inject NavigationManager Navigation
 
 <PageTitle>Rechnungen · Buchhaltung</PageTitle>
@@ -134,7 +135,16 @@
             @{ var r = Inhalt(); }
             <div class="blatt">
                 <div class="blatt-kopf">
-                    <div><div class="logo" aria-hidden="true">@Anfang</div></div>
+                    <div>
+                        @if (Darstellung.Logo is { } logo)
+                        {
+                            <img class="logo-bild" src="einstellungen/logo?v=@logo[..12]" alt="" />
+                        }
+                        else
+                        {
+                            <div class="logo" aria-hidden="true">@Anfang</div>
+                        }
+                    </div>
                     <div style="text-align:right" class="leise">
                         @(string.IsNullOrWhiteSpace(_firma.Name) ? "[Firmenname]" : _firma.Name)@(_firma.Beschreibung is { Length: > 0 } b ? $" · {b}" : "")<br />
                         @(string.IsNullOrWhiteSpace(_firma.Anschrift) ? "[Anschrift in den Einstellungen]" : _firma.Anschrift)<br />
@@ -167,7 +177,7 @@
                 </div>
                 <div class="fuss"><span>@(string.IsNullOrWhiteSpace(_firma.Iban) ? "IBAN [in den Einstellungen]" : $"IBAN {_firma.Iban}")</span><span>Seite 1</span></div>
             </div>
-            <p class="gedimmt klein" style="margin:0">Logo, Adresse, Bankverbindung und Farbe kommen aus den Einstellungen. Den Kleinunternehmer-Hinweis und die Pflichtangaben setzt die Buchhaltung je Steuerfall selbst ein <span class="pruefen">[prüfen]</span>.</p>
+            <p class="gedimmt klein" style="margin:0">Logo, Adresse, Bankverbindung und Farbe kommen aus den <a href="einstellungen">Einstellungen</a>. Den Kleinunternehmer-Hinweis und die Pflichtangaben setzt die Buchhaltung je Steuerfall selbst ein <span class="pruefen">[prüfen]</span>.</p>
         </aside>
     </div>
 }

@@ -182,13 +182,10 @@ einrichten). Danach beide Zeilen wieder löschen und neu starten, sonst wird bei
 ## 8. Erste Schritte in der App
 
 - **Rechnungen → Kunden verwalten:** Kunden mit Anschrift und Stundensatz anlegen.
-- **Firmenangaben** (Name, Anschrift, IBAN) und Farbschema kommen mit der Einstellungsseite. Bis dahin stehen auf Rechnungen
-  Platzhalter. Zum Testen kannst du sie direkt in der Datenbank setzen:
-
-  ```bash
-  sudo mysql buchhaltung_test -e "REPLACE INTO Einstellungen (Schluessel, Wert) VALUES ('Firma.Angaben',
-  '{\"Name\":\"Dein Firmenname\",\"Beschreibung\":\"IT-Dienstleistungen\",\"Strasse\":\"…\",\"Plz\":\"…\",\"Ort\":\"…\",\"Email\":\"…\",\"Iban\":\"AT…\"}')"
-  ```
+- **Einstellungen:** Firmenname, Anschrift, IBAN, Logo und Farbschema eintragen. Sie stehen auf Rechnungen und Stundennachweisen.
+  Das Logo liegt in der Datenbank und ist damit in der Sicherung. Der Schlüssel für DoubleOut wird mit dem Schlüsselbund in
+  `/var/lib/buchhaltung/.aspnet/DataProtection-Keys` verschlüsselt; diesen Ordner mitsichern, sonst muss der Schlüssel nach einer
+  Wiederherstellung neu eingegeben werden.
 
 - Ausgestellte Rechnungen sind endgültig (Nummer, PDF in der Belegablage). Zum Testen also ruhig ausprobieren, aber auf dem
   Test-VPS keine echten Rechnungen ausstellen.
@@ -209,11 +206,11 @@ nicht vorgesehen.
 
 ## 10. Sicherung
 
-Täglich Datenbank und Belege sichern, z. B. per Cron um 3 Uhr:
+Täglich Datenbank, Belege und Schlüsselbund (`.aspnet`) sichern, z. B. per Cron um 3 Uhr:
 
 ```bash
 sudo tee /etc/cron.d/buchhaltung-sicherung >/dev/null <<'CRON'
-0 3 * * * root mkdir -p /var/backups/buchhaltung && mysqldump --single-transaction buchhaltung_test | gzip > /var/backups/buchhaltung/db-$(date +\%F).sql.gz && tar czf /var/backups/buchhaltung/belege-$(date +\%F).tar.gz -C /var/lib/buchhaltung belege
+0 3 * * * root mkdir -p /var/backups/buchhaltung && mysqldump --single-transaction buchhaltung_test | gzip > /var/backups/buchhaltung/db-$(date +\%F).sql.gz && tar czf /var/backups/buchhaltung/belege-$(date +\%F).tar.gz -C /var/lib/buchhaltung belege .aspnet
 CRON
 ```
 

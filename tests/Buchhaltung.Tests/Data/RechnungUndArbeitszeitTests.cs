@@ -12,7 +12,7 @@ public sealed class RechnungUndArbeitszeitTests : IDisposable
 {
     private sealed class TestPdf : IRechnungsPdf
     {
-        public byte[] Erzeugen(Rechnungsinhalt inhalt, Firmenangaben firma, string farbschema) =>
+        public byte[] Erzeugen(Rechnungsinhalt inhalt, Briefkopf kopf) =>
             System.Text.Encoding.UTF8.GetBytes($"PDF {inhalt.Nummer} {inhalt.Summe.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}");
     }
 

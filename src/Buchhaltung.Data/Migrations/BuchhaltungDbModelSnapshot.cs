@@ -90,6 +90,34 @@ namespace Buchhaltung.Data.Migrations
                     b.ToTable("Benutzer", (string)null);
                 });
 
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Bild", b =>
+                {
+                    b.Property<string>("Schluessel")
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)");
+
+                    b.Property<DateTime>("GeaendertAmUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<byte[]>("Inhalt")
+                        .IsRequired()
+                        .HasColumnType("longblob");
+
+                    b.Property<string>("Pruefsumme")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("Typ")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.HasKey("Schluessel");
+
+                    b.ToTable("Bilder", (string)null);
+                });
+
             modelBuilder.Entity("Buchhaltung.Data.Entities.Einstellung", b =>
                 {
                     b.Property<string>("Schluessel")

@@ -67,6 +67,12 @@
             <div class="feld"><label for="pw-neu">Passwort zur Bestätigung</label><InputText id="pw-neu" class="eingabe" type="password" autocomplete="current-password" @bind-Value="Neu.Passwort" required /></div>
             <div class="knopfreihe"><button class="knopf-rand" type="submit">2. Faktor neu einrichten</button></div>
         </EditForm>
+        <EditForm Model="Geraete" FormName="geraete" OnValidSubmit="GeraeteVergessenAsync" method="post" class="konto-teil" id="geraete">
+            <h2>Vertraute Geräte</h2>
+            <p class="gedimmt klein">Geräte mit „Diesem Gerät 30 Tage vertrauen“ brauchen keinen Code. Hier allen Geräten das Vertrauen entziehen und alle anderen Geräte abmelden.</p>
+            <div class="feld"><label for="pw-geraete">Passwort zur Bestätigung</label><InputText id="pw-geraete" class="eingabe" type="password" autocomplete="current-password" @bind-Value="Geraete.Passwort" required /></div>
+            <div class="knopfreihe"><button class="knopf-rand" type="submit">Allen Geräten das Vertrauen entziehen</button></div>
+        </EditForm>
     </div>
 </div>
 
@@ -81,11 +87,12 @@
     [SupplyParameterFromForm(FormName = "passwort")] private PasswortFelder Passwort { get; set; } = default!;
     [SupplyParameterFromForm(FormName = "codes")] private Bestaetigung Codes { get; set; } = default!;
     [SupplyParameterFromForm(FormName = "neu")] private Bestaetigung Neu { get; set; } = default!;
+    [SupplyParameterFromForm(FormName = "geraete")] private Bestaetigung Geraete { get; set; } = default!;
     [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
 
     protected override async Task OnInitializedAsync()
     {
-        Name ??= new(); Passwort ??= new(); Codes ??= new(); Neu ??= new();
+        Name ??= new(); Passwort ??= new(); Codes ??= new(); Neu ??= new(); Geraete ??= new();
         _user = await Benutzerverwaltung.GetUserAsync(HttpContext.User);
         if (_user is null)
         {
@@ -145,6 +152,17 @@
         await AnmeldeManager.RefreshSignInAsync(_user);
         await Protokoll.SchreibenAsync(_user.UserName!, "2. Faktor zurückgesetzt", HttpContext, "wird neu eingerichtet");
         Navigation.NavigateTo("konto/zweiter-faktor", forceLoad: true);
+    }
+
+    private async Task GeraeteVergessenAsync()
+    {
+        if (_user is null || !await PasswortStimmt(Geraete.Passwort)) return;
+        // Neuer Sicherheitsstempel: „vertraut“-Cookies und Anmeldungen anderer Geräte gelten nicht mehr.
+        await Benutzerverwaltung.UpdateSecurityStampAsync(_user);
+        await AnmeldeManager.ForgetTwoFactorClientAsync();
+        await AnmeldeManager.RefreshSignInAsync(_user);
+        await Protokoll.SchreibenAsync(_user.UserName!, "Vertrauen aller Geräte entzogen", HttpContext);
+        _ok = "Kein Gerät ist mehr vertraut. Andere Geräte sind abgemeldet.";
     }
 
     private async Task<bool> PasswortStimmt(string passwort)
