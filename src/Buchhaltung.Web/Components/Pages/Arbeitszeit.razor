@@ -1,0 +1,304 @@
+@page "/arbeitszeit"
+@inherits Seite
+@implements IDisposable
+
+<PageTitle>Arbeitszeit · Buchhaltung</PageTitle>
+
+<div class="titelzeile">
+    <div>
+        <h1>Arbeitszeit</h1>
+        <p class="unter">Stunden je Kunde erfassen und in eine Rechnung übernehmen</p>
+    </div>
+    <button class="knopf-rand" type="button" @onclick="NachtragenOeffnen">Zeit nachtragen</button>
+</div>
+
+@if (Fehler is not null) { <div class="fehlerbox">@Fehler</div> }
+
+<section class="karte" aria-labelledby="uhr-titel" style="display:flex;flex-direction:column;gap:14px">
+    <h2 id="uhr-titel">Stoppuhr</h2>
+    <div class="stopuhr">
+        <div class="feld"><label for="az-kunde">Kunde</label>
+            <select id="az-kunde" class="eingabe" @bind="_uhrKunde" disabled="@(_laufend is not null)">
+                @foreach (var k in _kunden) { <option value="@k.Id">@k.Name</option> }
+                <option value="0">Intern (nicht verrechenbar)</option>
+            </select></div>
+        <div class="feld" style="flex:2 1 320px"><label for="az-taetigkeit">Tätigkeit</label>
+            <input id="az-taetigkeit" class="eingabe" @bind="_uhrTaetigkeit" disabled="@(_laufend is not null)" placeholder="Was machst du gerade?" /></div>
+        <div class="uhr-box">
+            <span class="gedimmt klein">@(_laufend is { } l ? $"läuft seit {Ortszeit.AusUtc(l.StartUtc):HH:mm}" : "gestoppt")</span>
+            <span class="@(_laufend is null ? "uhr gedimmt" : "uhr laeuft")">@Uhr</span>
+        </div>
+        <button class="knopf" type="button" @onclick="Umschalten">@(_laufend is null ? "Starten" : "Stoppen")</button>
+    </div>
+    <p class="gedimmt klein" style="margin:0">Die Stoppuhr läuft auf dem Server weiter, auch wenn du den Browser schließt. Beim Stoppen wird auf den Abrechnungstakt gerundet (derzeit @_takt Minuten, angefangene Einheiten zählen ganz).</p>
+</section>
+
+<div class="kacheln">
+    <div class="karte kachel"><span class="gedimmt klein">Diese Woche</span><b>@Eingabe.Stunden(_kennzahlen.MinutenWoche)</b><span class="gedimmt klein">Mo @Zeiterfassung.Wochenbeginn(_heute).ToString("dd.MM.") bis heute</span></div>
+    <div class="karte kachel"><span class="gedimmt klein">@Monatsname(_heute)</span><b>@Eingabe.Stunden(_kennzahlen.MinutenMonat)</b><span class="gedimmt klein">davon @Eingabe.Stunden(_kennzahlen.MinutenMonatIntern) intern</span></div>
+    <div class="karte kachel"><span class="gedimmt klein">Offen zu verrechnen</span><b>@Eingabe.Stunden(_kennzahlen.MinutenOffen)</b><span class="gedimmt klein">ca. @Eingabe.Betrag(_kennzahlen.BetragOffen) € bei den hinterlegten Stundensätzen</span></div>
+</div>
+
+<div class="zweispaltig">
+    <section class="haupt karte" style="display:flex;flex-direction:column;gap:12px" aria-labelledby="eintraege-titel">
+        <div class="filter">
+            <h2 id="eintraege-titel">Einträge</h2>
+            <div class="knopfreihe">
+                <select class="eingabe" aria-label="Zeitraum" style="width:auto" value="@_zeitraum" @onchange="ZeitraumGewaehlt">
+                    <option value="monat">dieser Monat</option>
+                    <option value="vormonat">seit Vormonat</option>
+                    <option value="jahr">dieses Jahr</option>
+                </select>
+                <select class="eingabe" aria-label="Kunde filtern" style="width:auto" value="@_filter" @onchange="FilterGewaehlt">
+                    <option value="">Alle Kunden</option>
+                    @foreach (var k in _kunden) { <option value="@k.Id">@k.Name</option> }
+                    <option value="intern">Intern</option>
+                </select>
+            </div>
+        </div>
+        <div class="tabelle-box"><table>
+            <thead><tr><th>Datum</th><th>Kunde</th><th>Tätigkeit</th><th>Zeit</th><th class="zahl">Dauer</th><th>Stand</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var z in _zeilen)
+                {
+                    var p = z.Posten;
+                    <tr>
+                        <td>@p.Datum.ToString("dd.MM.")</td>
+                        <td>@p.Kunde</td>
+                        <td>@p.Taetigkeit</td>
+                        <td class="gedimmt" style="white-space:nowrap">@z.Von.ToString("HH:mm") – @(z.Bis is { } b ? b.ToString("HH:mm") : "läuft")</td>
+                        <td class="zahl">@(p.Minuten is { } m ? Eingabe.Stunden(m) : "—")</td>
+                        <td><span class="plakette @(p.Stand switch { Zeitstand.Laeuft => "info", Zeitstand.Offen => "warn", Zeitstand.Verrechnet => "ok", _ => "neutral" })">@Stundennachweis.Stand(p)</span></td>
+                        <td class="aktion">@if (p.Stand is Zeitstand.Offen or Zeitstand.Intern && p.Verrechnet is null) { <button class="link-knopf" type="button" title="Eintrag verwerfen" @onclick="() => Verwerfen(p.Id)">✕</button> }</td>
+                    </tr>
+                }
+                @if (_zeilen.Count == 0) { <tr><td colspan="7" class="leer">Keine Einträge im gewählten Zeitraum.</td></tr> }
+            </tbody>
+            <tfoot><tr><td colspan="4">Summe</td><td class="zahl">@Eingabe.Stunden(_zeilen.Sum(z => z.Posten.Minuten ?? 0))</td><td colspan="2"></td></tr></tfoot>
+        </table></div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px">
+            @if (FilterKunde is { } fk)
+            {
+                <a class="knopf" href="rechnungen?stunden=@fk">Rechnung aus offenen Stunden</a>
+            }
+            else
+            {
+                <button class="knopf" type="button" disabled title="Zuerst oben einen Kunden wählen">Rechnung aus offenen Stunden</button>
+            }
+            <button class="knopf-rand" type="button" disabled="@(!_zeilen.Any(z => z.Posten.Stand == Zeitstand.Offen))" @onclick="ZuordnenOeffnen">Einer DoubleOut-Rechnung zuordnen …</button>
+            <a class="knopf-rand" href="@Exportlink("nachweis.pdf")" target="_blank">Stundennachweis (PDF)</a>
+            <a class="knopf-rand" href="@Exportlink("export.csv")">CSV exportieren</a>
+        </div>
+        @if (_zuordnen)
+        {
+            <div class="karte" style="display:flex;flex-direction:column;gap:12px;background:#121318">
+                <h2>Einer DoubleOut-Rechnung zuordnen</h2>
+                <div class="tabelle-box"><table>
+                    <tbody>
+                        @foreach (var z in _zeilen.Where(z => z.Posten.Stand == Zeitstand.Offen))
+                        {
+                            <tr><td style="width:30px"><input type="checkbox" class="haken" aria-label="auswählen" checked="@_auswahl.Contains(z.Posten.Id)" @onchange="e => Auswaehlen(z.Posten.Id, e)" /></td>
+                                <td>@z.Posten.Datum.ToString("dd.MM.")</td><td>@z.Posten.Kunde</td><td>@z.Posten.Taetigkeit</td><td class="zahl">@Eingabe.Stunden(z.Posten.Minuten ?? 0)</td></tr>
+                        }
+                    </tbody>
+                </table></div>
+                <div class="feld" style="max-width:260px"><label for="do-nr">Nummer der DoubleOut-Rechnung</label><input id="do-nr" class="eingabe" placeholder="z. B. 2027-0012" @bind="_doNummer" /></div>
+                <div class="knopfreihe">
+                    <button class="knopf" type="button" disabled="@(_auswahl.Count == 0)" @onclick="Zuordnen">@_auswahl.Count Einträge zuordnen</button>
+                    <button class="knopf-rand" type="button" @onclick="() => _zuordnen = false">Abbrechen</button>
+                </div>
+            </div>
+        }
+        <p class="gedimmt klein" style="margin:0">Offene Stunden übernimmst du direkt in eine eigene Rechnung (Seite Rechnungen), sie werden dabei automatisch als verrechnet markiert. Für Leistungen, die über DoubleOut abgerechnet werden, wählst du beim Markieren die importierte DoubleOut-Rechnung. Verrechnete Einträge werden nicht mehr geändert, Korrekturen laufen über einen Gegeneintrag und stehen im Protokoll.</p>
+    </section>
+
+    <aside class="seite karte" style="display:flex;flex-direction:column;gap:16px" aria-labelledby="kunden-titel">
+        <div>
+            <h2 id="kunden-titel">Je Kunde im @Monatsname(_heute)</h2>
+            <p class="unter klein">hell = verrechnet, kräftig = offen</p>
+        </div>
+        <div class="kunden">
+            @{ var max = Math.Max(1, _jeKunde.Select(k => k.MinutenGesamt).DefaultIfEmpty(0).Max()); }
+            @foreach (var k in _jeKunde)
+            {
+                <div class="kunde-zeile">
+                    <div class="kunde-kopf"><span class="@(k.KundeId is null ? "gedimmt" : "")">@k.Kunde</span><b class="zahl @(k.KundeId is null ? "gedimmt" : "")">@Eingabe.Stunden(k.MinutenGesamt)</b></div>
+                    <div class="leiste" aria-hidden="true">
+                        @if (k.KundeId is null)
+                        {
+                            <span style="width:@Prozent(k.MinutenGesamt, max);background:rgba(255,255,255,.25)"></span>
+                        }
+                        else
+                        {
+                            <span class="verr" style="width:@Prozent(k.MinutenVerrechnet, max)"></span><span class="off" style="width:@Prozent(k.MinutenOffen, max)"></span>
+                        }
+                    </div>
+                    <span class="gedimmt klein">@(k.KundeId is null ? "nicht verrechenbar" : $"{Eingabe.Stunden(k.MinutenOffen)} offen{(k.Stundensatz is { } s ? $" · {Eingabe.Betrag(s)} €/h" : " · kein Stundensatz")}")</span>
+                </div>
+            }
+            @if (_jeKunde.Count == 0) { <span class="gedimmt klein">Noch keine Stunden in diesem Monat.</span> }
+        </div>
+        <p class="gedimmt klein" style="margin:0">Ein Kundenstamm für Rechnungen und Arbeitszeit; Kunden aus dem DoubleOut-Import werden dort automatisch ergänzt. Stundensatz je Kunde ist hinterlegt und änderbar (Rechnungen → Kunden verwalten).</p>
+    </aside>
+</div>
+
+@if (_nachtragen)
+{
+    <div class="fenster-hintergrund" @onclick="() => _nachtragen = false">
+        <div class="fenster" @onclick:stopPropagation="true" role="dialog" aria-labelledby="nach-titel">
+            <h2 id="nach-titel">Zeit nachtragen</h2>
+            @if (_dlgFehler is not null) { <div class="fehlerbox">@_dlgFehler</div> }
+            <div class="feld"><label for="n-kunde">Kunde</label>
+                <select id="n-kunde" class="eingabe" @bind="_nKunde">
+                    @foreach (var k in _kunden) { <option value="@k.Id">@k.Name</option> }
+                    <option value="0">Intern (nicht verrechenbar)</option>
+                </select></div>
+            <div class="feld"><label for="n-taet">Tätigkeit</label><input id="n-taet" class="eingabe" @bind="_nTaetigkeit" /></div>
+            <div class="felder">
+                <div class="feld"><label for="n-tag">Tag</label><input id="n-tag" class="eingabe" placeholder="TT.MM.JJJJ" @bind="_nTag" /></div>
+                <div class="feld"><label for="n-von">von</label><input id="n-von" class="eingabe" placeholder="08:30" @bind="_nVon" /></div>
+                <div class="feld"><label for="n-bis">bis</label><input id="n-bis" class="eingabe" placeholder="11:15" @bind="_nBis" /></div>
+            </div>
+            <div class="knopfreihe">
+                <button class="knopf" type="button" @onclick="Nachtragen">Speichern</button>
+                <button class="knopf-rand" type="button" @onclick="() => _nachtragen = false">Abbrechen</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Kunde> _kunden = [];
+    private Zeiteintrag? _laufend;
+    private int _uhrKunde, _takt = EinstellungDienst.StandardTakt;
+    private string? _uhrTaetigkeit;
+    private DateOnly _heute;
+    private Zeitkennzahlen _kennzahlen = new(0, 0, 0, 0, 0);
+    private IReadOnlyList<Kundenstunden> _jeKunde = [];
+    private List<Zeitzeile> _zeilen = [];
+    private string _filter = "", _zeitraum = "monat";
+    private Timer? _takter;
+
+    private bool _nachtragen, _zuordnen;
+    private string? _dlgFehler, _nTaetigkeit, _nTag, _nVon, _nBis, _doNummer;
+    private int _nKunde;
+    private readonly HashSet<int> _auswahl = [];
+
+    private int? FilterKunde => int.TryParse(_filter, out var k) ? k : null;
+
+    private string Uhr => _laufend is { } l ? Dauer(Zeit.GetUtcNow().UtcDateTime - l.StartUtc) : "00:00:00";
+
+    private static string Dauer(TimeSpan d) => $"{(int)d.TotalHours:00}:{d.Minutes:00}:{d.Seconds:00}";
+
+    private static string Prozent(int teil, int ganz) => (teil * 100.0 / ganz).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+
+    private static string Monatsname(DateOnly d) => d.ToString("MMMM", System.Globalization.CultureInfo.GetCultureInfo("de-AT"));
+
+    private DateOnly Ab => _zeitraum switch
+    {
+        "vormonat" => new DateOnly(_heute.Year, _heute.Month, 1).AddMonths(-1),
+        "jahr" => new DateOnly(_heute.Year, 1, 1),
+        _ => new DateOnly(_heute.Year, _heute.Month, 1),
+    };
+
+    private string Exportlink(string datei) => $"arbeitszeit/{datei}?ab={Ab:yyyy-MM-dd}&kunde={_filter}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _kunden = await Mit<KundenDienst, List<Kunde>>(d => d.ListeAsync());
+        _uhrKunde = _kunden.FirstOrDefault()?.Id ?? 0;
+        _takt = await Mit<EinstellungDienst, int>(d => d.AbrechnungstaktAsync());
+        await Laden();
+        _takter = new Timer(_ => { if (_laufend is not null) InvokeAsync(StateHasChanged); }, null, 1000, 1000);
+    }
+
+    private async Task Laden()
+    {
+        _heute = Ortszeit.Heute(Zeit);
+        _laufend = await Mit<ArbeitszeitDienst, Zeiteintrag?>(d => d.LaufendAsync());
+        if (_laufend is { } l) { _uhrKunde = l.KundeId ?? 0; _uhrTaetigkeit = l.Taetigkeit; }
+        var posten = await Mit<ArbeitszeitDienst, List<Zeitposten>>(d => d.PostenAsync());
+        var saetze = await Mit<ArbeitszeitDienst, Dictionary<int, decimal>>(d => d.StundensaetzeAsync());
+        _kennzahlen = Zeitauswertung.Kennzahlen(posten, _heute, saetze);
+        _jeKunde = Zeitauswertung.JeKunde(posten, _heute, saetze);
+        var intern = _filter == "intern";
+        _zeilen = await Mit<ArbeitszeitDienst, List<Zeitzeile>>(d => d.ZeilenAsync(Ab, FilterKunde, intern));
+    }
+
+    private async Task Umschalten()
+    {
+        if (_laufend is null)
+        {
+            int? kunde = _uhrKunde == 0 ? null : _uhrKunde;
+            if (!await Versuchen(() => Mit<ArbeitszeitDienst>(d => d.StartenAsync(kunde, _uhrTaetigkeit ?? "", Benutzer)))) return;
+        }
+        else
+        {
+            if (!await Versuchen(() => Mit<ArbeitszeitDienst>(d => d.StoppenAsync(Benutzer)))) return;
+            _uhrTaetigkeit = null;
+        }
+        await Laden();
+    }
+
+    private async Task FilterGewaehlt(ChangeEventArgs e) { _filter = e.Value?.ToString() ?? ""; _auswahl.Clear(); await Laden(); }
+
+    private async Task ZeitraumGewaehlt(ChangeEventArgs e) { _zeitraum = e.Value?.ToString() ?? "monat"; _auswahl.Clear(); await Laden(); }
+
+    private async Task Verwerfen(int id)
+    {
+        if (await Versuchen(() => Mit<ArbeitszeitDienst>(d => d.VerwerfenAsync(id, Benutzer)))) await Laden();
+    }
+
+    private void NachtragenOeffnen()
+    {
+        _nKunde = FilterKunde ?? _kunden.FirstOrDefault()?.Id ?? 0;
+        _nTag = _heute.ToString("dd.MM.yyyy");
+        _nTaetigkeit = _nVon = _nBis = _dlgFehler = null;
+        _nachtragen = true;
+    }
+
+    private async Task Nachtragen()
+    {
+        var tag = Eingabe.Datum(_nTag);
+        var von = Eingabe.Uhrzeit(_nVon);
+        var bis = Eingabe.Uhrzeit(_nBis);
+        if (tag is null || von is null || bis is null) { _dlgFehler = "Tag als TT.MM.JJJJ und Zeiten als HH:MM angeben."; return; }
+        int? kunde = _nKunde == 0 ? null : _nKunde;
+        if (await Versuchen(() => Mit<ArbeitszeitDienst>(d => d.NachtragenAsync(kunde, _nTaetigkeit ?? "", tag.Value, von.Value, bis.Value, Benutzer))))
+        {
+            _nachtragen = false;
+            await Laden();
+        }
+        else
+        {
+            _dlgFehler = Fehler;
+            Fehler = null;
+        }
+    }
+
+    private void ZuordnenOeffnen()
+    {
+        _auswahl.Clear();
+        foreach (var z in _zeilen.Where(z => z.Posten.Stand == Zeitstand.Offen)) _auswahl.Add(z.Posten.Id);
+        _doNummer = null;
+        _zuordnen = true;
+    }
+
+    private void Auswaehlen(int id, ChangeEventArgs e)
+    {
+        if (e.Value is true) _auswahl.Add(id); else _auswahl.Remove(id);
+    }
+
+    private async Task Zuordnen()
+    {
+        var ids = _auswahl.ToList();
+        if (await Versuchen(() => Mit<ArbeitszeitDienst>(d => d.DoubleOutZuordnenAsync(ids, _doNummer ?? "", Benutzer))))
+        {
+            _zuordnen = false;
+            _auswahl.Clear();
+            await Laden();
+        }
+    }
+
+    public void Dispose() => _takter?.Dispose();
+}
