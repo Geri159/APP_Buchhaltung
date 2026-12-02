@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Rechenkern: keine Oberfläche, keine Datenbank, keine Pakete. Alles hier ist mit xUnit getestet. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Buchhaltung.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,48 @@
+# Bauen und testen bei Pull Requests (sparsam wegen der Actions-Minuten von GitHub Free, wie DoubleOut).
+# - Läuft nur bei Änderungen am Code, nicht bei Doku oder CHANGELOG.
+# - Ein neuer Push bricht die noch laufende Prüfung desselben PRs ab.
+# - Entwürfe (Draft-PRs) werden nicht geprüft, erst wenn sie „bereit“ sind.
+# - Kein Lauf nach dem Zusammenführen auf main; bei Bedarf unter Actions von Hand starten.
+name: Bauen und Testen
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!**/*.md'
+      - '!.vscode/**'
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: NuGet-Pakete aus dem Zwischenspeicher
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj', '.config/dotnet-tools.json', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: dotnet restore
+      - run: dotnet build --no-restore -c Release
+      - run: dotnet test --no-build -c Release
+      - name: Migrationen passen zum Modell
+        run: |
+          dotnet tool restore
+          dotnet ef migrations has-pending-model-changes -p src/Buchhaltung.Data -s src/Buchhaltung.Data

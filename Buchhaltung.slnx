@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Buchhaltung.Engine/Buchhaltung.Engine.csproj" />
+    <Project Path="src/Buchhaltung.Data/Buchhaltung.Data.csproj" />
+    <Project Path="src/Buchhaltung.Web/Buchhaltung.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Buchhaltung.Tests/Buchhaltung.Tests.csproj" />
+  </Folder>
+</Solution>

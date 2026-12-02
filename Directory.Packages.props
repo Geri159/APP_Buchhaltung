@@ -1,0 +1,20 @@
+<Project>
+  <!--
+    Zentrale Paketversionen (gleich wie DoubleOut).
+    EF Core bleibt auf 9.x, weil Pomelo.EntityFrameworkCore.MySql es nur bis EF Core 9 gibt. EF Core 9 läuft unter .NET 10.
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <EfCoreVersion>9.0.22</EfCoreVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="Pomelo.EntityFrameworkCore.MySql" Version="9.0.0" />
+    <!-- Direkt angehoben: Pomelo 9.0.0 bringt MySqlConnector 2.4.0 mit bekannter Schwachstelle (GHSA-473q-m89c-ghf8). -->
+    <PackageVersion Include="MySqlConnector" Version="2.6.2" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="$(EfCoreVersion)" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="$(EfCoreVersion)" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="$(EfCoreVersion)" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="$(EfCoreVersion)" />
+    <PackageVersion Include="xunit.v3" Version="4.0.2" />
+  </ItemGroup>
+</Project>

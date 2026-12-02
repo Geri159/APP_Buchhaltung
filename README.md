@@ -1,34 +1,48 @@
-# Projektname
+# Buchhaltung
 
-Kurzbeschreibung: Was macht die Software, für wen, womit läuft sie?
+Buchhaltung für Geris Einzelunternehmen (IT-Dienstleistungen, DoubleOut) in Österreich: Einnahmen-Ausgaben-Rechnung nach dem
+Zufluss-/Abflussprinzip, Kleinunternehmerregelung, Anlagenverzeichnis mit AfA, Bankabgleich und Ampeln für die SVS-Versicherungsgrenze
+und die Kleinunternehmergrenze. Zuerst nur für das eigene Unternehmen, mehrere Mandanten später.
+
+Steuerliche Regeln im Programm sind Vorschläge und keine Steuerberatung. Unsicheres ist mit **[prüfen]** markiert.
 
 ## Status
 | Version | Stand | Bemerkung |
 |---|---|---|
-| v0.1 | in Entwicklung | erste Version |
+| 0.1 | in Entwicklung | Rechenkern und Gerüst |
 
 ## Aufbau
-- **Sprache / Framework:**
-- **Läuft auf:** (Browser, Windows, Mikrocontroller, …)
-- **Abhängigkeiten:**
-- **Schnittstellen:** (z. B. serielles Protokoll, Dateien, Datenbank)
+- **Sprache / Framework:** C#, .NET 10, Blazor Web App (interaktiv am Server), EF Core 9 mit Pomelo
+- **Läuft auf:** eigener Server (Linux-VM), Bedienung im Browser, auch am Handy
+- **Datenbank:** MySQL 8, Code-First mit Migrationen. Die App spielt Migrationen beim Start ein, deshalb **nie lokal gegen die echte Datenbank starten**.
+- **Schnittstellen:** DoubleOut (Rechnungen abholen, später), Kontoauszug als CAMT.053 oder CSV (später)
 
 ## Ordner
 | Ordner | Inhalt |
 |---|---|
-| `src/` | Quellcode |
-| `tests/` | automatische Tests |
-| `docs/` | Bedienung, Protokolle, Entscheidungen, Bilder |
-| `tools/` | Hilfsskripte (Build, Export, Testdaten) |
+| `src/Buchhaltung.Engine` | Rechenkern ohne Oberfläche und Datenbank (Grenzwerte, E/A, AfA, Ampeln), siehe [`docs/rechenkern.md`](docs/rechenkern.md) |
+| `src/Buchhaltung.Data` | EF Core: Datenbank, Migrationen, Vorlagen, Dienste |
+| `src/Buchhaltung.Web` | Blazor-Oberfläche |
+| `tests/Buchhaltung.Tests` | xUnit-Tests (Testnamen deutsch) |
+| `docs/` | Beschreibungen und Entscheidungen |
 
 ## Starten / Bauen
+Die Verbindung zur Datenbank kommt nur aus der Umgebungsvariable `ConnectionStrings__Buchhaltung` oder aus den User-Secrets, nie aus dem Repository.
+Ohne Verbindung startet die App ohne Datenbank.
 ```
-(Befehle zum Starten, Bauen und Testen hier eintragen)
+dotnet build
+dotnet run --project src/Buchhaltung.Web
+```
+
+Neue Migration:
+```
+dotnet tool restore
+dotnet ef migrations add <Name> -p src/Buchhaltung.Data -s src/Buchhaltung.Data -o Migrations
 ```
 
 ## Tests
 ```
-(Befehl zum Ausführen der Tests)
+dotnet test
 ```
 
 ## Bekannte Probleme / Änderungen
