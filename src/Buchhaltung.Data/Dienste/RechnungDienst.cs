@@ -70,6 +70,7 @@ public sealed class RechnungDienst(BuchhaltungDb db, TimeProvider zeit, Belegabl
                     ?? throw new InvalidOperationException("Den Kunden gibt es nicht.");
         inhalt = inhalt with { Art = Rechnungsart.Rechnung, Nummer = null, Empfaenger = KundenDienst.Empfaenger(kunde), BezugNummer = null };
         await ZeiteintraegePruefenAsync(inhalt, kundeId, id, ct);
+        await Lagerbuchung.PruefenAsync(db, inhalt, ct);
 
         Rechnung r;
         if (id == 0)
@@ -111,6 +112,7 @@ public sealed class RechnungDienst(BuchhaltungDb db, TimeProvider zeit, Belegabl
         var fehler = Rechnungspruefung.Pruefen(inhalt);
         if (fehler.Count > 0) return fehler;
         await ZeiteintraegePruefenAsync(inhalt, r.KundeId, r.Id, ct);
+        await Lagerbuchung.PruefenAsync(db, inhalt, ct);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await AusstellenIntern(r, inhalt, von, ct);
@@ -219,6 +221,8 @@ public sealed class RechnungDienst(BuchhaltungDb db, TimeProvider zeit, Belegabl
         r.PdfPruefsumme = await ablage.AblegenAsync(r.PdfDatei, bytes, ct);
         Protokoll.Schreiben(db, zeit, von, "Rechnung", r.Id, $"{Rechnungstexte.Titel(inhalt.Art)} ausgestellt",
             $"{nummer}, {inhalt.Empfaenger.Name}, {inhalt.Summe:0.00} €{(inhalt.BezugNummer is { } b ? $", Bezug {b}" : "")}");
+        // Artikel ab- bzw. beim Storno zurückbuchen (gleiche Transaktion).
+        await Lagerbuchung.RechnungAsync(db, zeit, r, inhalt, von, ct);
         await db.SaveChangesAsync(ct);
     }
 

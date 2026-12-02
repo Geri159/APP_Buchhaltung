@@ -1,0 +1,302 @@
+@page "/lager"
+@inherits Seite
+@inject NavigationManager Navigation
+
+<PageTitle>Artikel & Lager · Buchhaltung</PageTitle>
+
+<div class="titelzeile">
+    <div>
+        <h1>Artikel &amp; Lager</h1>
+        <p class="unter">Zubehör zum Verkaufen: Preise, Bestand und was jeder Artikel einbringt</p>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px">
+        <select class="jahr" aria-label="Jahr" value="@_jahr" @onchange="JahrGewaehlt">
+            @foreach (var j in Jahre) { <option value="@j">@j</option> }
+        </select>
+        <a class="knopf-rand" href="ausgaben?wareneinkauf=1">Wareneinkauf erfassen</a>
+        <button class="knopf" type="button" @onclick="Neu">Neuer Artikel</button>
+    </div>
+</div>
+
+@if (Fehler is not null) { <div class="fehlerbox" role="alert">@Fehler</div> }
+@if (_ok is not null) { <div class="okbox" role="status">@_ok</div> }
+
+@if (_u is null)
+{
+    <p class="gedimmt">Lager wird geladen.</p>
+}
+else
+{
+    @if (_ohneZugang.Count > 0)
+    {
+        <div class="hinweis warn" style="display:flex;flex-direction:column;gap:8px">
+            <b>@(_ohneZugang.Count == 1 ? "Ein Wareneinkauf ist" : $"{_ohneZugang.Count} Wareneinkäufe sind") noch nicht im Lager</b>
+            @foreach (var w in _ohneZugang)
+            {
+                <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+                    <span>@w.Bezahlt.ToString("dd.MM.yyyy") · @w.Text · @Eingabe.Betrag(w.Betrag) €</span>
+                    <button class="knopf-rand knopf-klein" type="button" @onclick="() => NachtragenOeffnen(w)">Stück ins Lager buchen</button>
+                </div>
+            }
+        </div>
+    }
+
+    <div class="kacheln">
+        <div class="karte kachel"><span class="gedimmt klein">Lagerwert (Einkauf)</span><b>@Eingabe.Betrag(_u.Lagerwert) €</b><span class="gedimmt klein">@AnzahlText(_u.Artikel.Count(a => a.Stand.Bestand > 0), "Artikel", "Artikel"), @Eingabe.Menge(_u.Stueck) Stück</span></div>
+        <div class="karte kachel"><span class="gedimmt klein">Verkauft @_jahr</span><b>@Eingabe.Betrag(_u.Marge.Umsatz) €</b><span class="gedimmt klein">aus @AnzahlText(_u.Rechnungen, "Rechnung", "Rechnungen")</span></div>
+        <div class="karte kachel"><span class="gedimmt klein">Rohertrag @_jahr</span><b class="@(_u.Marge.Rohertrag > 0 ? "plus" : _u.Marge.Rohertrag < 0 ? "minus" : "")">@Eingabe.Betrag(_u.Marge.Rohertrag) €</b><span class="gedimmt klein">@(_u.Marge.Prozent is { } p ? $"{p:0} % vom Verkauf" : "noch nichts verkauft")</span></div>
+        <div class="karte kachel"><span class="gedimmt klein">Nachbestellen</span><b style="@(_u.Nachbestellen > 0 ? "color:#ffcf4d" : "")">@_u.Nachbestellen</b><span class="gedimmt klein">unter Mindestbestand</span></div>
+    </div>
+
+    <div class="zweispaltig">
+        <section class="haupt karte" style="display:flex;flex-direction:column;gap:14px" aria-labelledby="art-titel">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+                <h2 id="art-titel">Artikel</h2>
+                <div style="display:flex;flex-wrap:wrap;gap:8px" role="group" aria-label="Filter">
+                    @foreach (var (schluessel, name) in Filter)
+                    {
+                        <button class="chip @(_filter == schluessel ? "an" : "")" type="button" @onclick="() => _filter = schluessel">@name (@Gefiltert(schluessel).Count())</button>
+                    }
+                </div>
+            </div>
+            <div class="tabelle-box"><table>
+                <thead><tr><th>Artikel</th><th class="zahl">Verkauf</th><th class="zahl">Ø Einkauf</th><th class="zahl">Marge</th><th>Bestand</th></tr></thead>
+                <tbody>
+                    @foreach (var z in Gefiltert(_filter))
+                    {
+                        var a = z.Artikel;
+                        var marge = a.Verkaufspreis - z.Stand.Schnitt;
+                        <tr class="klickbar @(a.Id == _bearbeitet?.Id ? "gewaehlt" : "")" @onclick="() => Waehlen(z)">
+                            <td><button class="zeilenknopf" type="button">@a.Name</button>@if (!a.Aktiv) { <span class="plakette neutral" style="margin-left:8px">inaktiv</span> }<div class="gedimmt klein mono">@a.Nummer · je @a.Einheit</div></td>
+                            <td class="zahl">@Eingabe.Betrag(a.Verkaufspreis) €</td>
+                            <td class="zahl gedimmt">@(z.Stand.Schnitt > 0 ? Eingabe.Betrag(z.Stand.Schnitt) + " €" : "—")</td>
+                            <td class="zahl">@(z.Stand.Schnitt > 0 ? $"{Eingabe.Betrag(marge)} €" + (a.Verkaufspreis > 0 ? $" · {Math.Round(marge / a.Verkaufspreis * 100):0} %" : "") : "—")</td>
+                            <td>
+                                <div class="bestand">
+                                    <div style="display:flex;justify-content:space-between;gap:8px"><b>@Eingabe.Menge(z.Stand.Bestand) / min. @Eingabe.Menge(a.Mindestbestand)</b><span class="plakette @StufeKlasse(z.Stufe)">@Bestandsstand.Text(z.Stufe)</span></div>
+                                    <div class="leiste"><span class="@z.Stufe.ToString().ToLowerInvariant()" style="width:@((int)Math.Round(Bestandsstand.Balken(z.Stand.Bestand, a.Mindestbestand) * 100))%"></span></div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    @if (!Gefiltert(_filter).Any()) { <tr><td colspan="5" class="leer">@(_u.Artikel.Count == 0 ? "Noch keine Artikel. Mit „Neuer Artikel“ anlegen." : "Keine Artikel in dieser Auswahl.")</td></tr> }
+                </tbody>
+            </table></div>
+            <p class="gedimmt klein" style="margin:0">Ø Einkauf ist der gleitende Durchschnitt aller Zugänge. Marge = Verkaufspreis minus Ø Einkauf. Preise ohne USt (Kleinunternehmer).</p>
+        </section>
+
+        @if (_bearbeitet is { } b)
+        {
+            <aside class="seite karte" style="display:flex;flex-direction:column;gap:14px" aria-labelledby="det-titel">
+                <div>
+                    <h2 id="det-titel">@(b.Id == 0 ? "Neuer Artikel" : b.Name)</h2>
+                    <p class="gedimmt klein" style="margin:4px 0 0">@(b.Id == 0 ? "Die Nummer wird beim Speichern vergeben" : $"{b.Nummer} · Mindestbestand {Eingabe.Menge(b.Mindestbestand)} {b.Einheit}")</p>
+                </div>
+                <div class="feld"><label for="d-name">Name</label><input id="d-name" class="eingabe" @bind="_name" /></div>
+                <div class="felder">
+                    <div class="feld"><label for="d-vk">Verkaufspreis (€)</label><input id="d-vk" class="eingabe" inputmode="decimal" @bind="_vk" /></div>
+                    <div class="feld"><label for="d-min">Mindestbestand</label><input id="d-min" class="eingabe" inputmode="decimal" @bind="_min" /></div>
+                    <div class="feld"><label for="d-einheit">Einheit</label><input id="d-einheit" class="eingabe" list="lager-einheiten" @bind="_einheit" /></div>
+                </div>
+                <datalist id="lager-einheiten"><option value="Stück"></option><option value="Packung"></option><option value="Set"></option></datalist>
+                <div class="feld"><label for="d-text">Text auf der Rechnung</label><input id="d-text" class="eingabe" @bind="_text" /></div>
+                @if (b.Id != 0) { <label class="schalter"><input type="checkbox" @bind="_aktiv" /> Aktiv (inaktive Artikel stehen nicht mehr zur Auswahl)</label> }
+                <div class="knopfreihe">
+                    <button class="knopf" type="button" disabled="@_beschaeftigt" @onclick="Speichern">@(b.Id == 0 ? "Artikel anlegen" : "Speichern")</button>
+                    @if (b.Id == 0) { <button class="knopf-rand" type="button" @onclick="() => _bearbeitet = null">Abbrechen</button> }
+                </div>
+                @if (b.Id != 0)
+                {
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                        <h2 style="font-size:15px">Lagerbewegungen</h2>
+                        <button class="knopf-rand" type="button" style="min-height:36px;padding:6px 12px" @onclick="() => _korrektur = !_korrektur">Bestand korrigieren</button>
+                    </div>
+                    @if (_korrektur)
+                    {
+                        <div class="karte" style="display:flex;flex-direction:column;gap:10px;background:#121318;padding:14px">
+                            <div class="felder">
+                                <div class="feld"><label for="k-menge">Menge (+ mehr, − weniger)</label><input id="k-menge" class="eingabe" inputmode="decimal" placeholder="z. B. -2" @bind="_kMenge" /></div>
+                                <div class="feld"><label for="k-datum">Datum</label><input id="k-datum" class="eingabe" placeholder="TT.MM.JJJJ" @bind="_kDatum" /></div>
+                            </div>
+                            <div class="feld"><label for="k-grund">Grund</label><input id="k-grund" class="eingabe" placeholder="z. B. Fehldruck, Eigenbedarf, Inventur" @bind="_kGrund" /></div>
+                            <div class="knopfreihe">
+                                <button class="knopf" type="button" disabled="@_beschaeftigt" @onclick="Korrigieren">Korrektur buchen</button>
+                                <button class="knopf-rand" type="button" @onclick="() => _korrektur = false">Abbrechen</button>
+                            </div>
+                        </div>
+                    }
+                    <div class="tabelle-box"><table style="font-size:13px">
+                        <thead><tr><th>Datum</th><th>Vorgang</th><th class="zahl">Menge</th></tr></thead>
+                        <tbody>
+                            @foreach (var x in _bewegungen)
+                            {
+                                <tr><td class="gedimmt">@x.Datum.ToString("dd.MM.yy")</td><td>@x.Text</td><td class="zahl @(x.Menge > 0 ? "plus" : "minus")">@(x.Menge > 0 ? "+" : "−")@Eingabe.Menge(Math.Abs(x.Menge))</td></tr>
+                            }
+                            @if (_bewegungen.Count == 0) { <tr><td colspan="3" class="leer">Noch keine Bewegungen.</td></tr> }
+                        </tbody>
+                    </table></div>
+                }
+                <p class="gedimmt klein" style="margin:0">Zugänge kommen aus dem Wareneinkauf, Abgänge beim Ausstellen einer Rechnung, ein Storno bucht zurück. Korrekturen (Bruch, Eigenbedarf, Inventur) nur mit Grund, alles steht im Protokoll.</p>
+            </aside>
+        }
+    </div>
+
+    <div class="hinweis warn">Für den Verkauf von Waren braucht es eine passende Gewerbeberechtigung (z. B. Handelsgewerbe, freies Gewerbe) <span class="pruefen">[prüfen]</span>. Wareneinkauf ist in der Einnahmen-Ausgaben-Rechnung im Jahr der Zahlung Betriebsausgabe; der Lagerbestand ist hier nur eine Übersicht und ändert den Gewinn nicht <span class="pruefen">[prüfen]</span>.</div>
+}
+
+@if (_nachtragen is { } n)
+{
+    <div class="fenster-hintergrund" @onclick="() => _nachtragen = null">
+        <div class="fenster fenster-breit" @onclick:stopPropagation="true" role="dialog" aria-labelledby="nt-titel">
+            <div class="knopfreihe" style="justify-content:space-between">
+                <h2 id="nt-titel">Stück ins Lager buchen</h2>
+                <button class="knopf-rand knopf-klein" type="button" @onclick="() => _nachtragen = null">Schließen</button>
+            </div>
+            <p class="gedimmt klein" style="margin:0">@n.Bezahlt.ToString("dd.MM.yyyy") · @n.Text · @Eingabe.Betrag(n.Betrag) € (die Ausgabe selbst bleibt unverändert)</p>
+            @if (_fensterFehler is not null) { <div class="fehlerbox">@_fensterFehler</div> }
+            <WarenZeilen Zeilen="_zeilen" Artikel="_u!.Artikel.Where(a => a.Artikel.Aktiv).ToList()" Gesamt="n.Betrag" @bind-Aufteilen="_aufteilen" />
+            <div class="knopfreihe">
+                <button class="knopf" type="button" disabled="@_beschaeftigt" @onclick="Nachtragen">Ins Lager buchen</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private static readonly (string, string)[] Filter = [("alle", "Alle"), ("nachbestellen", "Nachbestellen"), ("inaktiv", "Inaktiv")];
+
+    [SupplyParameterFromQuery(Name = "jahr")] public int? JahrParameter { get; set; }
+
+    private int _jahr;
+    private Lageruebersicht? _u;
+    private List<OffenerWareneinkauf> _ohneZugang = [];
+    private string _filter = "alle";
+    private string? _ok;
+    private bool _beschaeftigt;
+
+    private Artikel? _bearbeitet;
+    private string? _name, _vk, _min, _einheit, _text;
+    private bool _aktiv;
+    private List<Lagerbewegung> _bewegungen = [];
+    private bool _korrektur;
+    private string? _kMenge, _kDatum, _kGrund;
+
+    private OffenerWareneinkauf? _nachtragen;
+    private List<WarenZeilen.WarenZeile> _zeilen = [];
+    private bool _aufteilen = true;
+    private string? _fensterFehler;
+
+    private DateOnly Heute => Ortszeit.Heute(Zeit);
+    private IEnumerable<int> Jahre => Enumerable.Range(Math.Min(_jahr, Heute.Year - 2), Math.Max(Heute.Year, _jahr) - Math.Min(_jahr, Heute.Year - 2) + 1).Reverse();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _jahr = JahrParameter is >= 2000 and <= 2100 ? JahrParameter.Value : Heute.Year;
+        await Laden();
+    }
+
+    private async Task Laden()
+    {
+        _u = await Mit<LagerDienst, Lageruebersicht>(d => d.UebersichtAsync(_jahr));
+        _ohneZugang = await Mit<LagerDienst, List<OffenerWareneinkauf>>(d => d.OhneZugangAsync());
+        if (_bearbeitet is { Id: > 0 } b && _u.Artikel.FirstOrDefault(a => a.Artikel.Id == b.Id) is { } z) await Waehlen(z);
+        else if (_bearbeitet is null && _u.Artikel.FirstOrDefault(a => a.Artikel.Aktiv) is { } erster) await Waehlen(erster);
+    }
+
+    private IEnumerable<Artikelzeile> Gefiltert(string f) => (_u?.Artikel ?? []).Where(a => f switch
+    {
+        "nachbestellen" => a.Artikel.Aktiv && a.Stufe == Bestandsstufe.Nachbestellen,
+        "inaktiv" => !a.Artikel.Aktiv,
+        _ => a.Artikel.Aktiv,
+    });
+
+    private static string StufeKlasse(Bestandsstufe s) => s switch { Bestandsstufe.Nachbestellen => "warn", Bestandsstufe.Knapp => "neutral", _ => "ok" };
+
+    private static string AnzahlText(int n, string eins, string mehr) => n == 1 ? $"1 {eins}" : $"{n} {mehr}";
+
+    private async Task Waehlen(Artikelzeile z)
+    {
+        var a = z.Artikel;
+        _bearbeitet = a;
+        _name = a.Name; _vk = Eingabe.Betrag(a.Verkaufspreis); _min = Eingabe.Menge(a.Mindestbestand); _einheit = a.Einheit; _text = a.Text; _aktiv = a.Aktiv;
+        _korrektur = false; _kMenge = _kGrund = null; _kDatum = Heute.ToString("dd.MM.yyyy");
+        _bewegungen = await Mit<LagerDienst, List<Lagerbewegung>>(d => d.BewegungenAsync(a.Id));
+    }
+
+    private void Neu()
+    {
+        _bearbeitet = new Artikel();
+        _name = _text = _vk = null; _min = "0"; _einheit = "Stück"; _aktiv = true;
+        _bewegungen = []; _korrektur = false; _ok = null; Fehler = null;
+    }
+
+    private async Task Speichern()
+    {
+        _ok = null;
+        if (_bearbeitet is null) return;
+        if (Eingabe.Zahl(_vk) is not { } vk) { Fehler = "Der Verkaufspreis ist keine Zahl."; return; }
+        if (Eingabe.Zahl(string.IsNullOrWhiteSpace(_min) ? "0" : _min) is not { } min) { Fehler = "Der Mindestbestand ist keine Zahl."; return; }
+        var eingabe = new Artikel
+        {
+            Id = _bearbeitet.Id, Name = _name ?? "", Text = string.IsNullOrWhiteSpace(_text) ? _name ?? "" : _text, Einheit = _einheit ?? "",
+            Verkaufspreis = vk, Mindestbestand = min, Aktiv = _bearbeitet.Id == 0 || _aktiv,
+        };
+        _beschaeftigt = true;
+        var id = 0;
+        if (await Versuchen(async () => id = await Mit<LagerDienst, int>(d => d.SpeichernAsync(eingabe, Benutzer))))
+        {
+            _ok = _bearbeitet.Id == 0 ? "Artikel angelegt." : "Artikel gespeichert.";
+            _bearbeitet = new Artikel { Id = id };
+            await Laden();
+        }
+        _beschaeftigt = false;
+    }
+
+    private async Task Korrigieren()
+    {
+        _ok = null;
+        if (_bearbeitet is not { Id: > 0 } a) return;
+        if (Eingabe.Zahl(_kMenge) is not { } menge) { Fehler = "Die Menge ist keine Zahl (z. B. -2 oder 5)."; return; }
+        if (Eingabe.Datum(_kDatum) is not { } datum) { Fehler = "Datum bitte als TT.MM.JJJJ."; return; }
+        _beschaeftigt = true;
+        if (await Versuchen(() => Mit<LagerDienst>(d => d.KorrigierenAsync(a.Id, datum, menge, _kGrund ?? "", Benutzer))))
+        {
+            _ok = "Bestand korrigiert.";
+            await Laden();
+        }
+        _beschaeftigt = false;
+    }
+
+    private void NachtragenOeffnen(OffenerWareneinkauf w)
+    {
+        _nachtragen = w;
+        _zeilen = [new WarenZeilen.WarenZeile()];
+        _aufteilen = true;
+        _fensterFehler = null;
+    }
+
+    private async Task Nachtragen()
+    {
+        if (_nachtragen is not { } w) return;
+        var (zeilen, fehler) = WarenZeilen.Lesen(_zeilen);
+        if (fehler.Count > 0) { _fensterFehler = string.Join(" ", fehler); return; }
+        _beschaeftigt = true;
+        if (await Versuchen(() => Mit<LagerDienst>(d => d.ZugangNachtragenAsync(w.AusgabeId, zeilen, _aufteilen, Benutzer))))
+        {
+            _nachtragen = null;
+            _ok = "Die Stück sind im Lager.";
+            await Laden();
+        }
+        else
+        {
+            _fensterFehler = Fehler;
+            Fehler = null;
+        }
+        _beschaeftigt = false;
+    }
+
+    private void JahrGewaehlt(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var j)) Navigation.NavigateTo($"lager?jahr={j}");
+    }
+}

@@ -154,6 +154,46 @@ else
         </div>
     </div>
 
+    @if (_margen.Any(m => m.Marge.Verkauft != 0 || m.Marge.Umsatz != 0))
+    {
+        var summe = _margen.Select(m => m.Marge).Aggregate(new Marge(0, 0, 0), (x, y) => x + y);
+        var groesster = Math.Max(1m, _margen.Max(m => m.Marge.Umsatz));
+        <div class="zweispaltig">
+            <section class="haupt karte" style="display:flex;flex-direction:column;gap:14px" aria-labelledby="mg-titel">
+                <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+                    <h2 id="mg-titel">Marge je Artikel @_jahr</h2>
+                    <span class="gedimmt klein">aus ausgestellten Rechnungen, Stornos abgezogen</span>
+                </div>
+                <div class="tabelle-box"><table>
+                    <thead><tr><th>Artikel</th><th class="zahl">Verkauft</th><th class="zahl">Umsatz</th><th class="zahl">Wareneinsatz</th><th class="zahl">Rohertrag</th><th class="zahl">Marge</th></tr></thead>
+                    <tbody>
+                        @foreach (var (artikel, m) in _margen)
+                        {
+                            <tr><td>@artikel.Name</td><td class="zahl">@Eingabe.Menge(m.Verkauft)</td><td class="zahl">@Eingabe.Betrag(m.Umsatz)</td><td class="zahl">@Eingabe.Betrag(m.Wareneinsatz)</td>
+                                <td class="zahl @(m.Rohertrag > 0 ? "plus" : m.Rohertrag < 0 ? "minus" : "")">@Eingabe.Betrag(m.Rohertrag)</td><td class="zahl @(m.Prozent is null ? "gedimmt" : "")">@(m.Prozent is { } p ? $"{p:0} %" : "—")</td></tr>
+                        }
+                    </tbody>
+                    <tfoot><tr><td>Summe</td><td class="zahl"></td><td class="zahl">@Eingabe.Betrag(summe.Umsatz)</td><td class="zahl">@Eingabe.Betrag(summe.Wareneinsatz)</td>
+                        <td class="zahl plus">@Eingabe.Betrag(summe.Rohertrag)</td><td class="zahl">@(summe.Prozent is { } sp ? $"{sp:0} %" : "—")</td></tr></tfoot>
+                </table></div>
+                <p class="gedimmt klein" style="margin:0">Wareneinsatz = verkaufte Stück × Ø Einkauf zum Zeitpunkt des Verkaufs. Das ist eine Kennzahl für dich, sie ändert den steuerlichen Gewinn nicht.</p>
+            </section>
+            <aside class="seite karte marge" aria-labelledby="ant-titel">
+                <h2 id="ant-titel">Woher der Rohertrag kommt</h2>
+                @foreach (var (artikel, m) in _margen.Where(x => x.Marge.Umsatz > 0))
+                {
+                    var einsatz = (int)Math.Round(Math.Max(0, m.Wareneinsatz) / groesster * 100);
+                    var ertrag = (int)Math.Round(Math.Max(0, m.Rohertrag) / groesster * 100);
+                    <div class="marge-zeile">
+                        <div class="marge-kopf"><span>@artikel.Name</span><b>@Eingabe.Betrag(m.Rohertrag) €</b></div>
+                        <div class="leiste" role="img" aria-label="Umsatz @Eingabe.Betrag(m.Umsatz) Euro, davon @Eingabe.Betrag(m.Wareneinsatz) Euro Wareneinsatz"><span class="einsatz" style="width:@(einsatz)%"></span><span class="ertrag" style="width:@(ertrag)%"></span></div>
+                    </div>
+                }
+                <div class="gedimmt klein" style="display:flex;gap:16px;flex-wrap:wrap"><span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:rgba(var(--tv-akzent-rgb),.45)"></span> Wareneinsatz</span><span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#2fb36b"></span> Rohertrag</span></div>
+            </aside>
+        </div>
+    }
+
     <section class="karte" style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between" aria-labelledby="paket-titel">
         <div style="min-width:0">
             <h2 id="paket-titel">Inhalt des Pakets für die Steuerberatung</h2>
@@ -168,6 +208,7 @@ else
 
     private int _jahr;
     private Auswertung? _a;
+    private List<(Artikel Artikel, Marge Marge)> _margen = [];
 
     private DateOnly Heute => Ortszeit.Heute(Zeit);
     private IEnumerable<int> Jahre => Enumerable.Range(Math.Min(_jahr, Heute.Year - 2), Math.Max(Heute.Year, _jahr) - Math.Min(_jahr, Heute.Year - 2) + 1).Reverse();
@@ -178,6 +219,7 @@ else
         _a = null;
         var jahr = _jahr;
         await Versuchen(async () => _a = await Mit<AuswertungDienst, Auswertung>(d => d.JahrAsync(jahr, Benutzer)));
+        _margen = await Mit<LagerDienst, List<(Artikel, Marge)>>(d => d.MargenAsync(jahr));
     }
 
     private void JahrGewaehlt(ChangeEventArgs e)

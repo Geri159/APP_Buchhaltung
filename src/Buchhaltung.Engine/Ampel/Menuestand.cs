@@ -76,6 +76,16 @@ public static class Menuestand
         return new(punkt, new Menuebalken(anteil, offenMinuten == 0 ? Ampelfarbe.Gruen : Ampelfarbe.Gelb, text));
     }
 
+    /// <summary>Gelber Kreis mit der Zahl der aktiven Artikel unter dem Mindestbestand, Balken = Anteil der Artikel mit genug Bestand.</summary>
+    public static Menuekachel Lager(int nachbestellen, int aktiv)
+    {
+        if (aktiv == 0) return new();
+        var anteil = (decimal)(aktiv - nachbestellen) / aktiv;
+        return new(nachbestellen > 0 ? new Menuepunkt(nachbestellen, Ampelfarbe.Gelb, $"{nachbestellen} unter Mindestbestand") : null,
+            new Menuebalken(anteil, nachbestellen == 0 ? Ampelfarbe.Gruen : Ampelfarbe.Gelb,
+                nachbestellen == 0 ? $"{aktiv} Artikel, alle vorrätig" : $"{nachbestellen} nachbestellen"));
+    }
+
     public static Menuekachel Grenzwerte(int unbestaetigt) =>
         new(unbestaetigt > 0 ? new Menuepunkt(unbestaetigt, Ampelfarbe.Gelb, $"{unbestaetigt} nicht bestätigt") : null);
 

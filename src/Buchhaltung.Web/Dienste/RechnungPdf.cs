@@ -48,7 +48,7 @@ public sealed class RechnungPdf : IRechnungsPdf
         {
             $"Nr. {r.Nummer ?? "(Entwurf)"}",
             $"Datum {r.Rechnungsdatum:dd.MM.yyyy}",
-            r.LeistungVon == r.LeistungBis ? $"Leistung {r.LeistungVon:dd.MM.yyyy}" : $"Leistung {r.LeistungVon:dd.MM.} – {r.LeistungBis:dd.MM.yyyy}",
+            Rechnungstexte.Leistungszeile(r),
         };
         var my = ty - 10 * Mm;
         foreach (var m in meta) { satz.Schreiben(m, Rechts, my, 9.5f, Grau, ausrichtung: SKTextAlign.Right); my += 4.6f * Mm; }

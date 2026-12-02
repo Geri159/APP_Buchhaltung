@@ -12,6 +12,7 @@ public sealed record E1aZeile(string Kennzahl, string Bezeichnung, decimal Betra
 public static class E1a
 {
     public const string Einnahmen = "9040";
+    public const string Waren = "9100";
     public const string Afa = "9130";
     public const string Fahrt = "9160";
     public const string Svs = "9225";
@@ -20,13 +21,14 @@ public static class E1a
     public static readonly IReadOnlyDictionary<string, string> Bezeichnungen = new Dictionary<string, string>
     {
         [Einnahmen] = "Betriebseinnahmen",
+        [Waren] = "Waren, Rohstoffe, Hilfsstoffe",
         [Afa] = "Absetzung für Abnutzung (AfA)",
         [Fahrt] = "Reise- und Fahrtspesen",
         [Svs] = "Eigene Pflichtversicherung (SVS)",
         [Uebrige] = "Übrige Betriebsausgaben",
     };
 
-    /// <summary>Vorschlag: Fahrt → 9160, SVS → 9225, alles andere → 9230 [prüfen].</summary>
+    /// <summary>Vorschlag: Wareneinkauf → 9100, Fahrt → 9160, SVS → 9225, alles andere → 9230 [prüfen].</summary>
     public static string KennzahlFuer(string kategorie) => E1aZuordnung.Vorschlag.KennzahlFuer(kategorie);
 
     /// <summary>
@@ -60,11 +62,12 @@ public sealed record E1aZuordnung(IReadOnlyDictionary<string, string> Kennzahlen
     public static E1aZuordnung Vorschlag { get; } = new(
         new Dictionary<string, string>
         {
+            [E1a.Waren] = E1a.Bezeichnungen[E1a.Waren],
             [E1a.Fahrt] = E1a.Bezeichnungen[E1a.Fahrt],
             [E1a.Svs] = E1a.Bezeichnungen[E1a.Svs],
             [E1a.Uebrige] = E1a.Bezeichnungen[E1a.Uebrige],
         },
-        new Dictionary<string, string> { ["Fahrt"] = E1a.Fahrt, ["SVS"] = E1a.Svs });
+        new Dictionary<string, string> { [Ausgabekategorien.Wareneinkauf] = E1a.Waren, ["Fahrt"] = E1a.Fahrt, ["SVS"] = E1a.Svs });
 
     public string KennzahlFuer(string kategorie) => Kategorien.TryGetValue(kategorie, out var kz) ? kz : E1a.Uebrige;
 

@@ -71,24 +71,46 @@
                             @foreach (var k in _kunden) { <option value="@k.Id">@k.Name</option> }
                         </select></div>
                     <div class="feld"><label for="re-datum">Rechnungsdatum</label><input id="re-datum" class="eingabe" @bind="_datum" /></div>
-                    <div class="feld"><label for="re-von">Leistung von</label><input id="re-von" class="eingabe" @bind="_von" /></div>
-                    <div class="feld"><label for="re-bis">Leistung bis</label><input id="re-bis" class="eingabe" @bind="_bis" /></div>
+                    @if (NurWaren)
+                    {
+                        <div class="feld"><label for="re-bis">Lieferdatum</label><input id="re-bis" class="eingabe" @bind="_bis" /></div>
+                    }
+                    else
+                    {
+                        <div class="feld"><label for="re-von">Leistung von</label><input id="re-von" class="eingabe" @bind="_von" /></div>
+                        <div class="feld"><label for="re-bis">Leistung bis</label><input id="re-bis" class="eingabe" @bind="_bis" /></div>
+                    }
                     <div class="feld"><label for="re-ziel">Zahlungsziel</label>
                         <select id="re-ziel" class="eingabe" @bind="_zielTage">
                             @foreach (var t in new[] { 14, 7, 30, 0 }) { <option value="@t">@(t == 0 ? "sofort" : $"{t} Tage")</option> }
                         </select></div>
                 </div>
                 <div class="tabelle-box"><table class="pos">
-                    <thead><tr><th>Leistung</th><th class="zahl">Menge</th><th>Einheit</th><th class="zahl">Preis</th><th class="zahl">Summe</th><th></th></tr></thead>
+                    <thead><tr><th>Position</th><th class="zahl">Menge</th><th>Einheit</th><th class="zahl">Preis</th><th class="zahl">Summe</th>@if (MitArtikeln) { <th>Lager</th> }<th></th></tr></thead>
                     <tbody>
                         @foreach (var p in _positionen)
                         {
+                            var lager = p.ArtikelId is { } aid ? _artikel.FirstOrDefault(a => a.Artikel.Id == aid) : null;
                             <tr>
-                                <td style="min-width:220px"><input class="eingabe" aria-label="Leistung" @bind="p.Text" @bind:event="oninput" /></td>
-                                <td style="width:90px"><input class="eingabe zahl" aria-label="Menge" inputmode="decimal" @bind="p.Menge" @bind:event="oninput" /></td>
-                                <td style="width:120px"><input class="eingabe" aria-label="Einheit" list="einheiten" @bind="p.Einheit" /></td>
-                                <td style="width:110px"><input class="eingabe zahl" aria-label="Preis" inputmode="decimal" @bind="p.Preis" @bind:event="oninput" /></td>
+                                <td style="min-width:180px"><input class="eingabe" aria-label="Position" @bind="p.Text" @bind:event="oninput" />
+                                    @if (p.ArtikelId is not null) { <div class="gedimmt klein" style="margin-top:4px">Artikel @(lager?.Artikel.Nummer ?? "") · aus dem Lager</div> }</td>
+                                <td style="width:@(p.ArtikelId is null ? "90px" : "140px")">
+                                    @if (p.ArtikelId is not null && !Gesperrt)
+                                    {
+                                        <span class="menge"><button type="button" aria-label="Eins weniger" @onclick="() => MengeAendern(p, -1)">−</button><input class="eingabe zahl" aria-label="Menge" inputmode="decimal" @bind="p.Menge" @bind:event="oninput" /><button type="button" aria-label="Eins mehr" @onclick="() => MengeAendern(p, 1)">+</button></span>
+                                    }
+                                    else
+                                    {
+                                        <input class="eingabe zahl" aria-label="Menge" inputmode="decimal" @bind="p.Menge" @bind:event="oninput" />
+                                    }
+                                </td>
+                                <td style="width:@(p.ArtikelId is null ? "120px" : "70px")">@if (p.ArtikelId is null) { <input class="eingabe" aria-label="Einheit" list="einheiten" @bind="p.Einheit" /> } else { <span class="gedimmt">@p.Einheit</span> }</td>
+                                <td style="width:110px;min-width:90px"><input class="eingabe zahl" aria-label="Preis" inputmode="decimal" @bind="p.Preis" @bind:event="oninput" /></td>
                                 <td class="zahl">@Eingabe.Betrag(p.Position.Summe)</td>
+                                @if (MitArtikeln)
+                                {
+                                    <td>@if (lager is not null && !Gesperrt) { <span class="plakette @(Reicht(p, lager) ? "ok" : "warn")">@Eingabe.Menge(lager.Stand.Bestand) auf Lager</span> }</td>
+                                }
                                 <td class="aktion">@if (!Gesperrt) { <button class="link-knopf" type="button" title="Position entfernen" @onclick="() => _positionen.Remove(p)">✕</button> }</td>
                             </tr>
                         }
@@ -97,13 +119,29 @@
                 <datalist id="einheiten"><option value="Stunden"></option><option value="Stück"></option><option value="Pauschale"></option></datalist>
                 @if (!Gesperrt)
                 {
+                    @if (_wahlOffen)
+                    {
+                        <div class="wahl" role="group" aria-label="Artikel wählen">
+                            <div class="gedimmt klein">Artikel aus dem Lager wählen</div>
+                            @foreach (var a in _artikel)
+                            {
+                                <button class="wahl-zeile" type="button" @onclick="() => ArtikelNehmen(a)"><span>@a.Artikel.Name</span><span class="gedimmt">@Eingabe.Betrag(a.Artikel.Verkaufspreis) €</span><span class="plakette @(a.Stand.Bestand > 0 ? "ok" : "warn")">@Eingabe.Menge(a.Stand.Bestand) auf Lager</span></button>
+                            }
+                            @if (_artikel.Count == 0) { <span class="gedimmt klein">Noch keine Artikel. Unter <a href="lager">Artikel &amp; Lager</a> anlegen.</span> }
+                        </div>
+                    }
                     <div class="knopfreihe">
-                        <button class="knopf-rand" type="button" @onclick="PositionHinzufuegen">Position hinzufügen</button>
+                        <button class="knopf-rand" type="button" @onclick="() => _wahlOffen = !_wahlOffen">@(_wahlOffen ? "Auswahl schließen" : "Artikel hinzufügen")</button>
+                        <button class="knopf-rand" type="button" @onclick="PositionHinzufuegen">Leistung hinzufügen</button>
                         @if (_offeneStunden.Count > 0)
                         {
                             <button class="knopf-rand" type="button" @onclick="StundenUebernehmen">Offene Stunden übernehmen (@Eingabe.Stunden(_offeneStunden.Sum(p => p.Minuten ?? 0)))</button>
                         }
                     </div>
+                }
+                @if (!Gesperrt && ZuWenig() is { } zuWenig)
+                {
+                    <div class="hinweis warn">@zuWenig Ausstellen geht trotzdem: Der Bestand wird dann negativ und der Artikel steht auf „nachbestellen“.</div>
                 }
                 <div class="feld"><label for="re-text">Text unter der Rechnung</label><input id="re-text" class="eingabe" @bind="_schlusstext" @bind:event="oninput" /></div>
             </fieldset>
@@ -127,7 +165,7 @@
                 <span class="gedimmt klein" style="margin-left:auto">Summe <b style="color:#fff;font-size:18px">@Eingabe.Betrag(Inhalt().Summe) €</b></span>
             </div>
             @if (_dialog != Dialog.Keiner) { @DialogInhalt }
-            <p class="gedimmt klein" style="margin:0">Beim Ausstellen bekommt die Rechnung ihre Nummer, das PDF wird mit Prüfsumme als Beleg abgelegt und die offene Einnahme fließt in die Hochrechnung. Danach ist sie nicht mehr änderbar: Korrekturen nur über Storno- oder Gutschriftsrechnung mit Bezug. Übernommene Stunden werden in der Arbeitszeit automatisch als verrechnet markiert.</p>
+            <p class="gedimmt klein" style="margin:0">Beim Ausstellen bekommt die Rechnung ihre Nummer, das PDF wird mit Prüfsumme als Beleg abgelegt und die offene Einnahme fließt in die Hochrechnung. Danach ist sie nicht mehr änderbar: Korrekturen nur über Storno- oder Gutschriftsrechnung mit Bezug. Übernommene Stunden werden in der Arbeitszeit automatisch als verrechnet markiert. Artikel bucht die Buchhaltung beim Ausstellen aus dem Lager ab, ein Storno bucht sie wieder zu; der Preis gilt so, wie er auf der Rechnung steht.</p>
         </section>
 
         <aside class="seite" style="display:flex;flex-direction:column;gap:12px;flex-basis:380px" aria-label="Vorschau">
@@ -158,10 +196,10 @@
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap">
                     <h3>@Rechnungstexte.Titel(r.Art)</h3>
-                    <div style="text-align:right" class="leise">Nr. @(r.Nummer ?? "(Entwurf)")<br />Datum @r.Rechnungsdatum.ToString("dd.MM.yyyy")<br />Leistung @r.LeistungVon.ToString("dd.MM.") – @r.LeistungBis.ToString("dd.MM.yyyy")</div>
+                    <div style="text-align:right" class="leise">Nr. @(r.Nummer ?? "(Entwurf)")<br />Datum @r.Rechnungsdatum.ToString("dd.MM.yyyy")<br />@Rechnungstexte.Leistungszeile(r)</div>
                 </div>
                 <table>
-                    <thead><tr><th>Leistung</th><th style="text-align:right">Menge</th><th style="text-align:right">Betrag</th></tr></thead>
+                    <thead><tr><th>Position</th><th style="text-align:right">Menge</th><th style="text-align:right">Betrag</th></tr></thead>
                     <tbody>
                         @foreach (var p in r.Positionen)
                         {
@@ -177,7 +215,7 @@
                 </div>
                 <div class="fuss"><span>@(string.IsNullOrWhiteSpace(_firma.Iban) ? "IBAN [in den Einstellungen]" : $"IBAN {_firma.Iban}")</span><span>Seite 1</span></div>
             </div>
-            <p class="gedimmt klein" style="margin:0">Logo, Adresse, Bankverbindung und Farbe kommen aus den <a href="einstellungen">Einstellungen</a>. Den Kleinunternehmer-Hinweis und die Pflichtangaben setzt die Buchhaltung je Steuerfall selbst ein <span class="pruefen">[prüfen]</span>.</p>
+            <p class="gedimmt klein" style="margin:0">Logo, Adresse, Bankverbindung und Farbe kommen aus den <a href="einstellungen">Einstellungen</a>. Den Kleinunternehmer-Hinweis und die Pflichtangaben setzt die Buchhaltung je Steuerfall selbst ein <span class="pruefen">[prüfen]</span>. Bei Waren steht statt des Leistungszeitraums das Lieferdatum auf der Rechnung <span class="pruefen">[prüfen]</span>.</p>
         </aside>
     </div>
 }
@@ -197,7 +235,8 @@
         public string Einheit { get; set; } = "Stück";
         public string? Preis { get; set; }
         public IReadOnlyList<int>? Ids { get; init; }
-        public Rechnungsposition Position => new(Text, Eingabe.Zahl(Menge) ?? 0, Einheit, Eingabe.Zahl(Preis) ?? 0, Ids);
+        public int? ArtikelId { get; init; }
+        public Rechnungsposition Position => new(Text, Eingabe.Zahl(Menge) ?? 0, Einheit, Eingabe.Zahl(Preis) ?? 0, Ids, ArtikelId);
     }
 
     private enum Dialog { Keiner, Zahlung, Storno, Gutschrift }
@@ -209,7 +248,8 @@
     private string _filter = "alle";
     private List<Kunde> _kunden = [];
     private Firmenangaben _firma = new();
-    private bool _kundenOffen, _editorOffen, _beschaeftigt;
+    private bool _kundenOffen, _editorOffen, _beschaeftigt, _wahlOffen;
+    private List<Artikelzeile> _artikel = [];
 
     // Editor
     private int _id, _kundeId, _zielTage = 14;
@@ -225,6 +265,8 @@
     private string? _dlgDatum, _dlgBetrag, _dlgText;
 
     private bool Gesperrt => _stand == Rechnungsstand.Ausgestellt;
+    private bool NurWaren => _positionen.Count > 0 && _positionen.All(p => p.ArtikelId is not null);
+    private bool MitArtikeln => _positionen.Any(p => p.ArtikelId is not null);
     private Rechnungszeile? Aktuell => _liste.FirstOrDefault(z => z.Id == _id);
     private string Anfang => string.IsNullOrWhiteSpace(_firma.Name) ? "B" : _firma.Name.Trim()[..1].ToUpperInvariant();
 
@@ -248,6 +290,7 @@
     {
         _liste = await Mit<RechnungDienst, List<Rechnungszeile>>(d => d.ListeAsync(_jahr));
         _kunden = await Mit<KundenDienst, List<Kunde>>(d => d.ListeAsync());
+        _artikel = await Mit<LagerDienst, List<Artikelzeile>>(d => d.AuswahlAsync());
     }
 
     private IEnumerable<Rechnungszeile> Gefiltert(string f) => f switch
@@ -280,7 +323,9 @@
     {
         var heute = Ortszeit.Heute(Zeit);
         var kunde = _kunden.FirstOrDefault(k => k.Id == _kundeId);
-        return new Rechnungsinhalt(_art, _nummer, Eingabe.Datum(_datum) ?? heute, Eingabe.Datum(_von) ?? heute, Eingabe.Datum(_bis) ?? heute,
+        // Nur Waren: ein Lieferdatum (Leistung von = bis).
+        var bis = Eingabe.Datum(_bis) ?? heute;
+        return new Rechnungsinhalt(_art, _nummer, Eingabe.Datum(_datum) ?? heute, NurWaren ? bis : Eingabe.Datum(_von) ?? heute, bis,
             _zielTage, kunde is null ? _empfaenger : KundenDienst.Empfaenger(kunde), _positionen.Select(p => p.Position).ToList(),
             string.IsNullOrWhiteSpace(_schlusstext) ? null : _schlusstext, BezugNummer: _bezugNummer);
     }
@@ -316,8 +361,9 @@
         _schlusstext = inhalt.Schlusstext;
         _positionen = inhalt.Positionen.Select(p => new PosZeile
         {
-            Text = p.Text, Menge = Eingabe.Menge(p.Menge), Einheit = p.Einheit, Preis = Eingabe.Betrag(p.Einzelpreis), Ids = p.ZeiteintragIds,
+            Text = p.Text, Menge = Eingabe.Menge(p.Menge), Einheit = p.Einheit, Preis = Eingabe.Betrag(p.Einzelpreis), Ids = p.ZeiteintragIds, ArtikelId = p.ArtikelId,
         }).ToList();
+        _wahlOffen = false;
         _pruefung = []; _meldung = null; Fehler = null; _dialog = Dialog.Keiner;
         _editorOffen = true;
         await OffeneStundenLaden();
@@ -357,6 +403,28 @@
     }
 
     private void PositionHinzufuegen() => _positionen.Add(new PosZeile());
+
+    /// <summary>Artikel aus dem Lager übernehmen: Text, Einheit und Preis aus dem Artikelstamm; schon vorhanden = eins mehr.</summary>
+    private void ArtikelNehmen(Artikelzeile a)
+    {
+        if (_positionen.FirstOrDefault(p => p.ArtikelId == a.Artikel.Id) is { } da) { MengeAendern(da, 1); return; }
+        _positionen.RemoveAll(p => p.ArtikelId is null && p.Ids is null && string.IsNullOrWhiteSpace(p.Text) && string.IsNullOrWhiteSpace(p.Preis));
+        _positionen.Add(new PosZeile { Text = a.Artikel.Text, Menge = "1", Einheit = a.Artikel.Einheit, Preis = Eingabe.Betrag(a.Artikel.Verkaufspreis), ArtikelId = a.Artikel.Id });
+        if (NurWaren && Eingabe.Datum(_datum) is { } d) _bis = d.ToString("dd.MM.yyyy");
+    }
+
+    private static void MengeAendern(PosZeile p, int um) => p.Menge = Eingabe.Menge(Math.Max(1, (Eingabe.Zahl(p.Menge) ?? 0) + um));
+
+    private static bool Reicht(PosZeile p, Artikelzeile a) => (Eingabe.Zahl(p.Menge) ?? 0) <= a.Stand.Bestand;
+
+    private string? ZuWenig()
+    {
+        var texte = _positionen.Where(p => p.ArtikelId is not null).GroupBy(p => p.ArtikelId!.Value)
+            .Select(g => (Menge: g.Sum(p => Eingabe.Zahl(p.Menge) ?? 0), Artikel: _artikel.FirstOrDefault(a => a.Artikel.Id == g.Key)))
+            .Where(x => x.Artikel is not null && x.Menge > x.Artikel.Stand.Bestand)
+            .Select(x => $"Nur noch {Eingabe.Menge(Math.Max(0, x.Artikel!.Stand.Bestand))} {x.Artikel.Artikel.Einheit} „{x.Artikel.Artikel.Name}“ auf Lager.").ToList();
+        return texte.Count == 0 ? null : string.Join(" ", texte);
+    }
 
     private bool Eingaben()
     {

@@ -239,3 +239,24 @@ td.einzug{padding-left:28px}
 .menue a.kachel{padding:8px 10px}
 }
 @media (prefers-reduced-motion:no-preference){.kachel-balken>span{transition:width .4s ease}}
+/* Artikel & Lager (Mockup Zubehör mit Lager) */
+.bestand{display:flex;flex-direction:column;gap:4px;min-width:120px}
+.bestand .leiste{height:8px;border-radius:4px}
+.leiste>span{display:block;height:100%}
+.leiste .einsatz{background:rgba(var(--tv-akzent-rgb),.45)}
+.leiste .ertrag{background:#2fb36b}
+.leiste .genug{background:#2fb36b}
+.leiste .knapp{background:#2fb36b}
+.leiste .nachbestellen{background:#f0ad21}
+.marge{display:flex;flex-direction:column;gap:14px}
+.marge-zeile{display:flex;flex-direction:column;gap:6px}
+.marge-kopf{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.menge{display:inline-flex;align-items:center;gap:4px}
+.menge button{width:36px;height:36px;border-radius:8px;border:1px solid #3a3e47;background:transparent;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.menge input{width:56px;text-align:center;padding-left:6px;padding-right:6px}
+.wahl{border:1px solid rgba(var(--tv-akzent-rgb),.5);border-radius:10px;background:#12141a;padding:12px;display:flex;flex-direction:column;gap:6px}
+.wahl-zeile{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;background:transparent;border:0;border-radius:8px;color:inherit;font:inherit;text-align:left;padding:10px 12px;cursor:pointer;min-height:44px}
+.wahl-zeile:hover{background:rgba(255,255,255,.06)}
+.schalter{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
+.schalter input{width:20px;height:20px;accent-color:var(--tv-akzent)}
+.zeilenknopf{background:transparent;border:0;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer;font-weight:600;min-height:32px}

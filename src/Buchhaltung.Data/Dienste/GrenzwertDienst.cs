@@ -13,10 +13,14 @@ public sealed record Grenzwertaenderung(DateTime ZeitUtc, GrenzwertArt Art, Gren
 /// <summary>Grenzwerte je Jahr lesen, ein Jahr aus Vorjahr/Vorlage anlegen und Werte bestätigen oder ändern.</summary>
 public sealed class GrenzwertDienst(BuchhaltungDb db, TimeProvider zeit)
 {
+    /// <summary>Ein Jahr wird nur einmal gleichzeitig angelegt (Menü und Seite fragen beim ersten Aufruf parallel).</summary>
+    private static readonly SemaphoreSlim Anlegen = new(1, 1);
+
     /// <summary>Gültige Fassungen eines Jahres (ohne Nachfolger); null, wenn das Jahr noch nicht angelegt ist.</summary>
     public async Task<Jahresgrenzwerte?> LadenAsync(int jahr, CancellationToken ct = default)
     {
         var eintraege = await Gueltig(jahr).ToListAsync(ct);
+        if (eintraege.GroupBy(e => e.Art).Any(g => g.Count() > 1)) eintraege = await DoppelteZusammenfuehrenAsync(jahr, ct);
         return eintraege.Count == 0
             ? null
             : new Jahresgrenzwerte(jahr, eintraege.Select(e => new Grenzwert(e.Jahr, e.Art, e.Wert, e.Bestaetigt)));
@@ -27,6 +31,13 @@ public sealed class GrenzwertDienst(BuchhaltungDb db, TimeProvider zeit)
     /// Arten ergänzt; bestehende Werte bleiben unverändert. Liefert die Zahl der neu angelegten Werte.
     /// </summary>
     public async Task<int> JahrAnlegenAsync(int jahr, string von, CancellationToken ct = default)
+    {
+        await Anlegen.WaitAsync(ct);
+        try { return await JahrAnlegenIntern(jahr, von, ct); }
+        finally { Anlegen.Release(); }
+    }
+
+    private async Task<int> JahrAnlegenIntern(int jahr, string von, CancellationToken ct)
     {
         var vorhanden = await Gueltig(jahr).Select(e => e.Art).ToListAsync(ct);
         var vorjahr = await LadenAsync(jahr - 1, ct);
@@ -101,11 +112,29 @@ public sealed class GrenzwertDienst(BuchhaltungDb db, TimeProvider zeit)
     public async Task<List<Grenzwertaenderung>> ProtokollAsync(int jahr, CancellationToken ct = default)
     {
         var alle = await db.Grenzwerte.AsNoTracking().Where(e => e.Jahr == jahr).ToListAsync(ct);
-        var vorgaenger = alle.Where(e => e.ErsetztDurchId != null).ToDictionary(e => e.ErsetztDurchId!.Value);
+        // Nach dem Zusammenführen doppelter Werte kann eine Fassung mehrere Vorgänger haben; es zählt der jüngste.
+        var vorgaenger = alle.Where(e => e.ErsetztDurchId != null).GroupBy(e => e.ErsetztDurchId!.Value).ToDictionary(g => g.Key, g => g.MaxBy(e => e.Id)!);
         return alle.Select(e => vorgaenger.TryGetValue(e.Id, out var alt)
                 ? new Grenzwertaenderung(e.AngelegtAmUtc, e.Art, alt.Wert == e.Wert ? Grenzwertaenderungsart.Bestaetigt : Grenzwertaenderungsart.Geaendert, alt.Wert, e.Wert, e.Quelle, e.AngelegtVon)
                 : new Grenzwertaenderung(e.AngelegtAmUtc, e.Art, Grenzwertaenderungsart.Angelegt, null, e.Wert, e.Quelle, e.AngelegtVon))
             .OrderByDescending(a => a.ZeitUtc).ThenByDescending(a => a.Art).ToList();
+    }
+
+    /// <summary>
+    /// Bereinigt doppelt angelegte Werte eines Jahres (früher möglich, wenn zwei Aufrufe das Jahr gleichzeitig anlegten): Es bleibt der
+    /// bestätigte, sonst der jüngste; die anderen bekommen ihn als Nachfolger. Nichts wird gelöscht.
+    /// </summary>
+    private async Task<List<GrenzwertEintrag>> DoppelteZusammenfuehrenAsync(int jahr, CancellationToken ct)
+    {
+        var gueltig = await Gueltig(jahr).ToListAsync(ct);
+        foreach (var g in gueltig.GroupBy(e => e.Art).Where(g => g.Count() > 1))
+        {
+            var bleibt = g.OrderByDescending(e => e.Bestaetigt).ThenByDescending(e => e.Id).First();
+            foreach (var e in g.Where(e => e != bleibt)) e.ErsetztDurchId = bleibt.Id;
+            Protokoll.Schreiben(db, zeit, "System", "Grenzwert", $"{jahr} {g.Key}", "doppelt angelegt, zusammengeführt", $"{g.Count()} Fassungen, gilt {bleibt.Wert:0.00}");
+        }
+        await db.SaveChangesAsync(ct);
+        return await Gueltig(jahr).ToListAsync(ct);
     }
 
     private IQueryable<GrenzwertEintrag> Gueltig(int jahr) =>
