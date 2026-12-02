@@ -92,6 +92,11 @@ sudo rsync -a --delete /tmp/buchhaltung-neu/ /opt/buchhaltung/app/
 sudo chown -R root:root /opt/buchhaltung/app
 ```
 
+Das Paket ist etwa 20 MB groß. Es enthält von SkiaSharp (für die PDFs) nur die Linux-x64-Bibliothek; die Dateien für Windows,
+Mac und ARM lässt das Projekt beim Veröffentlichen weg (wie bei DoubleOut). Für einen Server mit ARM-Prozessor:
+`-p:BuchhaltungZielplattform=linux-arm64`. Vor dem Hochladen den alten Ordner `veroeffentlicht` am PC löschen, sonst bleiben
+Dateien eines früheren Veröffentlichens liegen. `rsync --delete` räumt am Server übrige Dateien weg.
+
 Auf dem knappen Test-VPS nicht am Server bauen: Das Bauen braucht mehr Speicher als der Betrieb.
 
 ## 6. Dienst einrichten (systemd)

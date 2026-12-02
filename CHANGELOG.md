@@ -23,6 +23,7 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - App-Rahmen mit Kopf und Menü nach dem Mockup, Seiten Rechnungen und Arbeitszeit.
 - Installationsanleitung `docs/installation.md` (Test-VPS und eigener Server).
 ### Geändert
+- Veröffentlichen legt von SkiaSharp nur die Linux-x64-Bibliothek bei (ca. 20 statt 446 MB), wie DoubleOut.
 - Datenbankverbindung ohne automatische Wiederholung, weil die Dienste eigene Transaktionen verwenden.
 ### Behoben
 -
