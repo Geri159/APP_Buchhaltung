@@ -20,6 +20,11 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
     public DbSet<Beleg> Belege => Set<Beleg>();
     public DbSet<Ausgabebuchung> Ausgaben => Set<Ausgabebuchung>();
     public DbSet<Anlagegut> Anlagen => Set<Anlagegut>();
+    public DbSet<Kontoauszug> Kontoauszuege => Set<Kontoauszug>();
+    public DbSet<Bankumsatz> Bankumsaetze => Set<Bankumsatz>();
+    public DbSet<DoubleOutRechnungseintrag> DoubleOutRechnungen => Set<DoubleOutRechnungseintrag>();
+    public DbSet<DoubleOutZahlung> DoubleOutZahlungen => Set<DoubleOutZahlung>();
+    public DbSet<DoubleOutImportlauf> DoubleOutImporte => Set<DoubleOutImportlauf>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -163,6 +168,74 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
             e.Property(x => x.AusscheidenGrund).HasMaxLength(300);
             e.Property(x => x.AngelegtVon).HasMaxLength(100);
             e.HasOne<Beleg>().WithMany().HasForeignKey(x => x.BelegId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Kontoauszug>(e =>
+        {
+            e.ToTable("Kontoauszuege");
+            e.Property(x => x.Dateiname).HasMaxLength(255);
+            e.Property(x => x.Iban).HasMaxLength(34);
+            e.Property(x => x.Anfangssaldo).HasPrecision(18, 2);
+            e.Property(x => x.Endsaldo).HasPrecision(18, 2);
+            e.Property(x => x.EingelesenVon).HasMaxLength(100);
+            e.HasOne<Beleg>().WithMany().HasForeignKey(x => x.BelegId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Bankumsatz>(e =>
+        {
+            e.ToTable("Bankumsaetze");
+            e.Property(x => x.Schluessel).HasMaxLength(100);
+            e.HasIndex(x => x.Schluessel).IsUnique();
+            e.Property(x => x.Iban).HasMaxLength(34);
+            e.Property(x => x.Betrag).HasPrecision(18, 2);
+            e.Property(x => x.Waehrung).HasMaxLength(3);
+            e.Property(x => x.Gegenpartei).HasMaxLength(200);
+            e.Property(x => x.GegenIban).HasMaxLength(34);
+            e.Property(x => x.Verwendungszweck).HasMaxLength(1000);
+            e.Property(x => x.Referenz).HasMaxLength(200);
+            e.Property(x => x.Stand).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Zuordnung).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Bezug).HasMaxLength(300);
+            e.Property(x => x.BestaetigtVon).HasMaxLength(100);
+            e.HasIndex(x => x.Buchungsdatum);
+            e.HasOne<Kontoauszug>().WithMany().HasForeignKey(x => x.KontoauszugId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Ausgabebuchung>().WithMany().HasForeignKey(x => x.AusgabeId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<DoubleOutRechnungseintrag>(e =>
+        {
+            e.ToTable("DoubleOutRechnungen");
+            e.Property(x => x.Nummer).HasMaxLength(30);
+            e.HasIndex(x => x.Nummer).IsUnique();
+            e.Property(x => x.Art).HasMaxLength(40);
+            e.Property(x => x.Kunde).HasMaxLength(200);
+            e.Property(x => x.Land).HasMaxLength(2);
+            e.Property(x => x.Uid).HasMaxLength(30);
+            e.Property(x => x.Leistung).HasMaxLength(300);
+            e.Property(x => x.Netto).HasPrecision(18, 2);
+            e.Property(x => x.Umsatzsteuer).HasPrecision(18, 2);
+            e.Property(x => x.Brutto).HasPrecision(18, 2);
+            e.Property(x => x.Steuerfall).HasMaxLength(60);
+            e.Property(x => x.Stand).HasMaxLength(40);
+            e.HasOne<Kunde>().WithMany().HasForeignKey(x => x.KundeId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<DoubleOutZahlung>(e =>
+        {
+            e.ToTable("DoubleOutZahlungen");
+            e.Property(x => x.Nummer).HasMaxLength(30);
+            e.HasIndex(x => x.Nummer);
+            e.Property(x => x.Betrag).HasPrecision(18, 2);
+            e.Property(x => x.Quelle).HasMaxLength(200);
+            e.Property(x => x.AngelegtVon).HasMaxLength(100);
+        });
+
+        b.Entity<DoubleOutImportlauf>(e =>
+        {
+            e.ToTable("DoubleOutImporte");
+            e.Property(x => x.Dateiname).HasMaxLength(255);
+            e.Property(x => x.Von).HasMaxLength(100);
+            e.Property(x => x.Meldungen).HasMaxLength(8000);
         });
     }
 }

@@ -1,0 +1,195 @@
+@page "/einnahmen"
+@inherits Seite
+@inject NavigationManager Navigation
+
+<PageTitle>Einnahmen @_jahr · Buchhaltung</PageTitle>
+
+<div class="titelzeile">
+    <div>
+        <h1>Einnahmen @_jahr</h1>
+        <p class="unter">Eigene Rechnungen und Rechnungen aus DoubleOut · im Jahr gezählt wird das <b style="color:#e6e6e6">Zahlungsdatum</b>, nicht das Rechnungsdatum</p>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px">
+        <select class="jahr" aria-label="Jahr" value="@_jahr" @onchange="JahrGewaehlt">
+            @foreach (var j in Jahre)
+            {
+                <option value="@j">@j</option>
+            }
+        </select>
+        <label class="knopf datei-knopf">
+            DoubleOut-Export importieren
+            <InputFile @key="_dateiSchluessel" OnChange="Importieren" accept=".csv,text/csv" />
+        </label>
+    </div>
+</div>
+
+@if (Fehler is not null)
+{
+    <div class="fehlerbox" role="alert" style="margin-bottom:16px">@Fehler</div>
+}
+
+<div class="zweispaltig">
+    <div class="haupt karte" style="display:flex;flex-direction:column;gap:16px">
+        <div class="filter" role="group" aria-label="Filter">
+            @foreach (var (schluessel, name) in Filterliste)
+            {
+                <button class="chip @(_filter == schluessel ? "an" : "")" type="button" aria-pressed="@(_filter == schluessel ? "true" : "false")" @onclick="() => _filter = schluessel">@name (@Anzahl(schluessel))</button>
+            }
+        </div>
+        @if (_zeilen is null)
+        {
+            <p class="gedimmt">Wird geladen.</p>
+        }
+        else if (_zeilen.Count == 0)
+        {
+            <p class="leer gedimmt">Für @_jahr gibt es noch keine Einnahmen. Eigene Rechnungen unter <a href="rechnungen">Rechnungen</a>, DoubleOut-Rechnungen über „DoubleOut-Export importieren“.</p>
+        }
+        else
+        {
+            <div class="tabelle-box"><table>
+                <thead><tr><th>Rechnung</th><th>Kunde</th><th>Art</th><th>Steuerfall</th><th>Rechnungsdatum</th><th>Bezahlt am</th><th class="zahl">Betrag</th><th>Stand</th></tr></thead>
+                <tbody>
+                    @foreach (var z in Gefiltert)
+                    {
+                        <tr class="@(z.Storniert ? "zeile-storno" : "")">
+                            <td class="mono">
+                                @if (z.Quelle == Einnahmequelle.Eigen)
+                                {
+                                    <a href="rechnungen">@z.Nummer</a>
+                                }
+                                else
+                                {
+                                    @z.Nummer <span class="gedimmt klein">DO</span>
+                                }
+                            </td>
+                            <td>@z.Kunde <span class="gedimmt klein">@z.Land</span></td>
+                            <td>@z.Art</td>
+                            <td class="klein">@z.Steuerfall</td>
+                            <td>@z.Rechnungsdatum.ToString(z.Rechnungsdatum.Year == _jahr ? "dd.MM." : "dd.MM.yyyy")</td>
+                            <td>@(z.BezahltAm is { } b ? b.ToString(b.Year == _jahr ? "dd.MM." : "dd.MM.yyyy") : "—")</td>
+                            <td class="zahl">@Eingabe.Betrag(z.Betrag)</td>
+                            <td>@Stand(z)</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot><tr><td colspan="6">Zufluss @_jahr (@_zeilen.Sum(z => z.ZahlungenImJahr) Zahlungen)</td><td class="zahl plus">@Eingabe.Betrag(_zeilen.Sum(z => z.BezahltImJahr))</td><td class="gedimmt klein">offen @Eingabe.Betrag(_zeilen.Sum(z => z.Offen))</td></tr></tfoot>
+            </table></div>
+        }
+        <p class="gedimmt klein" style="margin:0">Kunden aus DoubleOut-Rechnungen werden in den gemeinsamen Kundenstamm übernommen. Eigene Rechnungen schreibst du unter <a href="rechnungen">Rechnungen</a>. Storno und Gutschrift sind eigene Belege mit Bezug auf die Ursprungsrechnung. Zahlungen kommen aus dem Bankabgleich, aus dem DoubleOut-Export oder von Hand bei der Rechnung.</p>
+    </div>
+
+    <aside class="seite" style="display:flex;flex-direction:column;gap:20px">
+        <section class="karte" style="display:flex;flex-direction:column;gap:12px" aria-labelledby="import-titel">
+            <h2 id="import-titel">Letzter Import</h2>
+            @if (_import is { } i)
+            {
+                <div class="mono">@i.Dateiname</div>
+                <div class="gedimmt klein">@Ortszeit.AusUtc(i.ZeitUtc).ToString("dd.MM.yyyy, HH:mm") · @i.Von</div>
+                <div style="display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:14px">
+                    <span class="gedimmt">Zeilen gelesen</span><span class="zahl">@i.Gelesen</span>
+                    <span class="gedimmt">neu</span><span class="zahl plus">@i.Neu</span>
+                    <span class="gedimmt">Zahlung ergänzt</span><span class="zahl">@i.ZahlungErgaenzt</span>
+                    <span class="gedimmt">unverändert</span><span class="zahl">@i.Unveraendert</span>
+                    <span class="gedimmt">Abweichungen</span><span class="zahl @(i.Abweichungen > 0 ? "minus" : "")">@i.Abweichungen</span>
+                </div>
+                @if (i.Meldungen is { } m)
+                {
+                    <ul class="meldungen">@foreach (var zeile in m.Split('\n')) { <li>@zeile</li> }</ul>
+                }
+            }
+            else
+            {
+                <p class="gedimmt klein" style="margin:0">Noch kein Import. In DoubleOut unter Betrieb → Verträge → Rechnungen den CSV-Export des Jahres herunterladen und hier importieren.</p>
+            }
+            <p class="gedimmt klein" style="margin:0">Schlüssel ist die Rechnungsnummer. Ein zweiter Import derselben Datei ändert nichts.</p>
+        </section>
+        <section class="karte" style="display:flex;flex-direction:column;gap:10px" aria-labelledby="spaeter-titel">
+            <h2 id="spaeter-titel">Später: automatisch</h2>
+            <p class="gedimmt klein" style="margin:0">Sobald DoubleOut die Schnittstelle hat, holt die Buchhaltung neue Rechnungen samt Zahlungsstand selbst ab (Einstellungen → Verbindung zu DoubleOut). Sie liest nur und schreibt nichts nach DoubleOut.</p>
+            <span class="plakette neutral" style="align-self:flex-start">noch nicht verfügbar</span>
+        </section>
+    </aside>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "jahr")] private int? JahrAusAdresse { get; set; }
+
+    private int _jahr;
+    private string _filter = "alle";
+    private List<Einnahmezeile>? _zeilen;
+    private Buchhaltung.Data.Entities.DoubleOutImportlauf? _import;
+    private int _dateiSchluessel;
+
+    private static readonly (string, string)[] Filterliste = [("alle", "Alle"), ("bezahlt", "Bezahlt"), ("offen", "Offen"), ("storno", "Storno und Gutschrift")];
+    private DateOnly Heute => Ortszeit.Heute(Zeit);
+    private IEnumerable<int> Jahre => Enumerable.Range(Math.Min(_jahr, Heute.Year - 2), Math.Max(Heute.Year, _jahr) - Math.Min(_jahr, Heute.Year - 2) + 1).Reverse();
+
+    private bool Passt(Einnahmezeile z, string filter) => filter switch
+    {
+        "bezahlt" => !z.IstStornoOderGutschrift && z.Bezahlt > 0 && !z.IstOffen,
+        "offen" => z.IstOffen,
+        "storno" => z.IstStornoOderGutschrift,
+        _ => true,
+    };
+
+    private int Anzahl(string filter) => _zeilen?.Count(z => Passt(z, filter)) ?? 0;
+    private IEnumerable<Einnahmezeile> Gefiltert => (_zeilen ?? []).Where(z => Passt(z, _filter));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _jahr = JahrAusAdresse is >= 2000 and <= 2100 ? JahrAusAdresse.Value : Heute.Year;
+        await Laden();
+    }
+
+    private async Task Laden() => await Mit<EinnahmenDienst>(async d =>
+    {
+        _zeilen = await d.ZeilenAsync(_jahr);
+        _import = await d.LetzterImportAsync();
+    });
+
+    private void JahrGewaehlt(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var j)) Navigation.NavigateTo($"einnahmen?jahr={j}");
+    }
+
+    private RenderFragment Stand(Einnahmezeile z)
+    {
+        if (z.Storniert) return @<span class="plakette neutral">@(z.Bezug ?? "storniert")</span>;
+        if (z.Betrag < 0) return @<span class="plakette neutral">@(z.Bezug ?? z.Art)</span>;
+        if (!z.IstOffen) return @<span class="plakette ok">bezahlt</span>;
+        if (z.Faellig is { } f && f < Heute) return @<span class="plakette rot">überfällig @(Heute.DayNumber - f.DayNumber) Tage</span>;
+        return @<span class="plakette warn">offen@(z.Faellig is { } ff ? $" · fällig {ff:dd.MM.}" : "")</span>;
+    }
+
+    private async Task Importieren(InputFileChangeEventArgs e)
+    {
+        Fehler = null;
+        try
+        {
+            if (e.File.Size > 10 * 1024 * 1024)
+            {
+                Fehler = "Die Datei ist größer als 10 MB. Ist das der DoubleOut-Export?";
+                return;
+            }
+            using var puffer = new MemoryStream();
+            await e.File.OpenReadStream(10 * 1024 * 1024).CopyToAsync(puffer);
+            puffer.Position = 0;
+            Buchhaltung.Engine.Import.DoubleOutImport gelesen;
+            try
+            {
+                gelesen = Buchhaltung.Engine.Import.DoubleOutExport.Lesen(puffer);
+            }
+            catch (FormatException f)
+            {
+                Fehler = f.Message;
+                return;
+            }
+            await Versuchen(() => Mit<EinnahmenDienst>(d => d.ImportierenAsync(gelesen, e.File.Name, Benutzer)));
+        }
+        finally
+        {
+            _dateiSchluessel++;
+        }
+        await Laden();
+    }
+}

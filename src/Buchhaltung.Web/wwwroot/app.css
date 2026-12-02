@@ -187,3 +187,15 @@ textarea.eingabe{min-height:72px;resize:vertical}
 .seite h2{margin:0;font-size:17px}
 .aufgehoben td{color:#8a8f99;text-decoration:line-through}
 .aufgehoben td:last-child,.aufgehoben td:nth-last-child(2){text-decoration:none}
+/* Bank und Einnahmen (Mockups Bank, Einnahmen) */
+.plus{color:#7fdca8}
+.statistik{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.statistik div b{display:block;font-size:22px;font-weight:800}
+.posten{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.4fr) auto;gap:12px 20px;align-items:center;padding:16px;border-radius:10px;background:#1b1e25;border:1px solid rgba(255,255,255,.06)}
+.posten.erledigt{opacity:.6}
+.posten-aendern{grid-column:1 / -1;display:flex;flex-direction:column;gap:12px;border-top:1px solid rgba(255,255,255,.08);padding-top:12px}
+.zeile-storno td{color:#a7a7a7}
+.datei-knopf{position:relative;overflow:hidden}
+.datei-knopf input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
+.meldungen{margin:0;padding-left:18px;font-size:13px;color:#cfcfcf;display:flex;flex-direction:column;gap:4px}
+@media (max-width:760px){.posten{grid-template-columns:1fr}}

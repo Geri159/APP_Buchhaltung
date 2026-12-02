@@ -74,7 +74,8 @@ public sealed class AusgabenDienst(BuchhaltungDb db, TimeProvider zeit, Belegabl
         if (istAnlage && n.NutzungsdauerJahre is not (>= 1 and <= 50))
             throw new InvalidOperationException($"Über der GWG-Grenze von {grenze:#,##0.00} € wird ein Anlagegut angelegt. Bitte die Nutzungsdauer in Jahren angeben.");
 
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // Läuft auch innerhalb des Bankabgleichs (dann in dessen Transaktion).
+        await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         var beleg = n.Beleg is null ? null : await BelegAnlegenAsync(n.Beleg, n.Bezahlt.Year, von, ct);
         var b = new Ausgabebuchung
         {
@@ -101,7 +102,7 @@ public sealed class AusgabenDienst(BuchhaltungDb db, TimeProvider zeit, Belegabl
         Protokoll.Schreiben(db, zeit, von, "Ausgabe", b.Id, istAnlage ? "gebucht (Anlage)" : "gebucht",
             $"{b.Bezahlt:dd.MM.yyyy} {b.Text}, {b.Kategorie}, {b.Betrag:0.00} €{(beleg is null ? ", ohne Beleg" : $", Beleg {beleg.Pruefsumme[..12]}")}");
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+        if (tx is not null) await tx.CommitAsync(ct);
         return b.Id;
     }
 
@@ -154,16 +155,6 @@ public sealed class AusgabenDienst(BuchhaltungDb db, TimeProvider zeit, Belegabl
     {
         if (neu.Inhalt.Length > Belegdatei.HoechstGroesse) throw new InvalidOperationException("Der Beleg darf höchstens 15 MB groß sein.");
         var art = Belegdatei.Erkennen(neu.Inhalt) ?? throw new InvalidOperationException("Als Beleg gehen PDF, JPG, PNG, HEIC und WebP.");
-        var datei = $"ausgaben/{jahr}/{Guid.NewGuid():N}.{art.Endung}";
-        var summe = await ablage.AblegenAsync(datei, neu.Inhalt, ct);
-        var name = Path.GetFileName(neu.Dateiname);
-        var b = new Beleg
-        {
-            Datei = datei, Dateiname = name.Length > 255 ? name[..255] : name, Typ = art.Typ, Groesse = neu.Inhalt.Length, Pruefsumme = summe,
-            HochgeladenAmUtc = zeit.GetUtcNow().UtcDateTime, HochgeladenVon = von,
-        };
-        db.Belege.Add(b);
-        await db.SaveChangesAsync(ct);
-        return b;
+        return await Belegspeicher.AnlegenAsync(db, zeit, ablage, $"ausgaben/{jahr}", neu.Dateiname, neu.Inhalt, art.Typ, art.Endung, von, ct);
     }
 }

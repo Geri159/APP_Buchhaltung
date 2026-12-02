@@ -34,8 +34,16 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
   bei doppeltem Beleg), Zahlungsweg Geschäftskonto/bar/privat, Jahr und Kategorie filtern, Beleg nachreichen, Korrektur nur als
   Gegenbuchung. Über der GWG-Grenze des Zahlungsjahres entsteht ein Anlagegut (A-001 …) mit Nutzungsdauer. Belege im Browser über
   `/belege/{id}` (Prüfsumme geprüft, Sandbox). Tabellen `Belege`, `Ausgaben`, `Anlagen`.
+- Seite Bank nach dem Mockup: Kontoauszug CAMT.053 einlesen (Auszug als Beleg abgelegt, doppelte Buchungen erkannt, vorgemerkte
+  übersprungen), Vorschläge je Buchung (Rechnung über die Nummer im Verwendungszweck, vorhandene Ausgabe mit gleichem Betrag ±14 Tage,
+  neue Ausgabe mit gelernter Kategorie je Gegenpartei, Privat), Bestätigen, Ändern und Rückgängig (als Gegenbuchung). Zähler offener
+  Buchungen im Menü. Tabellen `Kontoauszuege`, `Bankumsaetze`.
+- Seite Einnahmen: eigene Rechnungen und DoubleOut-Rechnungen in einer Liste mit Filter (offen, bezahlt, Storno/Gutschrift), Zufluss
+  und offener Betrag im Jahr. DoubleOut-CSV-Import wird jetzt gespeichert (Nummer als Schlüssel, nur neue Zahlungen, Abweichungen werden
+  gemeldet statt überschrieben, fehlende Kunden ergänzt). Tabellen `DoubleOutRechnungen`, `DoubleOutZahlungen`, `DoubleOutImporte`.
 ### Geändert
 - Veröffentlichen legt von SkiaSharp nur die Linux-x64-Bibliothek bei (ca. 20 statt 446 MB), wie DoubleOut.
+- Rechnungsnummern im Verwendungszweck werden auch ohne „RE-“ und in Kleinbuchstaben erkannt.
 - Datenbankverbindung ohne automatische Wiederholung, weil die Dienste eigene Transaktionen verwenden.
 ### Behoben
 -
