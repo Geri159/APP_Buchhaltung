@@ -1,13 +1,40 @@
 @inherits LayoutComponentBase
+@inject IServiceScopeFactory Bereiche
+@inject Datenbankstand Datenbank
 
-<div class="app">
+<div class="app schema-@_schema">
     <header class="kopf">
-        <a class="marke" href="">
-            <span class="marke-zeichen" aria-hidden="true">B</span>
-            <span><b>Buchhaltung</b><small>Einnahmen-Ausgaben-Rechnung</small></span>
-        </a>
+        <a class="marke" href=""><span class="marke-zeichen" aria-hidden="true">B</span><span><b>Buchhaltung</b><small>Einnahmen-Ausgaben-Rechnung</small></span></a>
+        <div class="kopf-rechts">
+            <span class="plakette info">Kleinunternehmer</span>
+        </div>
     </header>
-    <main class="inhalt">
-        @Body
-    </main>
+    <div class="rumpf">
+        <nav class="menue" aria-label="Hauptmenü">
+            <NavLink href="" Match="NavLinkMatch.All" ActiveClass="aktiv">Übersicht</NavLink>
+            <NavLink href="rechnungen" ActiveClass="aktiv">Rechnungen</NavLink>
+            <NavLink href="arbeitszeit" ActiveClass="aktiv">Arbeitszeit</NavLink>
+        </nav>
+        <main class="inhalt">
+            @if (!Datenbank.Eingerichtet)
+            {
+                <div class="fehlerbox">Keine Datenbank eingerichtet. Die Verbindung kommt aus der Umgebungsvariable <span class="mono">ConnectionStrings__Buchhaltung</span>, siehe Installationsanleitung.</div>
+            }
+            else
+            {
+                @Body
+            }
+        </main>
+    </div>
 </div>
+
+@code {
+    private string _schema = "rot";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Datenbank.Eingerichtet) return;
+        await using var bereich = Bereiche.CreateAsyncScope();
+        _schema = await bereich.ServiceProvider.GetRequiredService<Buchhaltung.Data.Dienste.EinstellungDienst>().FarbschemaAsync();
+    }
+}

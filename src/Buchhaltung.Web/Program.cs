@@ -1,6 +1,7 @@
 using Buchhaltung.Data;
 using Buchhaltung.Data.Dienste;
 using Buchhaltung.Web.Components;
+using Buchhaltung.Web.Dienste;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,7 +15,15 @@ if (!string.IsNullOrWhiteSpace(verbindung))
 {
     builder.Services.AddDbContext<BuchhaltungDb>(o => DatenbankKonfiguration.MySql(o, verbindung));
     builder.Services.AddScoped<GrenzwertDienst>();
+    builder.Services.AddScoped<EinstellungDienst>();
+    builder.Services.AddScoped<KundenDienst>();
+    builder.Services.AddScoped<RechnungDienst>();
+    builder.Services.AddScoped<ArbeitszeitDienst>();
 }
+builder.Services.AddSingleton(new Datenbankstand(!string.IsNullOrWhiteSpace(verbindung)));
+builder.Services.AddSingleton<IRechnungsPdf, RechnungPdf>();
+// Belege (PDFs) außerhalb des Programmordners; in der Sicherung mitnehmen.
+builder.Services.AddSingleton(new Belegablage(builder.Configuration["Belege:Ordner"] ?? "/var/lib/buchhaltung/belege"));
 
 var app = builder.Build();
 
@@ -33,6 +42,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseAntiforgery();
 app.MapStaticAssets();
+if (!string.IsNullOrWhiteSpace(verbindung)) Endpunkte.Abbilden(app);
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 app.Run();

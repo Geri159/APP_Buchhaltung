@@ -1,7 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
-  <!-- Blazor Web App (interaktiv am Server). Oberflächen nach dem Mockup kommen in den nächsten Schritten. -->
+  <!-- Blazor Web App (interaktiv am Server). -->
   <ItemGroup>
     <ProjectReference Include="..\Buchhaltung.Engine\Buchhaltung.Engine.csproj" />
     <ProjectReference Include="..\Buchhaltung.Data\Buchhaltung.Data.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Schrift Inter für die PDFs (SIL Open Font License, siehe Schriften/OFL.txt). -->
+    <EmbeddedResource Include="Schriften\Inter-Regular.ttf" LogicalName="Inter-Regular.ttf" />
+    <EmbeddedResource Include="Schriften\Inter-Bold.ttf" LogicalName="Inter-Bold.ttf" />
+  </ItemGroup>
+  <PropertyGroup>
+    <!-- Wenig Speicher (Test-VPS mit 2 GB, auf dem auch DoubleOut läuft): Workstation-GC und sparsamer Modus wie DoubleOut. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
   </ItemGroup>
 </Project>

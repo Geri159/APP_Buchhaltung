@@ -14,8 +14,16 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
   Schlüssel je Buchung gegen Doppelimporte und Saldoprüfung.
 - Import des DoubleOut-CSV-Exports: Rechnungen werden zu Einnahmen (bezahlter Teil mit Zahlungsdatum, offener Rest für die Hochrechnung).
 - Zuordnungsvorschläge Bankbuchung → Rechnung über Rechnungsnummer im Verwendungszweck bzw. Betrag und Name.
+- Rechnungen schreiben: eigener Nummernkreis RE-Jahr-Nummer, Entwurf mit Positionen und Vorschau, Ausstellen friert den Inhalt ein
+  (SHA-256) und legt das PDF in der Belegablage ab; Korrektur nur über Stornorechnung oder Gutschrift, Zahlungen erfassen.
+- Kundenstamm für Rechnungen und Arbeitszeit (mit Stundensatz), Kunden werden nie gelöscht.
+- Arbeitszeit: Stoppuhr am Server, Zeit nachtragen, Rundung auf den Abrechnungstakt, Kennzahlen und Stunden je Kunde, offene Stunden
+  in eine Rechnung übernehmen oder einer DoubleOut-Rechnung zuordnen, Stundennachweis als PDF und CSV.
+- Protokoll aller Änderungen, Einstellungen als Schlüssel/Wert.
+- App-Rahmen mit Kopf und Menü nach dem Mockup, Seiten Rechnungen und Arbeitszeit.
+- Installationsanleitung `docs/installation.md` (Test-VPS und eigener Server).
 ### Geändert
--
+- Datenbankverbindung ohne automatische Wiederholung, weil die Dienste eigene Transaktionen verwenden.
 ### Behoben
 -
 

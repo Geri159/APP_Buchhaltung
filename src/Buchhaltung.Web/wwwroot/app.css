@@ -1,15 +1,123 @@
-/* Grundgestaltung wie DoubleOut (dunkel, Akzent je Farbschema, Schrift Inter). Wird mit den Seiten nach dem Mockup ausgebaut. */
-:root {
-    --tv-akzent: #c8102e;
-    --tv-akzent-hell: #e23a52;
-    --tv-akzent-rgb: 200, 16, 46;
+/* Gestaltung 1:1 aus dem Mockup (Design-Canvas „Buchhaltung Mockup“): dunkel, Akzent je Farbschema, Schrift Inter.
+   Farben nur über --tv-akzent… (wie DoubleOut), Schemata als Klasse .schema-<name> am Rahmen .app. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+body{margin:0;background:#0f1117}
+a{color:#e6e6e6}a:hover{color:#fff}
+.app{font-family:Inter,system-ui,sans-serif;color:#e6e6e6;background:#0f1117;min-height:100vh;display:flex;flex-direction:column;font-size:15px}
+.kopf{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:12px 24px;background:#0e0e0e;border-bottom:2px solid var(--tv-akzent)}
+.marke{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff}
+.marke-zeichen{width:32px;height:32px;border-radius:8px;background:var(--tv-akzent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px}
+.marke b{display:block;font-weight:800;font-size:17px;line-height:1.1}
+.marke small{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#a7a7a7;font-weight:600}
+.kopf-rechts{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.jahr{background:#1b1e25;color:#fff;border:1px solid #33373f;border-radius:8px;padding:8px 12px;font:inherit;font-weight:600;min-height:40px}
+.rumpf{display:flex;flex-wrap:wrap;flex:1}
+.menue{flex:1 1 200px;max-width:240px;padding:20px 12px;display:flex;flex-direction:column;gap:2px;border-right:1px solid rgba(255,255,255,.08);background:#121318;box-sizing:border-box}
+.menue a{color:#d6d6d6;text-decoration:none;padding:11px 14px;border-radius:8px;font-weight:500;display:flex;justify-content:space-between;align-items:center}
+.menue a:hover{background:rgba(255,255,255,.06);color:#fff}
+.menue a.aktiv{background:rgba(var(--tv-akzent-rgb),.18);color:#fff;font-weight:700}
+.menue .trenner{height:1px;background:rgba(255,255,255,.08);margin:10px 6px}
+.zaehler{background:var(--tv-akzent);color:#fff;border-radius:999px;font-size:12px;font-weight:700;padding:1px 8px}
+.inhalt{flex:999 1 560px;min-width:0;padding:28px 32px 56px;display:flex;flex-direction:column;gap:24px;max-width:1240px;box-sizing:border-box}
+.titelzeile{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px;justify-content:space-between}
+h1{margin:0;font-size:28px;font-weight:800;letter-spacing:-.01em}
+h2{margin:0;font-size:17px;font-weight:700}
+.unter{margin:4px 0 0;color:#a7a7a7}
+.karte{background:#17191f;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:20px;box-sizing:border-box;min-width:0}
+.gedimmt{color:#a7a7a7}
+.klein{font-size:13px}
+.tabelle-box{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:#a7a7a7;font-size:12px;text-transform:uppercase;letter-spacing:.05em;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.14);white-space:nowrap}
+td{padding:12px;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:middle}
+tfoot td{font-weight:700;border-bottom:0;border-top:1px solid rgba(255,255,255,.18)}
+tr.gewaehlt td{background:rgba(var(--tv-akzent-rgb),.10)}
+.zahl{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.knopf{display:inline-flex;align-items:center;gap:8px;background:var(--tv-akzent);color:#fff;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:600;min-height:44px;box-sizing:border-box;text-decoration:none;cursor:pointer}
+.knopf:hover{background:var(--tv-akzent-hell);color:#fff}
+.plakette{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.ok{background:rgba(47,179,107,.16);color:#7fdca8}
+.warn{background:rgba(240,173,33,.16);color:#ffcf4d}
+.info{background:rgba(47,125,225,.18);color:#a9cbf7}
+.neutral{background:rgba(255,255,255,.08);color:#cfcfcf}
+.pruefen{color:#ffc107;background:rgba(255,193,7,.12);padding:1px 5px;border-radius:4px;font-size:12px;font-weight:700;white-space:nowrap}
+.minus{color:#ff9aa8}
+.zweispaltig{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.zweispaltig > .haupt{flex:999 1 560px;min-width:0}
+.zweispaltig > .seite{flex:1 1 300px;min-width:0}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+.plan{display:flex;flex-direction:column;gap:10px}
+.plan-zeile{display:grid;grid-template-columns:48px 1fr 84px;gap:10px;align-items:center;font-size:14px}
+.plan-balken{height:12px;border-radius:6px;background:var(--tv-akzent)}
+.app{--tv-akzent:#c8102e;--tv-akzent-hell:#e23a52;--tv-akzent-rgb:200,16,46}
+.app.schema-blau{--tv-akzent:#1a5fd0;--tv-akzent-hell:#4f8ff0;--tv-akzent-rgb:26,95,208}
+.app.schema-gruen{--tv-akzent:#1f8a4c;--tv-akzent-hell:#3cb66b;--tv-akzent-rgb:31,138,76}
+.app.schema-orange{--tv-akzent:#d9590f;--tv-akzent-hell:#ff8a3d;--tv-akzent-rgb:217,89,15}
+.app.schema-violett{--tv-akzent:#7a3fe0;--tv-akzent-hell:#a477ff;--tv-akzent-rgb:122,63,224}
+.app.schema-petrol{--tv-akzent:#0e8587;--tv-akzent-hell:#2cbcbc;--tv-akzent-rgb:14,133,135}
+.app.schema-bordeaux{--tv-akzent:#8e1838;--tv-akzent-hell:#c2405f;--tv-akzent-rgb:142,24,56}
+@media (max-width:760px){
+.menue{max-width:none;flex-basis:100%;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid rgba(255,255,255,.08);padding:8px}
+.menue .trenner{display:none}
+.inhalt{padding:20px 16px 40px}
 }
+.knopf-rand{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:transparent;color:#e6e6e6;border:1px solid #3a3e47;border-radius:8px;padding:10px 16px;font:inherit;font-weight:600;min-height:44px;box-sizing:border-box;text-decoration:none;cursor:pointer}
+.knopf-rand:hover{background:rgba(255,255,255,.06);color:#fff}
+.feld{display:flex;flex-direction:column;gap:6px;min-width:0}
+.feld label{font-size:13px;font-weight:600;color:#cfcfcf}
+.eingabe{background:#0f1117;color:#fff;border:1px solid #3a3e47;border-radius:8px;padding:10px 12px;font:inherit;min-height:44px;box-sizing:border-box;width:100%}
+.stopuhr{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end}
+.stopuhr .feld{flex:1 1 220px}
+.uhr{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.02em;line-height:1}
+.uhr-box{display:flex;flex-direction:column;gap:4px;min-width:150px}
+.laeuft{color:#7fdca8}
+.kacheln{display:flex;flex-wrap:wrap;gap:16px}
+.kachel{flex:1 1 200px;display:flex;flex-direction:column;gap:6px}
+.kachel b{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+.kunden{display:flex;flex-direction:column;gap:14px}
+.kunde-zeile{display:flex;flex-direction:column;gap:6px}
+.kunde-kopf{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.leiste{height:10px;border-radius:5px;background:rgba(255,255,255,.08);overflow:hidden;display:flex}
+.leiste .verr{background:rgba(var(--tv-akzent-rgb),.45)}
+.leiste .off{background:var(--tv-akzent)}
+.filter{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.filter select{max-width:280px}
+tr.versteckt{display:none}
+.rot{background:rgba(220,53,69,.18);color:#ff9aa8}
+.felder{display:flex;flex-wrap:wrap;gap:14px}
+.felder .feld{flex:1 1 180px}
+.pos{width:100%;border-collapse:collapse}
+.pos td{padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)}
+.pos .eingabe{min-height:40px;padding:8px 10px}
+.blatt{background:#fff;color:#1d1d1f;border-radius:6px;padding:36px 34px;font-size:12.5px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.4);min-height:520px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px}
+.blatt-kopf{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.logo{width:42px;height:42px;border-radius:9px;background:var(--tv-akzent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}
+.blatt h3{margin:0;font-size:19px;color:var(--tv-akzent)}
+.blatt table{font-size:12px}
+.blatt th{color:#555;border-bottom:1px solid #ccc;padding:6px 4px;font-size:10.5px}
+.blatt td{border-bottom:1px solid #eee;padding:6px 4px}
+.blatt tfoot td{border-top:1.5px solid #1d1d1f;border-bottom:0}
+.blatt .leise{color:#666}
+.blatt .fuss{margin-top:auto;border-top:1px solid #ddd;padding-top:8px;color:#666;font-size:10.5px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.chip{background:transparent;color:#cfcfcf;border:1px solid #3a3e47;border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;min-height:36px}
+.chip.an{background:rgba(var(--tv-akzent-rgb),.18);border-color:var(--tv-akzent);color:#fff}
 
-body { margin: 0; background: #0f1117; color: #e6e6e6; font-family: Inter, system-ui, sans-serif; }
-.kopf { display: flex; align-items: center; padding: 12px 24px; background: #0e0e0e; border-bottom: 2px solid var(--tv-akzent); }
-.marke { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; }
-.marke-zeichen { width: 32px; height: 32px; border-radius: 8px; background: var(--tv-akzent); display: flex; align-items: center; justify-content: center; font-weight: 800; }
-.marke b { display: block; font-weight: 800; }
-.marke small { display: block; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #a7a7a7; font-weight: 600; }
-.inhalt { padding: 28px 32px; }
-.gedimmt { color: #a7a7a7; }
+/* ---------- Ergänzungen für die App (nicht im Mockup) ---------- */
+.fehlerbox{background:rgba(220,53,69,.12);border:1px solid rgba(220,53,69,.4);color:#ffb3bd;border-radius:10px;padding:12px 14px;font-size:14px}
+.fehlerbox ul{margin:6px 0 0;padding-left:18px}
+.okbox{background:rgba(47,179,107,.12);border:1px solid rgba(47,179,107,.4);color:#9fe3bd;border-radius:10px;padding:12px 14px;font-size:14px}
+.knopf:disabled,.knopf-rand:disabled{opacity:.5;cursor:not-allowed}
+.knopf-klein{min-height:34px;padding:6px 12px;font-size:13px}
+.link-knopf{background:none;border:0;color:#cfcfcf;font:inherit;font-size:13px;cursor:pointer;padding:4px 6px;text-decoration:underline}
+.link-knopf:hover{color:#fff}
+tbody tr.klickbar{cursor:pointer}
+tbody tr.klickbar:hover td{background:rgba(255,255,255,.03)}
+.fenster-hintergrund{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px;z-index:50;overflow-y:auto}
+.fenster{background:#17191f;border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:22px;width:100%;max-width:560px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px}
+.fenster-breit{max-width:820px}
+.knopfreihe{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pos td.aktion{width:36px;text-align:center}
+.pos .eingabe.zahl{text-align:right}
+.leer{padding:18px 4px;color:#a7a7a7}
+.haken{width:18px;height:18px;accent-color:var(--tv-akzent)}
+.blatt td:last-child,.blatt td:nth-child(2){white-space:nowrap}

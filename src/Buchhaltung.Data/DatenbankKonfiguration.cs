@@ -10,11 +10,9 @@ public static class DatenbankKonfiguration
     public static readonly ServerVersion ServerVersion = new MySqlServerVersion(new Version(8, 0, 0));
 
     public static DbContextOptionsBuilder MySql(DbContextOptionsBuilder options, string verbindung) =>
-        options.UseMySql(verbindung, ServerVersion, my =>
-        {
-            my.MigrationsHistoryTable(BuchhaltungDb.Migrationstabelle);
-            my.EnableRetryOnFailure(maxRetryCount: 5, maxRetryDelay: TimeSpan.FromSeconds(10), errorNumbersToAdd: null);
-        });
+        // Ohne EnableRetryOnFailure: Die Dienste arbeiten mit eigenen Transaktionen (Nummernvergabe, Ausstellen), und die wiederholende
+        // Ausführungsstrategie lehnt solche Transaktionen ab. Die Datenbank läuft auf derselben Maschine, Verbindungsabbrüche sind selten.
+        options.UseMySql(verbindung, ServerVersion, my => my.MigrationsHistoryTable(BuchhaltungDb.Migrationstabelle));
 }
 
 /// <summary>
