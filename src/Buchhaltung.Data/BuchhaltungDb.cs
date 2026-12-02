@@ -217,7 +217,10 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
             e.Property(x => x.Brutto).HasPrecision(18, 2);
             e.Property(x => x.Steuerfall).HasMaxLength(60);
             e.Property(x => x.Stand).HasMaxLength(40);
+            e.Property(x => x.Pruefsumme).HasMaxLength(64);
             e.HasOne<Kunde>().WithMany().HasForeignKey(x => x.KundeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Beleg>().WithMany().HasForeignKey(x => x.BelegId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Beleg>().WithMany().HasForeignKey(x => x.InhaltBelegId).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<DoubleOutZahlung>(e =>
@@ -228,6 +231,8 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
             e.Property(x => x.Betrag).HasPrecision(18, 2);
             e.Property(x => x.Quelle).HasMaxLength(200);
             e.Property(x => x.AngelegtVon).HasMaxLength(100);
+            e.Property(x => x.DoubleOutId).HasMaxLength(64);
+            e.HasIndex(x => x.DoubleOutId);
         });
 
         b.Entity<DoubleOutImportlauf>(e =>

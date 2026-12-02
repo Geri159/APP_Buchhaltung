@@ -80,6 +80,14 @@ public sealed class DoubleOutRechnungseintrag
     public string Stand { get; set; } = "";
     public DateTime ImportiertAmUtc { get; set; }
     public DateTime AktualisiertAmUtc { get; set; }
+    /// <summary>Fälligkeit laut DoubleOut (nur über die Schnittstelle; sonst Rechnungsdatum + Zahlungsziel).</summary>
+    public DateOnly? Faellig { get; set; }
+    /// <summary>SHA-256 des eingefrorenen Inhalts in DoubleOut (nur über die Schnittstelle).</summary>
+    public string? Pruefsumme { get; set; }
+    /// <summary>Beleg (HTML aus DoubleOut) in der Belegablage.</summary>
+    public int? BelegId { get; set; }
+    /// <summary>Eingefrorener Inhalt (JSON, Byte für Byte wie in DoubleOut) in der Belegablage.</summary>
+    public int? InhaltBelegId { get; set; }
 }
 
 /// <summary>Zahlung zu einer DoubleOut-Rechnung (aus dem Import oder aus dem Bankabgleich). Korrektur nur mit Gegenbetrag.</summary>
@@ -93,6 +101,11 @@ public sealed class DoubleOutZahlung
     public string Quelle { get; set; } = "";
     public DateTime AngelegtAmUtc { get; set; }
     public string AngelegtVon { get; set; } = "";
+    /// <summary>
+    /// Id der Zahlung in DoubleOut (Schnittstelle), auch nachträglich bei einer Zahlung aus dem Bankabgleich, die DoubleOut schon kennt.
+    /// „csv“ = per Schnittstelle ersetzte CSV-Zahlung bzw. deren Gegenbuchung, „abgewiesen“ = Rückmeldung von DoubleOut abgelehnt.
+    /// </summary>
+    public string? DoubleOutId { get; set; }
 }
 
 /// <summary>Ein Import des DoubleOut-Exports (für „Letzter Import“).</summary>
@@ -109,4 +122,6 @@ public sealed class DoubleOutImportlauf
     public int Abweichungen { get; set; }
     /// <summary>Fehler und Abweichungen als Text (eine Zeile je Meldung).</summary>
     public string? Meldungen { get; set; }
+    /// <summary>Nur Schnittstelle: Stand von DoubleOut (nächstes Abholen fragt ab hier), null = Abholen fehlgeschlagen.</summary>
+    public DateTime? StandUtc { get; set; }
 }

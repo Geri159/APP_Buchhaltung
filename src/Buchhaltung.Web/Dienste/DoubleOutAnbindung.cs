@@ -1,11 +1,13 @@
 using Buchhaltung.Data.Dienste;
+using System.Net.Http.Json;
+using Buchhaltung.Engine.Import;
 using Microsoft.AspNetCore.DataProtection;
 
 namespace Buchhaltung.Web.Dienste;
 
 /// <summary>
 /// Schlüssel der DoubleOut-Verbindung verschlüsselt speichern (ASP.NET Data Protection, Schlüsselbund im Heimverzeichnis) und
-/// die Verbindung prüfen. Das Abholen selbst folgt, sobald DoubleOut die Schnittstelle dafür hat; bis dahin CSV-Import.
+/// die Verbindung prüfen. Aufrufe der Schnittstelle nach docs/schnittstelle-doubleout.md.
 /// </summary>
 public sealed class DoubleOutAnbindung(IDataProtectionProvider schutz, IHttpClientFactory http)
 {
@@ -40,20 +42,132 @@ public sealed class DoubleOutAnbindung(IDataProtectionProvider schutz, IHttpClie
         return b[0] == 10 || (b[0] == 172 && b[1] is >= 16 and <= 31) || (b[0] == 192 && b[1] == 168);
     }
 
-    /// <summary>Ruft <c>/gesund</c> der Service-Instanz auf (ohne Schlüssel, liefert keine Daten).</summary>
-    public async Task<(bool Ok, string Text)> TestenAsync(string adresse, CancellationToken ct = default)
+    /// <summary>
+    /// Prüft Weg und Schlüssel über <c>/api/buchhaltung/ping</c>. Antwortet die Schnittstelle nicht, sagt <c>/gesund</c> (ohne Schlüssel), ob
+    /// DoubleOut wenigstens läuft.
+    /// </summary>
+    public async Task<(bool Ok, string Text)> TestenAsync(string adresse, string? schluessel, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(schluessel)) return (false, "Kein Schlüssel gespeichert. Erst den Schlüssel eingeben und speichern.");
+        try
+        {
+            var ping = await LesenAsync<SsPing>(adresse, schluessel, "api/buchhaltung/ping", ct);
+            return (true, $"Verbindung und Schlüssel in Ordnung{(ping.Version is { } v ? $" (DoubleOut {v})" : "")}.");
+        }
+        catch (DoubleOutFehler f) when (f.Status == 404)
+        {
+            using var client = http.CreateClient("DoubleOut");
+            try
+            {
+                using var antwort = await client.GetAsync(Adresse(adresse, "gesund"), ct);
+                if (antwort.IsSuccessStatusCode)
+                    return (false, "DoubleOut läuft, aber die Schnittstelle für die Buchhaltung antwortet nicht: in DoubleOut noch nicht eingebaut, "
+                        + "Buchhaltung__Schluessel fehlt, oder dieser Weg ist nicht erlaubt (Buchhaltung__Zugriff).");
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
+            return (false, f.Message);
+        }
+        catch (DoubleOutFehler f)
+        {
+            return (false, f.Message);
+        }
+    }
+
+    /// <summary>Rechnungen seit dem Zeitpunkt (alle Seiten).</summary>
+    public async Task<SsListe> RechnungenAsync(string adresse, string schluessel, DateTime? seit, CancellationToken ct = default)
+    {
+        var alle = new List<SsRechnung>();
+        DateTime? stand = null;
+        var ab = seit;
+        for (var seite = 0; seite < 100; seite++)
+        {
+            var pfad = "api/buchhaltung/rechnungen" + (ab is { } s ? "?seit=" + Uri.EscapeDataString(s.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")) : "");
+            var liste = await LesenAsync<SsListe>(adresse, schluessel, pfad, ct);
+            stand ??= liste.Stand;
+            alle.AddRange(liste.Rechnungen);
+            if (!liste.Weitere || liste.Rechnungen.Count == 0) break;
+            var letzte = liste.Rechnungen[^1].GeaendertAm;
+            if (letzte is null || letzte == ab) break;
+            ab = letzte;
+        }
+        return new SsListe(stand ?? DateTime.UtcNow, alle);
+    }
+
+    public Task<SsEinzeln> RechnungAsync(string adresse, string schluessel, string nummer, CancellationToken ct = default) =>
+        LesenAsync<SsEinzeln>(adresse, schluessel, "api/buchhaltung/rechnungen/" + Uri.EscapeDataString(nummer), ct);
+
+    public async Task<byte[]> BelegAsync(string adresse, string schluessel, string nummer, CancellationToken ct = default)
+    {
+        using var antwort = await SendenAsync(adresse, schluessel, HttpMethod.Get, "api/buchhaltung/rechnungen/" + Uri.EscapeDataString(nummer) + "/beleg", null, ct);
+        return await antwort.Content.ReadAsByteArrayAsync(ct);
+    }
+
+    /// <summary>Meldet eine Zahlung (nur gleicher Server). Abgelehnt (409/422): Ablehnungstext statt Antwort; andere Fehler werfen.</summary>
+    public async Task<(SsRechnung? Antwort, string? Abgelehnt)> ZahlungMeldenAsync(string adresse, string schluessel, string nummer, SsZahlungMelden zahlung,
+        CancellationToken ct = default)
     {
         try
         {
-            using var client = http.CreateClient("DoubleOut");
-            using var antwort = await client.GetAsync(new Uri(new Uri(adresse.TrimEnd('/') + "/"), "gesund"), ct);
-            return antwort.IsSuccessStatusCode
-                ? (true, "DoubleOut antwortet.")
-                : (false, $"DoubleOut antwortet mit Fehler {(int)antwort.StatusCode}.");
+            using var antwort = await SendenAsync(adresse, schluessel, HttpMethod.Post, "api/buchhaltung/rechnungen/" + Uri.EscapeDataString(nummer) + "/zahlungen",
+                JsonContent.Create(zahlung, options: DoubleOutSchnittstelle.Json), ct);
+            return (await antwort.Content.ReadFromJsonAsync<SsRechnung>(DoubleOutSchnittstelle.Json, ct), null);
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or UriFormatException)
+        catch (DoubleOutFehler f) when (f.Status is 409 or 422)
         {
-            return (false, "Keine Verbindung: " + e.Message);
+            return (null, f.Message);
         }
     }
+
+    private async Task<T> LesenAsync<T>(string adresse, string schluessel, string pfad, CancellationToken ct)
+    {
+        using var antwort = await SendenAsync(adresse, schluessel, HttpMethod.Get, pfad, null, ct);
+        try
+        {
+            return await antwort.Content.ReadFromJsonAsync<T>(DoubleOutSchnittstelle.Json, ct) ?? throw new DoubleOutFehler(0, "DoubleOut hat eine leere Antwort geschickt.");
+        }
+        catch (System.Text.Json.JsonException e)
+        {
+            throw new DoubleOutFehler(0, "Antwort von DoubleOut nicht lesbar: " + e.Message);
+        }
+    }
+
+    private async Task<HttpResponseMessage> SendenAsync(string adresse, string schluessel, HttpMethod methode, string pfad, HttpContent? inhalt, CancellationToken ct)
+    {
+        var client = http.CreateClient("DoubleOut");
+        using var anfrage = new HttpRequestMessage(methode, Adresse(adresse, pfad)) { Content = inhalt };
+        anfrage.Headers.Add(DoubleOutSchnittstelle.Header, schluessel);
+        HttpResponseMessage antwort;
+        try
+        {
+            antwort = await client.SendAsync(anfrage, ct);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            throw new DoubleOutFehler(0, "Keine Verbindung zu DoubleOut: " + e.Message);
+        }
+        if (antwort.IsSuccessStatusCode) return antwort;
+        var status = (int)antwort.StatusCode;
+        string? text = null;
+        try { text = (await antwort.Content.ReadFromJsonAsync<Fehlerantwort>(DoubleOutSchnittstelle.Json, ct))?.Fehler; }
+        catch (Exception e) when (e is System.Text.Json.JsonException or NotSupportedException or InvalidOperationException) { }
+        antwort.Dispose();
+        throw new DoubleOutFehler(status, status switch
+        {
+            401 => "DoubleOut lehnt den Schlüssel ab. Er muss gleich sein wie Buchhaltung__Schluessel in DoubleOut.",
+            404 => text ?? "Nicht gefunden: Schnittstelle in DoubleOut aus, falsche Instanz oder dieser Weg ist nicht erlaubt (Buchhaltung__Zugriff).",
+            429 => "Zu viele falsche Schlüssel: DoubleOut sperrt diese Adresse für 15 Minuten.",
+            503 => "DoubleOut erreicht seine Datenbank nicht.",
+            _ => $"DoubleOut antwortet mit Fehler {status}{(text is null ? "" : ": " + text)}.",
+        });
+    }
+
+    private static Uri Adresse(string basis, string pfad) => new(new Uri(basis.Trim().TrimEnd('/') + "/"), pfad);
+
+    private sealed record Fehlerantwort(string? Fehler);
+}
+
+/// <summary>Fehler beim Aufruf der DoubleOut-Schnittstelle, mit verständlichem Text. Status 0 = keine Verbindung bzw. unlesbare Antwort.</summary>
+public sealed class DoubleOutFehler(int status, string text) : Exception(text)
+{
+    public int Status { get; } = status;
 }

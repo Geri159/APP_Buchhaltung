@@ -2,6 +2,7 @@
 @inherits Seite
 @inject Darstellung Darstellung
 @inject DoubleOutAnbindung Anbindung
+@inject DoubleOutAbholer Abholer
 
 <PageTitle>Einstellungen · Buchhaltung</PageTitle>
 
@@ -169,14 +170,28 @@ else
             {
                 <div class="knopfreihe">
                     <button class="knopf-rand" type="button" disabled="@_testet" @onclick="Testen">Verbindung testen</button>
-                    <button class="knopf-rand" type="button" disabled title="Kommt, sobald DoubleOut die Schnittstelle zum Abholen hat">Jetzt abholen</button>
+                    <button class="knopf-rand" type="button" disabled="@(_abholen || Geaendert)" title="@(Geaendert ? "Erst speichern" : null)" @onclick="Abholen">@(_abholen ? "Holt ab …" : "Jetzt abholen")</button>
                 </div>
                 @if (_testText is not null)
                 {
                     <div class="@(_testOk ? "okbox" : "fehlerbox")" role="status">@_testText</div>
                 }
+                @if (_letzter is { } lauf)
+                {
+                    <p class="gedimmt klein" style="margin:0">
+                        Zuletzt abgeholt @Ortszeit.AusUtc(lauf.ZeitUtc).ToString("dd.MM.yyyy HH:mm") (@lauf.Von):
+                        @if (lauf.StandUtc is null)
+                        {
+                            <span class="minus">fehlgeschlagen. @lauf.Meldungen</span>
+                        }
+                        else
+                        {
+                            <span>@lauf.Gelesen geprüft, @lauf.Neu neu, @lauf.ZahlungErgaenzt mit neuer Zahlung@(lauf.Meldungen is null ? "." : $". Hinweise: {lauf.Meldungen.Replace("\n", " · ")}")</span>
+                        }
+                    </p>
+                }
             }
-            <p class="gedimmt klein" style="margin:0">Anderer Server und andere VM: Die Buchhaltung holt nur ab (Pull) und schreibt nichts nach DoubleOut, am Router muss nichts geöffnet werden. Gleicher Server (127.0.0.1): Beide Apps tauschen sich in beide Richtungen aus, zum Beispiel meldet die Buchhaltung bezahlte Rechnungen an DoubleOut. Der Schlüssel wird verschlüsselt gespeichert, nicht im Klartext. Das automatische Abholen folgt, sobald DoubleOut die Schnittstelle dafür hat; bis dahin den CSV-Export von DoubleOut importieren.</p>
+            <p class="gedimmt klein" style="margin:0">Anderer Server und andere VM: Die Buchhaltung holt nur ab (Pull) und schreibt nichts nach DoubleOut, am Router muss nichts geöffnet werden. Gleicher Server (127.0.0.1): Beide Apps tauschen sich in beide Richtungen aus, zum Beispiel meldet die Buchhaltung bezahlte Rechnungen an DoubleOut. Der Schlüssel wird verschlüsselt gespeichert, nicht im Klartext. Abgeholt werden Rechnungen, jede Zahlung einzeln und der Beleg mit Prüfsumme. Solange DoubleOut die Schnittstelle noch nicht hat, den CSV-Export von DoubleOut importieren.</p>
         </section>
 
         <section class="karte" aria-labelledby="sicher-titel">
@@ -208,7 +223,8 @@ else
     private DoubleOutArt _doArt;
     private DoubleOutTakt _doTakt;
     private string? _doAdresse, _doSchluessel;
-    private bool _hatSchluessel, _ziehen, _testet, _testOk;
+    private bool _hatSchluessel, _ziehen, _testet, _testOk, _abholen;
+    private Buchhaltung.Data.Entities.DoubleOutImportlauf? _letzter;
     private string? _ok, _testText;
 
     protected override Task OnInitializedAsync() => Laden();
@@ -222,6 +238,7 @@ else
             _do = await d.DoubleOutAsync();
             _hatSchluessel = !string.IsNullOrEmpty(await d.LesenAsync(EinstellungDienst.DoubleOutSchluessel));
         });
+        _letzter = await Mit<DoubleOutAbgleichDienst, Buchhaltung.Data.Entities.DoubleOutImportlauf?>(d => d.LetzterLaufAsync());
         _f = Felder.Aus(_gespeichert);
         _schema = _schemaGespeichert;
         _doArt = _do.Art;
@@ -338,7 +355,10 @@ else
         _testet = true;
         try
         {
-            var (ok, text) = await Anbindung.TestenAsync(_doAdresse!.Trim());
+            var schluessel = string.IsNullOrWhiteSpace(_doSchluessel)
+                ? Anbindung.Entschluesseln(await Mit<EinstellungDienst, string?>(d => d.LesenAsync(EinstellungDienst.DoubleOutSchluessel)))
+                : _doSchluessel.Trim();
+            var (ok, text) = await Anbindung.TestenAsync(_doAdresse!.Trim(), schluessel);
             _testOk = ok;
             _testText = text;
             // Ergebnis nur festhalten, wenn die geprüfte Adresse die gespeicherte ist.
@@ -352,6 +372,23 @@ else
         finally
         {
             _testet = false;
+        }
+    }
+
+    private async Task Abholen()
+    {
+        _testText = null;
+        _abholen = true;
+        try
+        {
+            var bericht = await Abholer.JetztAsync(Benutzer);
+            _testOk = bericht.Ok;
+            _testText = bericht.Text;
+            _letzter = await Mit<DoubleOutAbgleichDienst, Buchhaltung.Data.Entities.DoubleOutImportlauf?>(d => d.LetzterLaufAsync());
+        }
+        finally
+        {
+            _abholen = false;
         }
     }
 

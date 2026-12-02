@@ -151,7 +151,8 @@ Die Buchhaltung meldet eine Zahlung aus dem Bankabgleich. Nur über den Weg `Lok
 { "datum": "2027-06-10", "betrag": 180.00, "referenz": "Bank:3f9a…", "notiz": "Sparkasse, Kontoauszug 2027/23" }
 ```
 
-- Legt einen `Zahlungseingang` an (`Notiz` = `"Buchhaltung " + referenz` plus Notiz), Eintrag im Geschäftsprotokoll (Bereich
+- Legt einen `Zahlungseingang` an mit `Notiz` = `"Buchhaltung " + referenz`, bei mitgeschickter Notiz `"Buchhaltung " + referenz + " · " + notiz`
+  (genau so, die Buchhaltung erkennt ihre Zahlung daran), Eintrag im Geschäftsprotokoll (Bereich
   „Zahlung“, Von „Buchhaltung“), danach dieselben Folgen wie eine von Hand erfasste Zahlung (Stand, Lizenzschlüssel nach Zahlung).
 - **Idempotent über `referenz`:** Gibt es zu dieser Rechnung schon eine Zahlung mit derselben Referenz, wird nichts angelegt und die
   vorhandene zurückgegeben (200). Neu angelegt: 201. Antwort ist jeweils die Rechnung in Listenform.

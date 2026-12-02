@@ -426,6 +426,9 @@ namespace Buchhaltung.Data.Migrations
                     b.Property<int>("Neu")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("StandUtc")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<int>("Unveraendert")
                         .HasColumnType("int");
 
@@ -461,6 +464,9 @@ namespace Buchhaltung.Data.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("varchar(40)");
 
+                    b.Property<int?>("BelegId")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("Brutto")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -468,8 +474,14 @@ namespace Buchhaltung.Data.Migrations
                     b.Property<DateOnly>("Datum")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("Faellig")
+                        .HasColumnType("date");
+
                     b.Property<DateTime>("ImportiertAmUtc")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("InhaltBelegId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Kunde")
                         .IsRequired()
@@ -504,6 +516,10 @@ namespace Buchhaltung.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("varchar(30)");
 
+                    b.Property<string>("Pruefsumme")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<string>("Stand")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -523,6 +539,10 @@ namespace Buchhaltung.Data.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BelegId");
+
+                    b.HasIndex("InhaltBelegId");
 
                     b.HasIndex("KundeId");
 
@@ -555,6 +575,10 @@ namespace Buchhaltung.Data.Migrations
                     b.Property<DateOnly>("Datum")
                         .HasColumnType("date");
 
+                    b.Property<string>("DoubleOutId")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<string>("Nummer")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -566,6 +590,8 @@ namespace Buchhaltung.Data.Migrations
                         .HasColumnType("varchar(200)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DoubleOutId");
 
                     b.HasIndex("Nummer");
 
@@ -1139,6 +1165,16 @@ namespace Buchhaltung.Data.Migrations
 
             modelBuilder.Entity("Buchhaltung.Data.Entities.DoubleOutRechnungseintrag", b =>
                 {
+                    b.HasOne("Buchhaltung.Data.Entities.Beleg", null)
+                        .WithMany()
+                        .HasForeignKey("BelegId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Buchhaltung.Data.Entities.Beleg", null)
+                        .WithMany()
+                        .HasForeignKey("InhaltBelegId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Buchhaltung.Data.Entities.Kunde", null)
                         .WithMany()
                         .HasForeignKey("KundeId")

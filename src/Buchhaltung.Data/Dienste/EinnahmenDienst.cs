@@ -56,7 +56,7 @@ public sealed class EinnahmenDienst(BuchhaltungDb db, TimeProvider zeit, Einstel
             ergebnis.AddRange(doZahlungen[r.Nummer].Select(z => new Einnahme(r.Nummer, r.Datum, null, z.Datum, z.Betrag)));
             var offen = r.Brutto - doZahlungen[r.Nummer].Sum(z => z.Betrag);
             if (offen > 0 && !IstStorniert(r) && r.Brutto > 0)
-                ergebnis.Add(new Einnahme(r.Nummer, r.Datum, r.Datum.AddDays(ziel), null, offen));
+                ergebnis.Add(new Einnahme(r.Nummer, r.Datum, r.Faellig ?? r.Datum.AddDays(ziel), null, offen));
         }
         return ergebnis;
     }
@@ -90,7 +90,7 @@ public sealed class EinnahmenDienst(BuchhaltungDb db, TimeProvider zeit, Einstel
         {
             var z = doZahlungen[r.Nummer].ToList();
             var imJahr = z.Where(x => x.Datum.Year == jahr).ToList();
-            zeilen.Add(new Einnahmezeile(Einnahmequelle.DoubleOut, r.Id, r.Nummer, r.Kunde, r.Land, r.Art, r.Steuerfall, r.Datum, r.Datum.AddDays(ziel),
+            zeilen.Add(new Einnahmezeile(Einnahmequelle.DoubleOut, r.Id, r.Nummer, r.Kunde, r.Land, r.Art, r.Steuerfall, r.Datum, r.Faellig ?? r.Datum.AddDays(ziel),
                 r.Brutto, z.Sum(x => x.Betrag), z.Select(x => (DateOnly?)x.Datum).Max(), imJahr.Sum(x => x.Betrag), imJahr.Count, IstStorniert(r),
                 IstStorniert(r) ? r.Stand : null));
         }
@@ -119,28 +119,8 @@ public sealed class EinnahmenDienst(BuchhaltungDb db, TimeProvider zeit, Einstel
             var istNeu = !vorhandene.ContainsKey(r.Nummer);
             if (!vorhandene.TryGetValue(r.Nummer, out var e))
             {
-                var kunde = kunden.FirstOrDefault(k => string.Equals(k.Name.Trim(), r.Kunde.Trim(), StringComparison.OrdinalIgnoreCase));
-                if (kunde is null && r.Kunde.Trim().Length > 0)
-                {
-                    kunde = new Kunde { Name = r.Kunde.Trim(), Land = r.Land.Length == 2 ? r.Land.ToUpperInvariant() : "AT", Uid = r.Uid, AusDoubleOut = true, AngelegtAmUtc = jetzt };
-                    db.Kunden.Add(kunde);
-                    await db.SaveChangesAsync(ct);
-                    kunden.Add(kunde);
-                    Protokoll.Schreiben(db, zeit, von, "Kunde", kunde.Id, "angelegt", $"{kunde.Name} (aus DoubleOut {r.Nummer})");
-                }
-                else if (kunde is not null && !kunde.AusDoubleOut)
-                {
-                    kunde.AusDoubleOut = true;
-                }
-                e = new DoubleOutRechnungseintrag
-                {
-                    Nummer = r.Nummer, Art = r.Art, Datum = r.Datum, Kunde = r.Kunde, KundeId = kunde?.Id, Land = r.Land, Uid = r.Uid, Leistung = r.Leistung,
-                    LeistungVon = r.LeistungVon, LeistungBis = r.LeistungBis, Netto = r.Netto, Umsatzsteuer = r.Umsatzsteuer, Brutto = r.Brutto,
-                    Steuerfall = r.Steuerfall, Stand = r.Stand, ImportiertAmUtc = jetzt, AktualisiertAmUtc = jetzt,
-                };
-                db.DoubleOutRechnungen.Add(e);
+                e = await RechnungAnlegenAsync(db, zeit, kunden, r, lauf.Dateiname, von, jetzt, ct);
                 vorhandene[r.Nummer] = e;
-                Protokoll.Schreiben(db, zeit, von, "DoubleOut", r.Nummer, "Rechnung übernommen", $"{r.Kunde}, {r.Brutto:0.00} €, {r.Datum:dd.MM.yyyy}, {lauf.Dateiname}");
                 lauf.Neu++;
             }
             else
@@ -200,7 +180,35 @@ public sealed class EinnahmenDienst(BuchhaltungDb db, TimeProvider zeit, Einstel
         await db.SaveChangesAsync(ct);
     }
 
-    private static string? Abweichung(DoubleOutRechnungseintrag e, DoubleOutRechnung r)
+    /// <summary>Legt eine DoubleOut-Rechnung an (CSV und Schnittstelle), den Kunden bei Bedarf im Kundenstamm. Speichert nicht selbst (außer dem Kunden).</summary>
+    internal static async Task<DoubleOutRechnungseintrag> RechnungAnlegenAsync(BuchhaltungDb db, TimeProvider zeit, List<Kunde> kunden, DoubleOutRechnung r,
+        string quelle, string von, DateTime jetzt, CancellationToken ct)
+    {
+        var kunde = kunden.FirstOrDefault(k => string.Equals(k.Name.Trim(), r.Kunde.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (kunde is null && r.Kunde.Trim().Length > 0)
+        {
+            kunde = new Kunde { Name = r.Kunde.Trim(), Land = r.Land.Length == 2 ? r.Land.ToUpperInvariant() : "AT", Uid = r.Uid, AusDoubleOut = true, AngelegtAmUtc = jetzt };
+            db.Kunden.Add(kunde);
+            await db.SaveChangesAsync(ct);
+            kunden.Add(kunde);
+            Protokoll.Schreiben(db, zeit, von, "Kunde", kunde.Id, "angelegt", $"{kunde.Name} (aus DoubleOut {r.Nummer})");
+        }
+        else if (kunde is not null && !kunde.AusDoubleOut)
+        {
+            kunde.AusDoubleOut = true;
+        }
+        var e = new DoubleOutRechnungseintrag
+        {
+            Nummer = r.Nummer, Art = r.Art, Datum = r.Datum, Kunde = r.Kunde, KundeId = kunde?.Id, Land = r.Land, Uid = r.Uid, Leistung = r.Leistung,
+            LeistungVon = r.LeistungVon, LeistungBis = r.LeistungBis, Netto = r.Netto, Umsatzsteuer = r.Umsatzsteuer, Brutto = r.Brutto,
+            Steuerfall = r.Steuerfall, Stand = r.Stand, ImportiertAmUtc = jetzt, AktualisiertAmUtc = jetzt,
+        };
+        db.DoubleOutRechnungen.Add(e);
+        Protokoll.Schreiben(db, zeit, von, "DoubleOut", r.Nummer, "Rechnung übernommen", $"{r.Kunde}, {r.Brutto:0.00} €, {r.Datum:dd.MM.yyyy}, {quelle}");
+        return e;
+    }
+
+    internal static string? Abweichung(DoubleOutRechnungseintrag e, DoubleOutRechnung r)
     {
         var teile = new List<string>();
         if (e.Brutto != r.Brutto) teile.Add($"Betrag {e.Brutto:0.00} → {r.Brutto:0.00}");
