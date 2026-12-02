@@ -21,6 +21,7 @@ Steuerliche Regeln im Programm sind Vorschläge und keine Steuerberatung. Unsich
 | Ordner | Inhalt |
 |---|---|
 | `src/Buchhaltung.Engine` | Rechenkern ohne Oberfläche und Datenbank (Grenzwerte, E/A, AfA, Ampeln), siehe [`docs/rechenkern.md`](docs/rechenkern.md) |
+| `src/Buchhaltung.Bankimport` | Eigenständiger Leser für Kontoauszüge (CAMT.053), ohne Abhängigkeiten, wiederverwendbar |
 | `src/Buchhaltung.Data` | EF Core: Datenbank, Migrationen, Vorlagen, Dienste |
 | `src/Buchhaltung.Web` | Blazor-Oberfläche |
 | `tests/Buchhaltung.Tests` | xUnit-Tests (Testnamen deutsch) |

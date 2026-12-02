@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Eigener, wiederverwendbarer Baustein: liest Kontoauszüge (CAMT.053). Keine Abhängigkeit zur Buchhaltung, keine Pakete,
+    damit er später auch für Verbände und Vereine (Nenngeld-Abgleich) verwendet werden kann.
+  -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Buchhaltung.Tests" />
+  </ItemGroup>
+</Project>

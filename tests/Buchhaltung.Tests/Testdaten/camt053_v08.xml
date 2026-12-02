@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Erfundenes Beispiel im Aufbau camt.053.001.08 (keine echten Daten). -->
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08">
+  <BkToCstmrStmt>
+    <GrpHdr><MsgId>MSG-2</MsgId><CreDtTm>2027-10-01T06:00:00</CreDtTm></GrpHdr>
+    <Stmt>
+      <Id>AUSZUG-2027-09-30</Id>
+      <Acct><Id><IBAN>AT611904300234573201</IBAN></Id><Ccy>EUR</Ccy></Acct>
+      <Ntry>
+        <Amt Ccy="EUR">500.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts>
+        <BookgDt><Dt>2027-09-30</Dt></BookgDt>
+        <NtryDtls><TxDtls>
+          <Refs><EndToEndId>E2E-PRIVAT-1</EndToEndId></Refs>
+          <RltdPties><Dbtr><Pty><Nm>Geri privat</Nm></Pty></Dbtr></RltdPties>
+          <RmtInf><Ustrd>Einlage</Ustrd></RmtInf>
+        </TxDtls></NtryDtls>
+      </Ntry>
+      <Ntry>
+        <Amt Ccy="EUR">380.00</Amt><CdtDbtInd>DBIT</CdtDbtInd><RvslInd>true</RvslInd><Sts><Cd>BOOK</Cd></Sts>
+        <BookgDt><Dt>2027-09-30</Dt></BookgDt>
+        <NtryDtls><TxDtls>
+          <RltdPties><Cdtr><Pty><Nm>DC Oche Innsbruck</Nm></Pty></Cdtr></RltdPties>
+          <RmtInf><Ustrd>Rueckbuchung RE 2027-0011</Ustrd></RmtInf>
+        </TxDtls></NtryDtls>
+      </Ntry>
+    </Stmt>
+  </BkToCstmrStmt>
+</Document>

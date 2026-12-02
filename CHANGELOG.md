@@ -10,6 +10,10 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
   (inkl. 15-Tage-Regel), GWG, lineare AfA mit Halbjahresregel, SVS- und Kleinunternehmer-Ampel mit Hochrechnung bis 31.12.
 - Tabelle `Grenzwerte` mit Fassungen statt Überschreiben, Vorlage `Vorlagen/grenzwerte.json`.
 - Bauen und Testen bei Pull Requests mit Code-Änderungen.
+- Eigener Baustein `Buchhaltung.Bankimport`: Leser für Kontoauszüge im Format CAMT.053 (alle gängigen Versionen), mit eindeutigem
+  Schlüssel je Buchung gegen Doppelimporte und Saldoprüfung.
+- Import des DoubleOut-CSV-Exports: Rechnungen werden zu Einnahmen (bezahlter Teil mit Zahlungsdatum, offener Rest für die Hochrechnung).
+- Zuordnungsvorschläge Bankbuchung → Rechnung über Rechnungsnummer im Verwendungszweck bzw. Betrag und Name.
 ### Geändert
 -
 ### Behoben

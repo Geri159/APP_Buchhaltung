@@ -3,4 +3,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Buchhaltung.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Buchhaltung.Bankimport\Buchhaltung.Bankimport.csproj" />
+  </ItemGroup>
 </Project>
