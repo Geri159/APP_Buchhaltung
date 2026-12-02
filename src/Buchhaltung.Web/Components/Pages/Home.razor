@@ -1,19 +1,224 @@
 @page "/"
+@inherits Seite
+@inject NavigationManager Navigation
 
-<PageTitle>Buchhaltung</PageTitle>
+<PageTitle>Übersicht @_jahr · Buchhaltung</PageTitle>
 
 <div class="titelzeile">
     <div>
-        <h1>Übersicht</h1>
-        <p class="unter">Die Übersicht mit Ampeln und Hochrechnung folgt.</p>
+        <h1>Übersicht @_jahr</h1>
+        <p class="unter">Stand @(_u?.Stichtag.ToString("dd.MM.yyyy") ?? "…") · Zufluss-/Abflussprinzip · alle Beträge in Euro</p>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px">
+        <select class="jahr" aria-label="Jahr" value="@_jahr" @onchange="JahrGewaehlt">
+            @foreach (var j in Jahre)
+            {
+                <option value="@j">@j</option>
+            }
+        </select>
+        <a class="knopf-rand" href="bank">Kontoauszug einlesen</a>
     </div>
 </div>
-<div class="kacheln">
-    <a class="karte kachel" href="rechnungen" style="text-decoration:none"><b>Rechnungen</b><span class="gedimmt klein">Eigene Rechnungen schreiben, ausstellen, stornieren</span></a>
-    <a class="karte kachel" href="einnahmen" style="text-decoration:none"><b>Einnahmen</b><span class="gedimmt klein">Eigene und DoubleOut-Rechnungen, DoubleOut-Export einlesen</span></a>
-    <a class="karte kachel" href="ausgaben" style="text-decoration:none"><b>Ausgaben</b><span class="gedimmt klein">Ausgaben mit Beleg buchen</span></a>
-    <a class="karte kachel" href="anlagen" style="text-decoration:none"><b>Anlagen</b><span class="gedimmt klein">Anlagenverzeichnis und AfA-Plan</span></a>
-    <a class="karte kachel" href="bank" style="text-decoration:none"><b>Bank</b><span class="gedimmt klein">Kontoauszug einlesen und zuordnen</span></a>
-    <a class="karte kachel" href="auswertungen" style="text-decoration:none"><b>Auswertungen</b><span class="gedimmt klein">E-A-Rechnung, E1a, Paket für die Steuerberatung</span></a>
-    <a class="karte kachel" href="arbeitszeit" style="text-decoration:none"><b>Arbeitszeit</b><span class="gedimmt klein">Stunden je Kunde erfassen und verrechnen</span></a>
-</div>
+
+@if (Fehler is not null)
+{
+    <div class="fehlerbox" role="alert">@Fehler</div>
+}
+
+@if (_u is { } u)
+{
+    <div class="raster2">
+        <section class="karte" style="display:flex;flex-direction:column;gap:16px" aria-labelledby="svs-titel">
+            @Kopf("svs-titel", "SVS-Versicherungsgrenze", u.Laufend ? $"Gewinn {u.Jahr}, hochgerechnet bis 31.12." : $"Gewinn {u.Jahr}", u.Svs)
+            @Zahl(u.Svs)
+            @Balken(u.Svs, "Gewinn bisher", u.Laufend ? "Hochrechnung bis 31.12." : null)
+            @Luft(u.Svs, "Luft bis zur Grenze")
+            @if (u.Laufend)
+            {
+                <div class="rechnung">
+                    <span class="gedimmt">Gewinn bisher (Einnahmen − Ausgaben − AfA)</span><span class="zahl">@Eingabe.Betrag(u.Svs.Hochrechnung.Bisher)</span>
+                    <span class="gedimmt">+ offene Rechnungen, fällig bis 31.12.</span><span class="zahl">@Eingabe.Betrag(u.Svs.Hochrechnung.OffeneEinnahmen)</span>
+                    <span class="gedimmt">− wiederkehrende Ausgaben bis 31.12.</span><span class="zahl">@Eingabe.Betrag(u.Svs.Hochrechnung.WiederkehrendeAusgaben)</span>
+                    <span class="summe">Hochrechnung 31.12.@u.Jahr</span><span class="zahl summe">@Eingabe.Betrag(u.Svs.Hochrechnung.Jahresende)</span>
+                </div>
+                @if (u.Wiederkehrend.Count > 0)
+                {
+                    <details class="klein">
+                        <summary class="gedimmt">Erkannte wiederkehrende Ausgaben (@u.Wiederkehrend.Count)</summary>
+                        <div class="rechnung" style="margin-top:8px">
+                            @foreach (var w in u.Wiederkehrend)
+                            {
+                                <span>@w.Text <span class="gedimmt">· @Intervall(w.IntervallMonate), nächste @w.NaechsteZahlung.ToString("dd.MM.")</span></span><span class="zahl">@Eingabe.Betrag(w.Betrag)</span>
+                            }
+                        </div>
+                    </details>
+                }
+                <p class="gedimmt klein" style="margin:0">Keine lineare Hochrechnung: Die Abos werden gesammelt zum Vertragsjahr 1.6. verrechnet. Wiederkehrende Ausgaben werden aus den Zahlungen der letzten 13 Monate erkannt. Grenzwert aus der Tabelle „<a href="grenzwerte?jahr=@u.Jahr">Grenzwerte je Jahr</a>“.</p>
+            }
+        </section>
+
+        <section class="karte" style="display:flex;flex-direction:column;gap:16px" aria-labelledby="ku-titel">
+            @Kopf("ku-titel", "Kleinunternehmergrenze", u.Laufend ? $"Umsatz {u.Jahr}, hochgerechnet bis 31.12." : $"Umsatz {u.Jahr}", u.Kleinunternehmer)
+            @Zahl(u.Kleinunternehmer)
+            @Balken(u.Kleinunternehmer, "Umsatz bisher", u.Laufend ? $"offene Rechnungen {Eingabe.Betrag(u.Kleinunternehmer.Hochrechnung.OffeneEinnahmen)}" : null)
+            @Luft(u.Kleinunternehmer, "bis zur Grenze")
+            <p class="gedimmt klein" style="margin:0">Toleranz bei Überschreiten bis @Eingabe.Betrag(u.Kleinunternehmer.Toleranz) € <span class="pruefen">[prüfen]</span>. Die Ampel wird gelb ab @u.GelbAb.ToString("0.#") % und rot ab @u.RotAb.ToString("0.#") % (<a href="grenzwerte?jahr=@u.Jahr">einstellbar</a>).</p>
+        </section>
+    </div>
+
+    <div class="raster4">
+        <a class="karte" href="einnahmen" style="text-decoration:none;color:inherit"><div class="gedimmt klein">Einnahmen (Zufluss)</div><div style="font-size:24px;font-weight:800;margin-top:6px" class="zahl plus">@Eingabe.Betrag(u.Einnahmen)</div><div class="gedimmt klein">@u.Zahlungen @(u.Zahlungen == 1 ? "Zahlung" : "Zahlungen")</div></a>
+        <a class="karte" href="ausgaben?jahr=@u.Jahr" style="text-decoration:none;color:inherit"><div class="gedimmt klein">Ausgaben (Abfluss)</div><div style="font-size:24px;font-weight:800;margin-top:6px" class="zahl minus">@Eingabe.Betrag(u.Ausgaben)</div><div class="gedimmt klein">@u.Ausgabebuchungen @(u.Ausgabebuchungen == 1 ? "Buchung" : "Buchungen")</div></a>
+        <a class="karte" href="anlagen?jahr=@u.Jahr" style="text-decoration:none;color:inherit"><div class="gedimmt klein">AfA @u.Jahr</div><div style="font-size:24px;font-weight:800;margin-top:6px" class="zahl minus">@Eingabe.Betrag(u.Afa)</div><div class="gedimmt klein">@u.Anlagen @(u.Anlagen == 1 ? "Anlage" : "Anlagen")</div></a>
+        <a class="karte" href="auswertungen?jahr=@u.Jahr" style="text-decoration:none;color:inherit"><div class="gedimmt klein">Gewinn @(u.Laufend ? "bisher" : u.Jahr.ToString())</div><div style="font-size:24px;font-weight:800;margin-top:6px" class="zahl">@Eingabe.Betrag(u.Gewinn)</div><div class="gedimmt klein">ohne Pauschalierung</div></a>
+    </div>
+
+    <div class="raster2">
+        <section class="karte" aria-labelledby="todo-titel">
+            <h2 id="todo-titel" style="margin-bottom:12px">Zu erledigen</h2>
+            @if (u.Aufgaben.Count == 0)
+            {
+                <p class="gedimmt" style="margin:0">Nichts offen.</p>
+            }
+            else
+            {
+                <div style="display:flex;flex-direction:column;gap:10px">
+                    @foreach (var a in u.Aufgaben)
+                    {
+                        <a class="aufgabe" href="@a.Seite"><span>@a.Text</span><span class="plakette @(a.Dringend ? (a.Bereich == "Einnahmen" ? "rot" : "warn") : "neutral")">@a.Bereich</span></a>
+                    }
+                </div>
+            }
+        </section>
+        <section class="karte" aria-labelledby="letzte-titel">
+            <h2 id="letzte-titel" style="margin-bottom:8px">Letzte Buchungen</h2>
+            @if (u.Letzte.Count == 0)
+            {
+                <p class="gedimmt" style="margin:0">Für @u.Jahr ist noch nichts gebucht.</p>
+            }
+            else
+            {
+                <div class="tabelle-box"><table>
+                    <thead><tr><th>Datum</th><th>Text</th><th class="zahl">Betrag</th></tr></thead>
+                    <tbody>
+                        @foreach (var b in u.Letzte)
+                        {
+                            <tr>
+                                <td>@b.Datum.ToString("dd.MM.")</td>
+                                <td>@b.Text</td>
+                                @if (b.Betrag is { } betrag)
+                                {
+                                    <td class="zahl @(betrag < 0 ? "minus" : "plus")">@(betrag < 0 ? "−" : "+")@Eingabe.Betrag(Math.Abs(betrag))</td>
+                                }
+                                else
+                                {
+                                    <td class="zahl gedimmt">Anlage</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table></div>
+            }
+        </section>
+    </div>
+    <p class="gedimmt klein" style="margin:0">Steuerliche Werte und Regeln sind Vorschläge, keine Steuerberatung.</p>
+}
+else if (Fehler is null)
+{
+    <p class="gedimmt">Übersicht wird berechnet.</p>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "jahr")] private int? JahrAusAdresse { get; set; }
+
+    private int _jahr;
+    private Uebersicht? _u;
+
+    private DateOnly Heute => Ortszeit.Heute(Zeit);
+    private IEnumerable<int> Jahre => Enumerable.Range(Math.Min(_jahr, Heute.Year - 2), Math.Max(Heute.Year, _jahr) - Math.Min(_jahr, Heute.Year - 2) + 1).Reverse();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _jahr = JahrAusAdresse is >= 2000 and <= 2100 ? JahrAusAdresse.Value : Heute.Year;
+        var jahr = _jahr;
+        await Versuchen(async () => _u = await Mit<UebersichtDienst, Uebersicht>(d => d.JahrAsync(jahr, Benutzer)));
+    }
+
+    private void JahrGewaehlt(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var j)) Navigation.NavigateTo(j == Heute.Year ? "" : $"?jahr={j}");
+    }
+
+    private static string Intervall(int monate) => monate switch { 1 => "monatlich", 3 => "vierteljährlich", 6 => "halbjährlich", _ => "jährlich" };
+
+    private static string Farbe(Buchhaltung.Engine.Ampel.Ampelfarbe f) => f switch
+    {
+        Buchhaltung.Engine.Ampel.Ampelfarbe.Rot => "255,107,127",
+        Buchhaltung.Engine.Ampel.Ampelfarbe.Gelb => "240,173,33",
+        _ => "47,179,107",
+    };
+
+    private static string Prozent(decimal p) => p.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    private RenderFragment Kopf(string id, string titel, string unter, Ampelkarte k) =>
+        @<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+            <div><h2 id="@id">@titel</h2><p class="unter klein">@unter</p></div>
+            @switch (k.Stand.Farbe)
+            {
+                case Buchhaltung.Engine.Ampel.Ampelfarbe.Rot:
+                    <span class="plakette rot">@(k.Stand.Ueberschritten ? "Überschritten" : "Kritisch") · @k.Stand.Prozent.ToString("0") %</span>
+                    break;
+                case Buchhaltung.Engine.Ampel.Ampelfarbe.Gelb:
+                    <span class="plakette warn">Achtung · @k.Stand.Prozent.ToString("0") %</span>
+                    break;
+                default:
+                    <span class="plakette ok">Im Rahmen · @k.Stand.Prozent.ToString("0") %</span>
+                    break;
+            }
+        </div>;
+
+    private RenderFragment Zahl(Ampelkarte k) =>
+        @<div>
+            <span style="font-size:34px;font-weight:800;font-variant-numeric:tabular-nums">@Eingabe.Betrag(k.Stand.Wert)</span>
+            <span class="gedimmt">von @Eingabe.Betrag(k.Stand.Grenze)</span>
+            @if (!k.Bestaetigt) { <span class="pruefen">[prüfen]</span> }
+        </div>;
+
+    private RenderFragment Balken(Ampelkarte k, string bisherText, string? prognoseText)
+    {
+        // Skala: Grenze, oder die Hochrechnung, wenn sie darüber liegt; die Marke zeigt immer die Grenze.
+        var skala = Math.Max(k.Stand.Grenze, Math.Max(k.Stand.Wert, k.Hochrechnung.Bisher));
+        decimal Anteil(decimal w) => skala <= 0 ? 0 : Math.Clamp(w / skala * 100m, 0m, 100m);
+        var ist = Anteil(k.Hochrechnung.Bisher);
+        var prognose = Math.Max(0m, Anteil(k.Stand.Wert) - ist);
+        var marke = Anteil(k.Stand.Grenze);
+        var rgb = Farbe(k.Stand.Farbe);
+        return @<div style="display:flex;flex-direction:column;gap:10px">
+            <div class="balken" role="img" aria-label="@($"{bisherText} {k.ProzentBisher:0} Prozent, Hochrechnung {k.Stand.Prozent:0} Prozent der Grenze")">
+                <div class="balken-ist" style="width:@(Prozent(ist))%;background:rgb(@rgb)"></div>
+                <div class="balken-prognose" style="left:@(Prozent(ist))%;width:@(Prozent(prognose))%;background:repeating-linear-gradient(135deg,rgba(@rgb,.55) 0 6px,rgba(@rgb,.25) 6px 12px)"></div>
+                <div class="balken-marke" style="left:calc(@(Prozent(marke))% - 2px)"></div>
+            </div>
+            <div class="legende">
+                <span><span class="punkt" style="background:rgb(@rgb)"></span>@bisherText @Eingabe.Betrag(k.Hochrechnung.Bisher)</span>
+                @if (prognoseText is not null)
+                {
+                    <span><span class="punkt" style="background:rgba(@rgb,.45)"></span>@prognoseText</span>
+                }
+                <span>│ Grenze</span>
+            </div>
+        </div>;
+    }
+
+    private RenderFragment Luft(Ampelkarte k, string text) =>
+        @<p style="margin:0;font-weight:600">
+            @if (k.Stand.Ueberschritten)
+            {
+                <span>Grenze um <span style="color:#ff9aa8">@Eingabe.Betrag(-k.Stand.Abstand) €</span> überschritten.</span>
+            }
+            else
+            {
+                <span>Noch <span style="color:rgb(@(Farbe(k.Stand.Farbe)))">@Eingabe.Betrag(k.Stand.Abstand) €</span> @text.</span>
+            }
+        </p>;
+}
