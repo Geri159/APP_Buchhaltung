@@ -126,6 +126,10 @@ public sealed class DoubleOutAbholer(IServiceScopeFactory bereiche, DoubleOutAnb
             var liste = await anbindung.RechnungenAsync(adresse, schluessel, await abgleich.SeitAsync(ct), ct);
             var ergebnis = await abgleich.UebernehmenAsync(liste, von, ct);
 
+            // 2b. Vertragskunden, auch ohne Rechnung (ältere DoubleOut-Versionen kennen den Aufruf nicht: dann nur die Kunden der Rechnungen).
+            var kundenliste = await anbindung.KundenAsync(adresse, schluessel, ct);
+            var (kundenNeu, kundenErgaenzt) = kundenliste is null ? (0, 0) : await abgleich.KundenUebernehmenAsync(kundenliste.Kunden, von, ct);
+
             // 3. Belege neuer Rechnungen ablegen.
             var belege = 0;
             var belegfehler = new List<string>();
@@ -152,6 +156,8 @@ public sealed class DoubleOutAbholer(IServiceScopeFactory bereiche, DoubleOutAnb
             await abgleich.MeldungenErgaenzenAsync(ergebnis.Lauf.Id, abgelehnt.Concat(belegfehler).ToList(), ct);
             var l = ergebnis.Lauf;
             var teile = new List<string> { $"{l.Gelesen} {(l.Gelesen == 1 ? "Rechnung" : "Rechnungen")} geprüft, {l.Neu} neu, {l.ZahlungErgaenzt} mit neuer Zahlung" };
+            if (kundenNeu > 0) teile.Add($"{kundenNeu} {(kundenNeu == 1 ? "Kunde" : "Kunden")} neu");
+            if (kundenErgaenzt > 0) teile.Add($"{kundenErgaenzt} {(kundenErgaenzt == 1 ? "Kunde" : "Kunden")} ergänzt");
             if (belege > 0) teile.Add($"{belege} {(belege == 1 ? "Beleg" : "Belege")} abgelegt");
             if (gemeldet > 0) teile.Add($"{gemeldet} {(gemeldet == 1 ? "Zahlung" : "Zahlungen")} an DoubleOut gemeldet");
             var hinweise = abgelehnt.Concat(belegfehler).ToList();

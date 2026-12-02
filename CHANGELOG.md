@@ -5,6 +5,8 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 
 ## [Unveröffentlicht]
 ### Neu
+- Kunden aus DoubleOut: Beim Abholen kommen Anschrift, E-Mail und UID mit (nur leere Felder werden gefüllt, nichts überschrieben).
+  Neuer Aufruf `GET /api/buchhaltung/kunden` holt auch Vertragskunden ohne Rechnung; ältere DoubleOut-Versionen ohne ihn bleiben unterstützt.
 - Lösung mit Buchhaltung.Web (Blazor), Buchhaltung.Engine (Rechenkern), Buchhaltung.Data (EF Core, MySQL 8) und Buchhaltung.Tests (xUnit).
 - Rechenkern: Grenzwerte je Jahr mit Vorschlägen aus Vorjahr bzw. Vorlage, Einnahmen-Ausgaben-Rechnung nach dem Zuflussprinzip
   (inkl. 15-Tage-Regel), GWG, lineare AfA mit Halbjahresregel, SVS- und Kleinunternehmer-Ampel mit Hochrechnung bis 31.12.

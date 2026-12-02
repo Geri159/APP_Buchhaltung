@@ -159,6 +159,40 @@ Die Buchhaltung meldet eine Zahlung aus dem Bankabgleich. Nur über den Weg `Lok
 - `betrag` ungleich 0, negativ = Rückerstattung. Gleiche Prüfungen wie beim Erfassen von Hand; verstößt etwas dagegen: 422 mit Text.
 - Stornierte Rechnung: 409.
 
+### 4.6 `GET /api/buchhaltung/kunden`
+
+Alle Vertragskunden (Tabelle `Kunden`), **auch ohne Rechnung**, z. B. im Testzeitraum. Die Buchhaltung legt fehlende im Kundenstamm
+an und ergänzt bei vorhandenen nur leere Felder; sie löscht und überschreibt nichts. Sortiert nach `name`, keine Seiten.
+
+```json
+{
+  "stand": "2027-06-10T09:05:00Z",
+  "kunden": [
+    {
+      "id": "0193f1c2-…",
+      "name": "DC Power Dart",
+      "land": "AT",
+      "uid": "ATU12345678",
+      "strasse": "Hauptstraße 1",
+      "plz": "6020",
+      "ort": "Innsbruck",
+      "email": "kassier@example.at",
+      "abschluss": "2026-11-20",
+      "gekuendigtZum": null
+    }
+  ]
+}
+```
+
+| Feld | Quelle in DoubleOut |
+|---|---|
+| `id`, `name`, `land`, `uid`, `strasse`, `plz`, `ort`, `email` | wie `kunde` in der Listenform (Abschnitt 3), `email` = `RechnungsEmail` |
+| `abschluss` | `Kunde.Abschluss` |
+| `gekuendigtZum` | `Kunde.KuendigungZum` (leer, solange nicht gekündigt) |
+
+Gekündigte und stillgelegte Kunden kommen mit, damit ältere Rechnungen ihren Kunden finden. Kennt DoubleOut den Aufruf noch nicht (404),
+nimmt die Buchhaltung wie bisher nur die Kunden aus den Rechnungen.
+
 ## 5. Statuscodes
 
 | Code | Wann |
@@ -195,5 +229,6 @@ nur bei „Gleicher Server“ ein.
 - Neue Teilzahlung auf eine alte Rechnung: Die Rechnung erscheint beim nächsten `?seit=` wieder, mit beiden Zahlungen.
 - `SHA-256(inhaltRoh)` stimmt mit `pruefsumme` für alle Rechnungen im Archiv überein.
 - Dieselbe Zahlung zweimal melden: einmal 201, dann 200, nur ein Zahlungseingang.
+- `/kunden` liefert auch einen Kunden im Testzeitraum ohne Rechnung.
 - Vereinsinstanz mit gesetztem Schlüssel: 404.
 - Eintrag in `CHANGELOG.md`, Betriebshandbuch-Kapitel zur Einrichtung (Schlüssel erzeugen, z. B. `openssl rand -base64 48`).

@@ -93,6 +93,19 @@ public sealed class DoubleOutAnbindung(IDataProtectionProvider schutz, IHttpClie
         return new SsListe(stand ?? DateTime.UtcNow, alle);
     }
 
+    /// <summary>Alle Vertragskunden; null, wenn DoubleOut den Aufruf noch nicht kennt (ältere Version).</summary>
+    public async Task<SsKundenliste?> KundenAsync(string adresse, string schluessel, CancellationToken ct = default)
+    {
+        try
+        {
+            return await LesenAsync<SsKundenliste>(adresse, schluessel, "api/buchhaltung/kunden", ct);
+        }
+        catch (DoubleOutFehler f) when (f.Status == 404)
+        {
+            return null;
+        }
+    }
+
     public Task<SsEinzeln> RechnungAsync(string adresse, string schluessel, string nummer, CancellationToken ct = default) =>
         LesenAsync<SsEinzeln>(adresse, schluessel, "api/buchhaltung/rechnungen/" + Uri.EscapeDataString(nummer), ct);
 

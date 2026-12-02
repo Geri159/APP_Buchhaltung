@@ -24,6 +24,15 @@ public sealed record SsListe(DateTime Stand, IReadOnlyList<SsRechnung> Rechnunge
 
 public sealed record SsEinzeln(SsRechnung Rechnung, string? InhaltRoh);
 
+/// <summary>Kunde aus <c>GET /api/buchhaltung/kunden</c>: alle Vertragskunden, auch ohne Rechnung.</summary>
+public sealed record SsVertragskunde(
+    string? Id, string Name, string? Land, string? Uid, string? Strasse, string? Plz, string? Ort, string? Email, DateOnly? Abschluss, DateOnly? GekuendigtZum)
+{
+    public SsKunde AlsKunde() => new(Id, Name, Land, Uid, Strasse, Plz, Ort, Email);
+}
+
+public sealed record SsKundenliste(DateTime Stand, IReadOnlyList<SsVertragskunde> Kunden);
+
 public sealed record SsPing(string? Instanz, string? Version, DateTime? Zeit);
 
 public sealed record SsZahlungMelden(DateOnly Datum, decimal Betrag, string Referenz, string? Notiz);

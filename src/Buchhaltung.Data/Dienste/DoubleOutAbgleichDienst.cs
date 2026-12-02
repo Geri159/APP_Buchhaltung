@@ -89,6 +89,8 @@ public sealed class DoubleOutAbgleichDienst(BuchhaltungDb db, TimeProvider zeit,
                 if (geaendert) e.AktualisiertAmUtc = jetzt;
             }
 
+            KundeErgaenzen(kunden, r.Kunde, r.Nummer, von);
+
             // Zahlungen
             var lokal = zahlungen[r.Nummer].ToList();
             var plan = Zahlungsabgleich.Planen(r.Nummer, r.Zahlungen ?? [],
@@ -132,6 +134,67 @@ public sealed class DoubleOutAbgleichDienst(BuchhaltungDb db, TimeProvider zeit,
         var belege = await db.DoubleOutRechnungen.AsNoTracking().Where(r => r.BelegId == null && r.Pruefsumme != null)
             .OrderBy(r => r.Datum).ThenBy(r => r.Nummer).Select(r => r.Nummer).Take(50).ToListAsync(ct);
         return new Abholergebnis(lauf, belege);
+    }
+
+    /// <summary>
+    /// Ergänzt den Kunden im Kundenstamm um Anschrift, E-Mail und UID aus DoubleOut. Nur leere Felder werden gefüllt: Was in der
+    /// Buchhaltung schon steht, bleibt (Geri 02.12.2026). Zugeordnet wird wie beim Anlegen über den Namen.
+    /// </summary>
+    private bool KundeErgaenzen(List<Kunde> kunden, SsKunde quelle, string nummer, string von)
+    {
+        var name = quelle.Name?.Trim() ?? "";
+        if (name.Length == 0) return false;
+        var kunde = kunden.FirstOrDefault(k => string.Equals(k.Name.Trim(), name, StringComparison.OrdinalIgnoreCase));
+        if (kunde is null) return false;
+        var ergaenzt = new List<string>();
+        string? Fuellen(string? alt, string? wert, int laenge, string feld)
+        {
+            if (!string.IsNullOrWhiteSpace(alt) || string.IsNullOrWhiteSpace(wert)) return alt;
+            ergaenzt.Add(feld);
+            return Kuerzen(wert.Trim(), laenge);
+        }
+        kunde.Strasse = Fuellen(kunde.Strasse, quelle.Strasse, 200, "Straße");
+        kunde.Plz = Fuellen(kunde.Plz, quelle.Plz, 20, "PLZ");
+        kunde.Ort = Fuellen(kunde.Ort, quelle.Ort, 100, "Ort");
+        kunde.Email = Fuellen(kunde.Email, quelle.Email, 200, "E-Mail");
+        kunde.Uid = Fuellen(kunde.Uid, quelle.Uid, 30, "UID");
+        if (!kunde.AusDoubleOut) { kunde.AusDoubleOut = true; }
+        if (ergaenzt.Count == 0) return false;
+        Protokoll.Schreiben(db, zeit, von, "Kunde", kunde.Id, "ergänzt", $"{kunde.Name}: {string.Join(", ", ergaenzt)} aus DoubleOut {nummer}");
+        return true;
+    }
+
+    /// <summary>
+    /// Übernimmt die Vertragskunden aus DoubleOut in den Kundenstamm, auch solche ohne Rechnung (Geri 02.12.2026): fehlende werden angelegt,
+    /// vorhandene (gleicher Name) nur in leeren Feldern ergänzt. Nichts wird überschrieben oder gelöscht.
+    /// </summary>
+    public async Task<(int Neu, int Ergaenzt)> KundenUebernehmenAsync(IReadOnlyList<SsVertragskunde> liste, string von, CancellationToken ct = default)
+    {
+        var jetzt = zeit.GetUtcNow().UtcDateTime;
+        var kunden = await db.Kunden.ToListAsync(ct);
+        int neu = 0, ergaenzt = 0;
+        foreach (var k in liste)
+        {
+            var name = k.Name?.Trim() ?? "";
+            if (name.Length == 0) continue;
+            if (!kunden.Any(x => string.Equals(x.Name.Trim(), name, StringComparison.OrdinalIgnoreCase)))
+            {
+                var land = (k.Land ?? "").Trim();
+                var kunde = new Kunde { Name = Kuerzen(name, 200)!, Land = land.Length == 2 ? land.ToUpperInvariant() : "AT", AusDoubleOut = true, AngelegtAmUtc = jetzt };
+                db.Kunden.Add(kunde);
+                await db.SaveChangesAsync(ct);
+                kunden.Add(kunde);
+                Protokoll.Schreiben(db, zeit, von, "Kunde", kunde.Id, "angelegt", $"{kunde.Name} (Vertragskunde aus DoubleOut)");
+                KundeErgaenzen(kunden, k.AlsKunde(), "Kundenliste", von);
+                neu++;
+            }
+            else if (KundeErgaenzen(kunden, k.AlsKunde(), "Kundenliste", von))
+            {
+                ergaenzt++;
+            }
+        }
+        await db.SaveChangesAsync(ct);
+        return (neu, ergaenzt);
     }
 
     /// <summary>Hängt Hinweise (z. B. zu Belegen und Rückmeldungen) an den Lauf an.</summary>
