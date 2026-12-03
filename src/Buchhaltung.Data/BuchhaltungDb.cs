@@ -27,6 +27,8 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
     public DbSet<DoubleOutImportlauf> DoubleOutImporte => Set<DoubleOutImportlauf>();
     public DbSet<Artikel> Artikel => Set<Artikel>();
     public DbSet<Lagerbewegung> Lagerbewegungen => Set<Lagerbewegung>();
+    public DbSet<Anteilsvorlage> Anteilsvorlagen => Set<Anteilsvorlage>();
+    public DbSet<Anteilsstichtag> Anteilsstichtage => Set<Anteilsstichtag>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -158,6 +160,30 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
             e.HasOne<Beleg>().WithMany().HasForeignKey(x => x.BelegId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Anlagegut>().WithMany().HasForeignKey(x => x.AnlageId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Ausgabebuchung>().WithMany().HasForeignKey(x => x.GegenbuchungZuId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Anteilsvorlage>(e =>
+        {
+            e.ToTable("Anteilsvorlagen");
+            e.Property(x => x.Bezeichnung).HasMaxLength(200);
+            e.Property(x => x.Kategorie).HasMaxLength(60);
+            e.Property(x => x.Art).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Prozent).HasPrecision(7, 4);
+            e.Property(x => x.Gesamtkosten).HasPrecision(18, 2);
+            e.Property(x => x.Fixbetrag).HasPrecision(18, 2);
+            e.Property(x => x.Begruendung).HasMaxLength(500);
+            e.Property(x => x.Zahlungsweg).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.AngelegtVon).HasMaxLength(100);
+        });
+
+        b.Entity<Anteilsstichtag>(e =>
+        {
+            e.ToTable("Anteilsstichtage");
+            e.HasIndex(x => new { x.VorlageId, x.Stichtag }).IsUnique();
+            e.Property(x => x.Grund).HasMaxLength(300);
+            e.Property(x => x.Von).HasMaxLength(100);
+            e.HasOne<Anteilsvorlage>().WithMany().HasForeignKey(x => x.VorlageId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Ausgabebuchung>().WithMany().HasForeignKey(x => x.AusgabeId).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<Anlagegut>(e =>

@@ -82,6 +82,8 @@ public sealed class UebersichtDienst(BuchhaltungDb db, TimeProvider zeit, Einnah
         if (bankOffen > 0) aufgaben.Add(new($"{bankOffen} {(bankOffen == 1 ? "Bankbuchung" : "Bankbuchungen")} ohne Zuordnung", "Bank", "bank", true));
         var ohneBeleg = imJahr.Count(a => a.BelegId == null && a.GegenbuchungZuId == null && !aufgehoben.Contains(a.Id) && a.Zahlungsweg != Zahlungsweg.Privat);
         if (ohneBeleg > 0) aufgaben.Add(new($"{ohneBeleg} {(ohneBeleg == 1 ? "Ausgabe" : "Ausgaben")} ohne Beleg", "Ausgaben", $"ausgaben?jahr={jahr}"));
+        var anteile = await AnteileDienst.AnzahlFaelligAsync(db, heute, ct);
+        if (anteile > 0) aufgaben.Add(new($"{anteile} {(anteile == 1 ? "wiederkehrender Anteil" : "wiederkehrende Anteile")} zu bestätigen", "Ausgaben", "ausgaben/anteile"));
         var zeilen = await einnahmen.ZeilenAsync(heute.Year, ct);
         foreach (var z in zeilen.Where(z => z.IstOffen && z.Faellig is { } f && f < heute).OrderBy(z => z.Faellig).Take(5))
         {
