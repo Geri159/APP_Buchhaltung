@@ -10,7 +10,7 @@ public static class Ausgabekategorien
     public const string Wareneinkauf = "Wareneinkauf";
 
     public static readonly IReadOnlyList<string> Alle =
-        ["Server/Hosting", "Software", "Hardware", "Wareneinkauf", "Versicherung", "WKO/Grundumlage", "SVS", "Fahrt", "Büro", "Sonstiges"];
+        ["Server/Hosting", "Internet/Telefon", "Strom/Energie", "Software", "Hardware", "Wareneinkauf", "Versicherung", "WKO/Grundumlage", "SVS", "Fahrt", "Büro", "Sonstiges"];
 
     /// <summary>
     /// SVS-Beiträge sind Betriebsausgaben, werden aber in der Auswertung eigens gezeigt [prüfen]. Alles andere ist frei wählbar;

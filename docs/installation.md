@@ -188,6 +188,10 @@ einrichten). Danach beide Zeilen wieder löschen und neu starten, sonst wird bei
   `/var/lib/buchhaltung/.aspnet/DataProtection-Keys` verschlüsselt; diesen Ordner mitsichern, sonst muss der Schlüssel nach einer
   Wiederherstellung neu eingegeben werden.
 
+- **Ausgaben → Wiederkehrende Anteile:** Vorlagen für Strom-, Internet- oder Serveranteil anlegen (Prozent der Kosten oder fixer
+  Betrag, Intervall, erste Fälligkeit, Begründung). Fällige Anteile zeigt ein gelber Kreis an der Ausgaben-Kachel; gebucht wird
+  erst mit „Als Ausgabe buchen“.
+
 - Ausgestellte Rechnungen sind endgültig (Nummer, PDF in der Belegablage). Zum Testen also ruhig ausprobieren, aber auf dem
   Test-VPS keine echten Rechnungen ausstellen.
 

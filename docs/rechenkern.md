@@ -30,6 +30,10 @@ Steuerliche Regeln sind Vorschläge und keine Steuerberatung. Was mit **[prüfen
 - 15-Tage-Regel um den Jahreswechsel (§ 19 EStG) nur für regelmäßig wiederkehrende Zahlungen, 1.–15. Jänner bzw. 17.–31. Dezember.
   [prüfen] ob die DoubleOut-Jahresabos als regelmäßig wiederkehrend gelten.
 - Kleinunternehmer: Brutto ist die Ausgabe, kein Vorsteuerabzug.
+- Wiederkehrende Anteile (`Anteile`): betrieblicher Anteil privater Kosten als Prozent der Gesamtkosten oder fixer Betrag, kaufmännisch
+  gerundet. Stichtage alle N Monate (1–24) immer ab der ersten Fälligkeit gerechnet (31.01. → 28.02. → 31.03.), bis zu einem
+  optionalen Ende. Fällig ist jeder Stichtag bis heute, der weder gebucht noch übersprungen ist, höchstens die letzten 24.
+  Höhe und Absetzbarkeit der Anteile [prüfen] mit der Steuerberatung.
 
 ## Anlagen und AfA (`Anlagen/`)
 

@@ -1,0 +1,427 @@
+@page "/ausgaben/anteile"
+@inherits Seite
+@using Buchhaltung.Engine.Ea
+
+<PageTitle>Wiederkehrende Anteile · Buchhaltung</PageTitle>
+
+<div class="titelzeile">
+    <div>
+        <h1>Wiederkehrende Anteile</h1>
+        <p class="unter">Betrieblicher Anteil privater Kosten (Strom, Internet, Server …) als Eigenbeleg · gebucht wird nur, was du bestätigst</p>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px">
+        <a class="knopf-rand" href="ausgaben">← Ausgaben</a>
+        <button class="knopf" type="button" @onclick="Neu">Neue Vorlage</button>
+    </div>
+</div>
+
+@if (Fehler is not null) { <div class="fehlerbox" role="alert" style="margin-bottom:16px">@Fehler</div> }
+@if (_ok is not null) { <div class="okbox" role="status" style="margin-bottom:16px">@_ok</div> }
+
+@if (_faellig is { Count: > 0 })
+{
+    <section class="karte" style="display:flex;flex-direction:column;gap:12px;margin-bottom:20px;border-color:#ffcf4d" aria-labelledby="faellig-titel">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+            <h2 id="faellig-titel">@(_faellig.Count == 1 ? "1 Anteil fällig" : $"{_faellig.Count} Anteile fällig")</h2>
+            @if (_faellig.Count > 1)
+            {
+                <button class="knopf-rand knopf-klein" type="button" disabled="@_bucht" @onclick="AlleBuchen">Alle wie vorgeschlagen buchen (@Eingabe.Betrag(_faellig.Sum(f => f.Betrag)) €)</button>
+            }
+        </div>
+        <div class="tabelle-box"><table>
+            <thead><tr><th>Stichtag</th><th>Ausgabe</th><th>Berechnung</th><th class="zahl">Betrag</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var f in _faellig)
+                {
+                    var offen = _offen is { } o && o.Vorlage.Id == f.Vorlage.Id && o.Stichtag == f.Stichtag;
+                    <tr class="@(offen ? "gewaehlt" : "")">
+                        <td>@f.Stichtag.ToString("dd.MM.yyyy")</td>
+                        <td>@f.Text<div class="gedimmt klein">@f.Vorlage.Kategorie · @Weg(f.Vorlage.Zahlungsweg)</div></td>
+                        <td class="gedimmt">@f.Berechnung</td>
+                        <td class="zahl minus">@Eingabe.Betrag(f.Betrag)</td>
+                        <td style="text-align:right;white-space:nowrap">
+                            @if (!offen)
+                            {
+                                <button class="knopf knopf-klein" type="button" @onclick="() => Oeffnen(f)">Prüfen &amp; buchen</button>
+                            }
+                        </td>
+                    </tr>
+                    @if (offen)
+                    {
+                        <tr><td colspan="5">
+                            <div style="display:flex;flex-direction:column;gap:12px;padding:6px 0">
+                                <div class="zwei">
+                                    @if (f.Vorlage.Art == Anteilsart.Prozent)
+                                    {
+                                        <div class="feld">
+                                            <label for="b-gesamt">Gesamtkosten dieser Rechnung (€)</label>
+                                            <input id="b-gesamt" class="eingabe" inputmode="decimal" @bind="_bGesamt" @bind:event="oninput" />
+                                        </div>
+                                    }
+                                    <div class="feld">
+                                        <label>Betrieblicher Anteil</label>
+                                        <div class="eingabe" style="display:flex;align-items:center"><b>@Eingabe.Betrag(Vorschau(f).Betrag) €</b>&nbsp;<span class="gedimmt klein">@Vorschau(f).Berechnung</span></div>
+                                    </div>
+                                </div>
+                                <div class="ablage @(_ziehen ? "ziehen" : "")" @ondragenter="() => _ziehen = true" @ondragleave="() => _ziehen = false" @ondrop="() => _ziehen = false">
+                                    <InputFile @key="_dateiSchluessel" OnChange="BelegGewaehlt" accept="application/pdf,image/*" aria-label="Beleg wählen" />
+                                    <span class="datei-symbol" aria-hidden="true">@(_beleg is null ? "+" : "PDF")</span>
+                                    <div style="min-width:0">
+                                        <b>@(_beleg?.Dateiname ?? "Beleg anhängen (optional)")</b>
+                                        <div class="gedimmt klein">z. B. die private Strom- oder Internetrechnung. Die Berechnung kommt in jedem Fall in die Notiz.</div>
+                                    </div>
+                                </div>
+                                @if (_ueberspringen)
+                                {
+                                    <div class="feld"><label for="b-grund">Warum entfällt der Anteil?</label><input id="b-grund" class="eingabe" placeholder="z. B. Server im Urlaub abgeschaltet" @bind="_grund" /></div>
+                                    <div class="knopfreihe">
+                                        <button class="knopf" type="button" @onclick="() => Ueberspringen(f)">Überspringen</button>
+                                        <button class="knopf-rand" type="button" @onclick="() => _ueberspringen = false">Zurück</button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="knopfreihe">
+                                        <button class="knopf" type="button" disabled="@_bucht" @onclick="() => Buchen(f)">Als Ausgabe buchen</button>
+                                        <button class="knopf-rand" type="button" @onclick="() => _ueberspringen = true">Diesmal überspringen</button>
+                                        <button class="link-knopf" type="button" @onclick="Schliessen">Abbrechen</button>
+                                    </div>
+                                }
+                            </div>
+                        </td></tr>
+                    }
+                }
+            </tbody>
+        </table></div>
+        <p class="gedimmt klein" style="margin:0">Zahlungsdatum der Ausgabe ist der Stichtag. Danach ist es eine normale Ausgabe: korrigiert wird nur mit Gegenbuchung.</p>
+    </section>
+}
+
+<div class="zweispaltig">
+    <section class="haupt karte" style="display:flex;flex-direction:column;gap:12px" aria-labelledby="vorlagen-titel">
+        <h2 id="vorlagen-titel">Vorlagen</h2>
+        @if (_zeilen is null)
+        {
+            <p class="gedimmt">Vorlagen werden geladen.</p>
+        }
+        else if (_zeilen.Count == 0)
+        {
+            <p class="leer gedimmt">Noch keine Vorlage. Rechts z. B. „Stromanteil Büro, 30 % von 85 €, monatlich“ anlegen.</p>
+        }
+        else
+        {
+            <div class="tabelle-box"><table>
+                <thead><tr><th>Bezeichnung</th><th>Anteil</th><th>Intervall</th><th>Nächster</th><th class="zahl">pro Jahr</th><th>Stand</th></tr></thead>
+                <tbody>
+                    @foreach (var z in _zeilen)
+                    {
+                        var v = z.Vorlage;
+                        <tr class="klickbar @(v.Id == _id ? "gewaehlt" : "") @(v.Aktiv ? "" : "aufgehoben")" @onclick="() => Waehlen(z)">
+                            <td>@v.Bezeichnung<div class="gedimmt klein">@v.Kategorie · E1a @_e1a.KennzahlFuer(v.Kategorie)</div></td>
+                            <td>@Anteile.Berechnung(v.Regel)</td>
+                            <td>@Anteile.IntervallName(v.IntervallMonate)</td>
+                            <td>@(z.Naechster?.ToString("dd.MM.yyyy") ?? "–")</td>
+                            <td class="zahl">@Eingabe.Betrag(z.ProJahr)</td>
+                            <td>
+                                @if (!v.Aktiv) { <span class="plakette neutral">pausiert</span> }
+                                else if (z.Faellig.Count > 0) { <span class="plakette warn">@z.Faellig.Count fällig</span> }
+                                else { <span class="plakette ok">aktuell</span> }
+                                @if (z.Gebucht > 0) { <div class="gedimmt klein">@z.Gebucht× gebucht</div> }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot><tr><td colspan="4">Aktive Vorlagen hochgerechnet auf ein Jahr</td><td class="zahl minus">@Eingabe.Betrag(_zeilen.Where(z => z.Vorlage.Aktiv).Sum(z => z.ProJahr))</td><td></td></tr></tfoot>
+            </table></div>
+        }
+        <div class="hinweis info">Welche Anteile und in welcher Höhe absetzbar sind (z. B. Arbeitsplatz in der Wohnung, Internet, Strom für den Server), bitte mit der Steuerberatung abstimmen <span class="pruefen">[prüfen]</span>. Die Begründung wird in jede Buchung übernommen.</div>
+    </section>
+
+    <aside class="seite karte" style="display:flex;flex-direction:column;gap:14px" aria-labelledby="form-titel">
+        <h2 id="form-titel">@(_id is null ? "Neue Vorlage" : "Vorlage ändern")</h2>
+        <div class="feld"><label for="v-bez">Bezeichnung</label><input id="v-bez" class="eingabe" placeholder="z. B. Stromanteil Büro" @bind="_bez" /></div>
+        <div class="feld">
+            <label for="v-kat">Kategorie</label>
+            <select id="v-kat" class="eingabe" @bind="_kat">
+                @foreach (var k in Ausgabekategorien.Alle.Append(_kat).Distinct())
+                {
+                    <option value="@k">@k</option>
+                }
+            </select>
+            <span class="gedimmt klein">E1a-Kennzahl @_e1a.KennzahlFuer(_kat) (@_e1a.Bezeichnung(_e1a.KennzahlFuer(_kat))) <span class="pruefen">[prüfen]</span></span>
+        </div>
+        <div class="feld">
+            <span class="gedimmt klein">Anteil als</span>
+            <div style="display:flex;gap:8px" role="group" aria-label="Anteil als">
+                <button class="chip @(_art == Anteilsart.Prozent ? "an" : "")" type="button" @onclick="() => _art = Anteilsart.Prozent">Prozent der Kosten</button>
+                <button class="chip @(_art == Anteilsart.Fixbetrag ? "an" : "")" type="button" @onclick="() => _art = Anteilsart.Fixbetrag">fixer Betrag</button>
+            </div>
+        </div>
+        @if (_art == Anteilsart.Prozent)
+        {
+            <div class="zwei">
+                <div class="feld"><label for="v-proz">Anteil (%)</label><input id="v-proz" class="eingabe" inputmode="decimal" @bind="_prozent" @bind:event="oninput" /></div>
+                <div class="feld"><label for="v-ges">Gesamtkosten je Intervall (€)</label><input id="v-ges" class="eingabe" inputmode="decimal" @bind="_gesamt" @bind:event="oninput" /></div>
+            </div>
+        }
+        else
+        {
+            <div class="feld"><label for="v-fix">Betrag je Intervall (€)</label><input id="v-fix" class="eingabe" inputmode="decimal" @bind="_fix" @bind:event="oninput" /></div>
+        }
+        <div class="zwei">
+            <div class="feld">
+                <label for="v-int">Intervall</label>
+                <select id="v-int" class="eingabe" @bind="_intervallWahl">
+                    @foreach (var (m, name) in Anteile.Intervalle)
+                    {
+                        <option value="@m">@name</option>
+                    }
+                    <option value="0">anderes …</option>
+                </select>
+            </div>
+            @if (_intervallWahl == 0)
+            {
+                <div class="feld"><label for="v-mon">alle … Monate</label><input id="v-mon" class="eingabe" type="number" min="1" max="24" @bind="_monate" /></div>
+            }
+            else
+            {
+                <div class="feld">
+                    <label for="v-weg">Bezahlt über</label>
+                    <select id="v-weg" class="eingabe" @bind="_weg">
+                        <option value="@Zahlungsweg.Privat">privat (Einlage)</option>
+                        <option value="@Zahlungsweg.Bank">Geschäftskonto</option>
+                        <option value="@Zahlungsweg.Bar">bar</option>
+                    </select>
+                </div>
+            }
+        </div>
+        @if (_intervallWahl == 0)
+        {
+            <div class="feld">
+                <label for="v-weg">Bezahlt über</label>
+                <select id="v-weg" class="eingabe" @bind="_weg">
+                    <option value="@Zahlungsweg.Privat">privat (Einlage)</option>
+                    <option value="@Zahlungsweg.Bank">Geschäftskonto</option>
+                    <option value="@Zahlungsweg.Bar">bar</option>
+                </select>
+            </div>
+        }
+        <div class="zwei">
+            <div class="feld"><label for="v-erst">Erste Fälligkeit</label><input id="v-erst" class="eingabe" type="date" @bind="_erste" /></div>
+            <div class="feld"><label for="v-ende">Endet am (optional)</label><input id="v-ende" class="eingabe" type="date" @bind="_ende" /></div>
+        </div>
+        <div class="feld"><label for="v-begr">Begründung / Berechnungsgrundlage</label><input id="v-begr" class="eingabe" placeholder="z. B. Server 24/7, gemessen 41 kWh von 140 kWh" @bind="_begr" /></div>
+        <div class="hinweis neutral">
+            @if (Regel() is { } r)
+            {
+                <span>Je Fälligkeit <b>@Eingabe.Betrag(Anteile.Betrag(r)) €</b>, im Jahr etwa <b>@Eingabe.Betrag(Anteile.ProJahr(r)) €</b>. Nächste Fälligkeit: @(Anteile.Naechster(r, Heute.AddDays(-1))?.ToString("dd.MM.yyyy") ?? "keine mehr").</span>
+            }
+            else
+            {
+                <span>Betrag und Intervall eingeben, dann steht hier die Vorschau.</span>
+            }
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="knopf" type="button" style="flex:1" @onclick="Speichern">@(_id is null ? "Vorlage anlegen" : "Änderung speichern")</button>
+            @if (_id is { } id && _zeilen?.FirstOrDefault(z => z.Vorlage.Id == id) is { } gw)
+            {
+                <button class="knopf-rand" type="button" @onclick="() => AktivSetzen(id, !gw.Vorlage.Aktiv)">@(gw.Vorlage.Aktiv ? "Pausieren" : "Fortsetzen")</button>
+            }
+        </div>
+        @if (_id is not null)
+        {
+            <p class="gedimmt klein" style="margin:0">Schon gebuchte Anteile bleiben unverändert. Neue Werte gelten für die nächsten Fälligkeiten.</p>
+            <button class="link-knopf" type="button" style="align-self:flex-start" @onclick="Neu">← Neue Vorlage anlegen</button>
+        }
+    </aside>
+</div>
+
+@code {
+    private List<Anteilszeile>? _zeilen;
+    private List<FaelligerAnteil>? _faellig;
+    private Buchhaltung.Engine.Auswertung.E1aZuordnung _e1a = Buchhaltung.Engine.Auswertung.E1aZuordnung.Vorschlag;
+    private string? _ok;
+
+    // Vorlage
+    private int? _id;
+    private string? _bez, _prozent, _gesamt, _fix, _begr;
+    private string _kat = "Strom/Energie";
+    private Anteilsart _art = Anteilsart.Prozent;
+    private int _intervallWahl = 1;
+    private int _monate = 1;
+    private DateOnly _erste;
+    private DateOnly? _ende;
+    private Zahlungsweg _weg = Zahlungsweg.Privat;
+
+    // Buchen
+    private FaelligerAnteil? _offen;
+    private string? _bGesamt, _grund;
+    private NeuerBeleg? _beleg;
+    private bool _bucht, _ziehen, _ueberspringen;
+    private int _dateiSchluessel;
+
+    private DateOnly Heute => Ortszeit.Heute(Zeit);
+    private int Monate => _intervallWahl == 0 ? _monate : _intervallWahl;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _e1a = await Mit<EinstellungDienst, Buchhaltung.Engine.Auswertung.E1aZuordnung>(d => d.E1aAsync());
+        Neu();
+        await Laden();
+    }
+
+    private async Task Laden()
+    {
+        _zeilen = await Mit<AnteileDienst, List<Anteilszeile>>(d => d.VorlagenAsync());
+        _faellig = await Mit<AnteileDienst, List<FaelligerAnteil>>(d => d.FaelligAsync());
+    }
+
+    private static string Weg(Zahlungsweg w) => w switch { Zahlungsweg.Bank => "Geschäftskonto", Zahlungsweg.Bar => "bar", _ => "privat bezahlt" };
+
+    private Anteilsregel? Regel()
+    {
+        var r = new Anteilsregel(_art, Eingabe.Zahl(_prozent) ?? 0, Eingabe.Zahl(_gesamt) ?? 0, Eingabe.Zahl(_fix) ?? 0, Monate, _erste, _ende);
+        return Anteile.Fehler("x", "x", r).Count == 0 ? r : null;
+    }
+
+    private void Neu()
+    {
+        _id = null;
+        _bez = _prozent = _gesamt = _fix = _begr = null;
+        _kat = "Strom/Energie";
+        _art = Anteilsart.Prozent;
+        _intervallWahl = _monate = 1;
+        _erste = new DateOnly(Heute.Year, Heute.Month, 1).AddMonths(1).AddDays(-1); // Monatsletzter
+        _ende = null;
+        _weg = Zahlungsweg.Privat;
+        Fehler = null;
+    }
+
+    private void Waehlen(Anteilszeile z)
+    {
+        var v = z.Vorlage;
+        _id = v.Id;
+        _bez = v.Bezeichnung;
+        _kat = v.Kategorie;
+        _art = v.Art;
+        _prozent = v.Art == Anteilsart.Prozent ? Eingabe.Menge(v.Prozent) : null;
+        _gesamt = v.Art == Anteilsart.Prozent ? Eingabe.Betrag(v.Gesamtkosten) : null;
+        _fix = v.Art == Anteilsart.Fixbetrag ? Eingabe.Betrag(v.Fixbetrag) : null;
+        _intervallWahl = Anteile.Intervalle.Any(i => i.Monate == v.IntervallMonate) ? v.IntervallMonate : 0;
+        _monate = v.IntervallMonate;
+        _erste = v.ErsteFaelligkeit;
+        _ende = v.Ende;
+        _weg = v.Zahlungsweg;
+        _begr = v.Begruendung;
+        _ok = null;
+        Fehler = null;
+    }
+
+    private async Task Speichern()
+    {
+        _ok = null;
+        var e = new AnteilEingabe(_bez ?? "", _kat, _art, Eingabe.Zahl(_prozent) ?? 0, Eingabe.Zahl(_gesamt) ?? 0, Eingabe.Zahl(_fix) ?? 0, Monate, _erste,
+            _ende, _begr, _weg);
+        if (_id is { } id)
+        {
+            if (!await Versuchen(() => Mit<AnteileDienst>(d => d.AendernAsync(id, e, Benutzer)))) return;
+            _ok = $"„{e.Bezeichnung.Trim()}“ geändert.";
+        }
+        else
+        {
+            if (!await Versuchen(async () => _id = await Mit<AnteileDienst, int>(d => d.AnlegenAsync(e, Benutzer)))) return;
+            _ok = $"„{e.Bezeichnung.Trim()}“ angelegt.";
+        }
+        await Laden();
+    }
+
+    private async Task AktivSetzen(int id, bool aktiv)
+    {
+        if (!await Versuchen(() => Mit<AnteileDienst>(d => d.AktivSetzenAsync(id, aktiv, Benutzer)))) return;
+        _ok = aktiv ? "Vorlage läuft wieder." : "Vorlage pausiert, es wird nichts mehr vorgeschlagen.";
+        await Laden();
+    }
+
+    private void Oeffnen(FaelligerAnteil f)
+    {
+        _offen = f;
+        _bGesamt = f.Vorlage.Art == Anteilsart.Prozent ? Eingabe.Betrag(f.Vorlage.Gesamtkosten) : null;
+        _beleg = null;
+        _grund = null;
+        _ueberspringen = false;
+        _dateiSchluessel++;
+        _ok = null;
+        Fehler = null;
+    }
+
+    private void Schliessen() => _offen = null;
+
+    private decimal? AndereGesamtkosten(FaelligerAnteil f) =>
+        f.Vorlage.Art == Anteilsart.Prozent && Eingabe.Zahl(_bGesamt) is { } g && g > 0 && g != f.Vorlage.Gesamtkosten ? g : null;
+
+    private FaelligerAnteil Vorschau(FaelligerAnteil f) => AnteileDienst.Vorschlag(f.Vorlage, f.Stichtag, AndereGesamtkosten(f));
+
+    private async Task BelegGewaehlt(InputFileChangeEventArgs e)
+    {
+        _ziehen = false;
+        Fehler = null;
+        if (e.File.Size > Belegdatei.HoechstGroesse) { Fehler = "Der Beleg darf höchstens 15 MB groß sein."; return; }
+        using var puffer = new MemoryStream();
+        await e.File.OpenReadStream(Belegdatei.HoechstGroesse).CopyToAsync(puffer);
+        var inhalt = puffer.ToArray();
+        if (Belegdatei.Erkennen(inhalt) is null) { Fehler = "Als Beleg gehen PDF, JPG, PNG, HEIC und WebP."; return; }
+        _beleg = new NeuerBeleg(e.File.Name, inhalt);
+    }
+
+    private async Task Buchen(FaelligerAnteil f)
+    {
+        _ok = null;
+        if (f.Vorlage.Art == Anteilsart.Prozent && Eingabe.Zahl(_bGesamt) is not > 0)
+        {
+            Fehler = "Bitte die Gesamtkosten eingeben, z. B. 85,00.";
+            return;
+        }
+        var gesamt = AndereGesamtkosten(f);
+        var beleg = _beleg;
+        var text = Vorschau(f).Text;
+        _bucht = true;
+        try
+        {
+            if (!await Versuchen(() => Mit<AnteileDienst>(d => d.BuchenAsync(f.Vorlage.Id, f.Stichtag, gesamt, beleg, Benutzer)))) return;
+        }
+        finally { _bucht = false; }
+        _offen = null;
+        _ok = $"„{text}“ als Ausgabe gebucht.";
+        await Laden();
+    }
+
+    private async Task AlleBuchen()
+    {
+        if (_faellig is null) return;
+        _ok = null;
+        _bucht = true;
+        var n = 0;
+        try
+        {
+            foreach (var f in _faellig.ToList())
+            {
+                if (!await Versuchen(() => Mit<AnteileDienst>(d => d.BuchenAsync(f.Vorlage.Id, f.Stichtag, null, null, Benutzer)))) break;
+                n++;
+            }
+        }
+        finally { _bucht = false; }
+        _offen = null;
+        if (n > 0) _ok = n == 1 ? "1 Anteil gebucht." : $"{n} Anteile gebucht.";
+        await Laden();
+    }
+
+    private async Task Ueberspringen(FaelligerAnteil f)
+    {
+        _ok = null;
+        var grund = _grund ?? "";
+        if (!await Versuchen(() => Mit<AnteileDienst>(d => d.UeberspringenAsync(f.Vorlage.Id, f.Stichtag, grund, Benutzer)))) return;
+        _offen = null;
+        _ok = $"{f.Text} übersprungen.";
+        await Laden();
+    }
+}

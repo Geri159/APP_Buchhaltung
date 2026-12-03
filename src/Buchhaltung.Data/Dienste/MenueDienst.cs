@@ -46,7 +46,7 @@ public sealed class MenueDienst(BuchhaltungDb db, TimeProvider zeit, UebersichtD
         var aufgehoben = buchungen.Where(a => a.GegenbuchungZuId != null).Select(a => a.GegenbuchungZuId!.Value).ToHashSet();
         var pflicht = buchungen.Where(a => Zufluss.Jahr(a.Bezahlt, a.RegelmaessigWiederkehrend, a.WirtschaftlichesJahr) == jahr
             && a.GegenbuchungZuId == null && !aufgehoben.Contains(a.Id) && a.Zahlungsweg != Zahlungsweg.Privat).ToList();
-        k["ausgaben"] = Menuestand.Ausgaben(pflicht.Count(a => a.BelegId != null), pflicht.Count);
+        k["ausgaben"] = Menuestand.Ausgaben(pflicht.Count(a => a.BelegId != null), pflicht.Count, await AnteileDienst.AnzahlFaelligAsync(db, heute, ct));
 
         // Bank: Kreis = alle offenen, Balken = Bewegungen des Jahres.
         var bankOffen = await db.Bankumsaetze.CountAsync(b => b.Stand == Bankstand.Offen, ct);

@@ -5,6 +5,14 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 
 ## [Unveröffentlicht]
 ### Neu
+- Wiederkehrende Anteile (Strom, Internet, Server …): neue Seite `/ausgaben/anteile` mit Vorlagen (Bezeichnung, Kategorie mit
+  E1a-Kennzahl, Prozent der Gesamtkosten oder fixer Betrag, Intervall monatlich bis jährlich oder alle N Monate, erste Fälligkeit,
+  optionales Ende, Zahlungsweg, Begründung). Fällige Anteile werden vorgeschlagen (gelber Kreis an der Ausgaben-Kachel, Hinweis auf
+  der Ausgaben-Seite, Eintrag in „Zu erledigen“) und erst nach Bestätigung als Ausgabe gebucht: Zahlungsdatum = Stichtag,
+  Gesamtkosten der jeweiligen Rechnung änderbar, Beleg optional, Berechnung und Begründung in der Notiz („Eigenbeleg“).
+  Einzelne Stichtage lassen sich mit Grund überspringen, Vorlagen pausieren; Änderungen gelten nur für künftige Stichtage.
+  Neue Ausgabekategorien „Internet/Telefon“ und „Strom/Energie“ (E1a 9230 [prüfen]). Tabellen `Anteilsvorlagen` und
+  `Anteilsstichtage` (Migration `Anteile`), nichts wird gelöscht.
 - Artikel & Lager (Zubehör, z. B. gelaserte NFC-Karten): neue Seite `/lager` mit Artikelstamm (ZB-001 …), Bestand mit gleitendem
   Durchschnittspreis, Mindestbestand (gelber Kreis an der Menükachel), Lagerbewegungen und „Bestand korrigieren“ nur mit Grund.
   Rechnungen bekommen „Artikel hinzufügen“ (Preis und Text aus dem Artikelstamm, Hinweis bei zu wenig Bestand, bei reinen Waren

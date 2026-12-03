@@ -78,6 +78,114 @@ namespace Buchhaltung.Data.Migrations
                     b.ToTable("Anlagen", (string)null);
                 });
 
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Anteilsstichtag", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AmUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int?>("AusgabeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Grund")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<DateOnly>("Stichtag")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Von")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<int>("VorlageId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AusgabeId");
+
+                    b.HasIndex("VorlageId", "Stichtag")
+                        .IsUnique();
+
+                    b.ToTable("Anteilsstichtage", (string)null);
+                });
+
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Anteilsvorlage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Aktiv")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime>("AngelegtAmUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("AngelegtVon")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Art")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Begruendung")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("Bezeichnung")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateOnly?>("Ende")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("ErsteFaelligkeit")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Fixbetrag")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("Gesamtkosten")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("IntervallMonate")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Kategorie")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)");
+
+                    b.Property<decimal>("Prozent")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("decimal(7,4)");
+
+                    b.Property<string>("Zahlungsweg")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Anteilsvorlagen", (string)null);
+                });
+
             modelBuilder.Entity("Buchhaltung.Data.Entities.Artikel", b =>
                 {
                     b.Property<int>("Id")
@@ -1247,6 +1355,20 @@ namespace Buchhaltung.Data.Migrations
                         .WithMany()
                         .HasForeignKey("BelegId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Anteilsstichtag", b =>
+                {
+                    b.HasOne("Buchhaltung.Data.Entities.Ausgabebuchung", null)
+                        .WithMany()
+                        .HasForeignKey("AusgabeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Buchhaltung.Data.Entities.Anteilsvorlage", null)
+                        .WithMany()
+                        .HasForeignKey("VorlageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Buchhaltung.Data.Entities.Ausgabebuchung", b =>

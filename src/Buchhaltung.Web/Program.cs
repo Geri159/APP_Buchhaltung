@@ -30,6 +30,7 @@ if (!string.IsNullOrWhiteSpace(verbindung))
     builder.Services.AddScoped<RechnungDienst>();
     builder.Services.AddScoped<ArbeitszeitDienst>();
     builder.Services.AddScoped<AusgabenDienst>();
+    builder.Services.AddScoped<AnteileDienst>();
     builder.Services.AddScoped<EinnahmenDienst>();
     builder.Services.AddScoped<BankDienst>();
     builder.Services.AddScoped<AnlagenDienst>();

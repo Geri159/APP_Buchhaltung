@@ -46,13 +46,17 @@ public static class Menuestand
         new(ueberfaellig > 0 ? new Menuepunkt(ueberfaellig, Ampelfarbe.Rot, $"{ueberfaellig} überfällig") : null);
 
     /// <param name="mitBeleg">Ausgaben des Jahres mit Beleg (ohne Privat und Gegenbuchungen).</param>
-    public static Menuekachel Ausgaben(int mitBeleg, int gesamt)
+    /// <param name="anteileFaellig">Fällige wiederkehrende Anteile (Strom, Internet …), die auf Bestätigung warten.</param>
+    public static Menuekachel Ausgaben(int mitBeleg, int gesamt, int anteileFaellig = 0)
     {
-        if (gesamt == 0) return new();
         var ohne = gesamt - mitBeleg;
+        var teile = new List<string>();
+        if (anteileFaellig > 0) teile.Add(anteileFaellig == 1 ? "1 Anteil fällig" : $"{anteileFaellig} Anteile fällig");
+        if (ohne > 0) teile.Add(ohne == 1 ? "1 ohne Beleg" : $"{ohne} ohne Beleg");
+        var punkt = teile.Count > 0 ? new Menuepunkt(anteileFaellig + ohne, Ampelfarbe.Gelb, string.Join(" · ", teile)) : null;
+        if (gesamt == 0) return new(punkt);
         var anteil = (decimal)mitBeleg / gesamt;
-        return new(ohne > 0 ? new Menuepunkt(ohne, Ampelfarbe.Gelb, ohne == 1 ? "1 ohne Beleg" : $"{ohne} ohne Beleg") : null,
-            new Menuebalken(anteil, NachAnteil(anteil), ohne == 0 ? "alle mit Beleg" : $"{mitBeleg} von {gesamt} mit Beleg"));
+        return new(punkt, new Menuebalken(anteil, NachAnteil(anteil), ohne == 0 ? "alle mit Beleg" : $"{mitBeleg} von {gesamt} mit Beleg"));
     }
 
     public static Menuekachel Bank(int offen, int gesamt)
