@@ -237,6 +237,17 @@ Kein offener Port am Router, gültiges Zertifikat, erreichbar von allen eigenen 
 
 Prüfen bzw. später abschalten: `tailscale serve status`, `sudo tailscale serve --https=443 off`.
 
+`tailscale serve` meldet sich bei der App von `127.0.0.1` mit `X-Forwarded-Proto: https`. Die App übernimmt das ohne weitere
+Einstellung (`Proxy__Adressen` bleibt leer), setzt die Cookies daher als `Secure` und die App lässt sich installieren
+(Abschnitt 9, „App installieren“). Kurzer Test in der VM, es muss eine Zeile `Strict-Transport-Security: …` erscheinen:
+
+```bash
+curl -s -o /dev/null -D - -H "X-Forwarded-Proto: https" -H "Host: buchhaltung" http://127.0.0.1:5900/ | grep -i strict-transport
+```
+
+Gilt nur, solange `tailscale serve` auf derselben VM läuft. Läuft Tailscale in einer anderen VM, deren IP in `Proxy__Adressen`
+eintragen (Abschnitt 5).
+
 ### Variante B: nginx mit Let's Encrypt (öffentliche Adresse)
 
 Nur wenn die Buchhaltung ohne Tailscale aus dem Internet erreichbar sein soll. Voraussetzungen: ein DNS-Name (z. B.
@@ -290,6 +301,33 @@ In der Vorlage stehen auskommentierte `allow`/`deny`-Zeilen, um den Zugriff auf 
    ```
 
 6. Unter **Einstellungen** Firma, Anschrift, IBAN, Logo und Farbschema eintragen.
+7. Die App auf Handy und PC installieren (folgender Abschnitt).
+
+### App installieren (Handy und PC)
+
+Die Buchhaltung lässt sich wie eine App installieren: eigenes Symbol am Startbildschirm bzw. im Startmenü, eigenes Fenster ohne
+Adressleiste. Voraussetzung ist HTTPS, also die Adresse `https://buchhaltung.TAILNET.ts.net` aus Schritt 8 (Variante A) bzw. die
+eigene Adresse bei Variante B. Über `http://VM-IP:5900` geht es nicht. Auf jedem Gerät muss Tailscale verbunden sein.
+
+Das Symbol entsteht aus dem Logo unter **Einstellungen** (weiße Fläche, Logo in der Mitte). Ohne Logo ist es ein „B“ in der Farbe
+des Farbschemas. Deshalb zuerst Logo und Farbschema eintragen, dann installieren. Ein späteres neues Logo übernimmt der Browser beim
+nächsten Abgleich von selbst (kann einige Tage dauern); sofort geht es mit Deinstallieren und neu Installieren.
+
+| Gerät | So geht es |
+|---|---|
+| **Android** (Chrome) | Adresse öffnen, anmelden, Menü ⋮ → **Zum Startbildschirm hinzufügen** → **Installieren** |
+| **iPhone/iPad** (Safari) | Adresse in **Safari** öffnen, Teilen-Knopf □↑ → **Zum Home-Bildschirm** → **Hinzufügen** |
+| **Windows** (Edge) | Adresse öffnen, Menü … → **Apps** → **Diese Website als App installieren** |
+| **Windows/Mac** (Chrome) | Adresse öffnen, Symbol „Installieren“ rechts in der Adressleiste (Bildschirm mit Pfeil) → **Installieren** |
+
+Danach meldet man sich in der App einmal neu an (2. Faktor wie gewohnt). Die Anmeldung gilt 30 Tage, solange die App benutzt wird.
+
+**Ohne Verbindung** (kein Netz, Tailscale aus, Server aus) zeigt die App die Seite „Keine Verbindung“ mit **Erneut versuchen**.
+Offline wird bewusst nichts angezeigt und nichts gebucht: Die App speichert keine Seiten oder Zahlen am Gerät, gebucht wird
+immer direkt in der Datenbank am Server.
+
+Zum Entfernen: Android Symbol lange drücken → **Deinstallieren**; iPhone Symbol lange drücken → **App entfernen**; Windows Startmenü
+→ Rechtsklick auf **Buchhaltung** → **Deinstallieren**.
 
 ## 10. Verbindung zu DoubleOut
 
@@ -446,4 +484,6 @@ einen **neuen** Schlüssel setzen, in DoubleOut und in der Buchhaltung.
 | Log: „Access denied for user“ | Passwort in `buchhaltung.env` passt nicht zu Schritt 4 |
 | Anmeldeseite lädt, aber Knöpfe reagieren nicht | WebSocket wird nicht durchgereicht (bei nginx: Vorlage unverändert übernehmen) |
 | „Kein Schlüssel für DoubleOut gespeichert“ nach Wiederherstellung | Schlüsselbund `.aspnet` fehlte; Schlüssel in den Einstellungen neu eingeben |
+| Browser bietet kein „Installieren“ an | Nicht über HTTPS geöffnet (Adresse mit `https://…ts.net` verwenden) oder Seite einmal neu laden. Am iPhone nur in Safari |
+| App zeigt „Keine Verbindung“, obwohl Netz da ist | Tailscale am Gerät verbinden; in der VM `tailscale serve status` und `systemctl status buchhaltung --no-pager` |
 | Sicherung meldet Fehler | `journalctl -u buchhaltung-sicherung -n 50 --no-pager`; meist ist der zweite Ort nicht eingehängt |

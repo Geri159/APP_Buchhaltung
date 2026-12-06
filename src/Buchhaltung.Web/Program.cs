@@ -10,6 +10,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddSingleton(TimeProvider.System);
+// Fälschungsschutz-Cookie über HTTPS (Tailscale, nginx) ebenfalls nur „Secure“, wie das Anmelde-Cookie. Über den SSH-Tunnel (http) weiter ohne.
+builder.Services.AddAntiforgery(o => o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest);
 // Hinter nginx (HTTPS, docs/https.md): Absender und Schema aus X-Forwarded-For/-Proto übernehmen, aber nur von 127.0.0.1/::1
 // oder von den Adressen in Proxy__Adressen (Webserver in einer anderen VM, durch Beistrich getrennt).
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
@@ -88,6 +90,8 @@ if (!string.IsNullOrWhiteSpace(verbindung))
     Endpunkte.Abbilden(app);
     Anmeldung.Abbilden(app);
 }
+// Installierbare App: Manifest und Symbole, auch ohne Anmeldung und ohne Datenbank.
+AppEndpunkte.Abbilden(app);
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 app.Run();

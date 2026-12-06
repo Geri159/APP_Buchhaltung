@@ -4,12 +4,23 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
+    @* Installierbare App (PWA): Manifest, Symbole, Farbe der Titelleiste. Funktioniert nur über HTTPS (Tailscale oder nginx). *@
+    <link rel="manifest" href="app.webmanifest" />
+    <meta name="theme-color" content="@AppSymbol.Hintergrund" />
+    <link rel="icon" type="image/png" sizes="192x192" href="app/symbol-192.png" />
+    <link rel="apple-touch-icon" href="app/symbol-180.png" />
+    <meta name="apple-mobile-web-app-title" content="Buchhaltung" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <HeadOutlet @rendermode="Modus" />
 </head>
 <body>
     <Routes @rendermode="Modus" />
     <script src="_framework/blazor.web.js"></script>
+    <script>
+        // Service Worker nur für die Offline-Seite (wwwroot/sw.js). Browser erlauben ihn nur über HTTPS oder auf localhost.
+        if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+    </script>
 </body>
 </html>
 
