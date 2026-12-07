@@ -158,19 +158,19 @@ Am PC im Ordner des Repositorys (Windows-Eingabeaufforderung), einzeln:
 git pull
 ```
 ```
-rmdir /s /q veroeffentlicht
+rmdir /s /q publish
 ```
 ```
-dotnet publish src/Buchhaltung.Web -c Release -o veroeffentlicht
+dotnet publish src/Buchhaltung.Web -c Release -o publish
 ```
 ```
-scp -r veroeffentlicht/* BENUTZER@VM-IP:/tmp/buchhaltung-neu/
+scp -r publish/* BENUTZER@VM-IP:/tmp/buchhaltung-neu/
 ```
 ```
 scp tools/systemd/buchhaltung.service tools/sicherung/* BENUTZER@VM-IP:/tmp/
 ```
 
-(PowerShell statt `rmdir`: `Remove-Item -Recurse -Force veroeffentlicht`. Fehlt `/tmp/buchhaltung-neu` am Server, vorher dort
+(PowerShell statt `rmdir`: `Remove-Item -Recurse -Force publish`. Fehlt `/tmp/buchhaltung-neu` am Server, vorher dort
 `mkdir -p /tmp/buchhaltung-neu`.)
 
 Am Server:
@@ -429,25 +429,64 @@ zweiten Ort nach `/var/backups/buchhaltung` kopieren und wiederherstellen.
 
 ## 12. Update
 
-Am PC wie in Schritt 6 (`git pull`, Ordner löschen, `dotnet publish`, `scp` nach `/tmp/buchhaltung-neu/`). Am Server:
+Wie bei DoubleOut: Am PC die neue Version bauen und auf den Server legen (Ordner `/opt/buchhaltung/bereit`), dann in der App
+unter **Einstellungen > Programm-Update** auf „Update durchführen“ tippen. Die App sichert zuerst (Datenbank, Belege, Schlüsselbund
+mit `buchhaltung-sicherung.sh`), tauscht dann das Programm und startet neu; sie ist dabei etwa eine Minute nicht erreichbar.
+Startet die neue Version nicht, kommt die vorherige automatisch zurück (die Datenbank bleibt, wie sie ist; Rücksicherung siehe
+Abschnitt 11). Schlägt die Sicherung fehl, wird nichts getauscht. Protokoll und Ergebnis zeigt die Karte „Programm-Update“.
+
+Die App darf dafür nichts selbst tauschen: Sie legt nur einen Auftrag in `/var/lib/buchhaltung/update-auftrag` ab, das Update macht
+der Dienst `buchhaltung-update` als root (`tools/update/`).
+
+### Einmal einrichten
+
+Am PC in PowerShell im Ordner des Repositorys (`BENUTZER` = dein Linux-Benutzer in der VM, `VM-IP` = Adresse der VM oder ihr
+Tailscale-Name):
+
+```
+setx BUCHHALTUNG_SERVER VM-IP
+```
+```
+setx BUCHHALTUNG_BENUTZER BENUTZER
+```
+
+PowerShell-Fenster schließen und neu öffnen (erst dann gelten die Werte). Dann:
+
+```
+powershell -ExecutionPolicy Bypass -File tools\update-server.ps1 -Einrichten -Jetzt
+```
+
+Das baut die App nach `publish`, lädt sie hoch, richtet am Server das Update aus der App ein (`update-einrichten.sh`: Ordner,
+`buchhaltung-update.service` und `buchhaltung-update.path`, fehlt `buchhaltung-sicherung.sh`, kommt es mit) und spielt die Version
+gleich ein. `-Jetzt` braucht es nur diesmal, weil die laufende Version die Karte „Programm-Update“ noch nicht hat. Windows fragt
+zweimal nach dem SSH-Passwort, der Server einmal nach dem sudo-Passwort. Mit SSH-Schlüssel (`ssh-keygen`, dann den Inhalt von
+`%USERPROFILE%\.ssh\id_ed25519.pub` am Server in `~/.ssh/authorized_keys`) entfallen die SSH-Passwörter.
+
+### Jedes Update
+
+```
+powershell -ExecutionPolicy Bypass -File tools\update-server.ps1
+```
+
+Danach in der App: Einstellungen > Programm-Update > „Update durchführen“ > „Ja, jetzt aktualisieren“.
+
+Das Skript macht `git pull`, leert `publish`, ruft `dotnet publish src/Buchhaltung.Web -c Release -o publish` auf und packt nach
+`/opt/buchhaltung/bereit` aus; bei einem Fehler bricht es ab. Weitere Schalter: `-Jetzt` (gleich einspielen, ohne App),
+`-OhnePull`, `-Server`, `-Benutzer`, `-Port`. Hilfe: `Get-Help tools\update-server.ps1 -Detailed`.
+
+### Von Hand am Server
+
+Wenn die App nicht erreichbar ist, startet das denselben Ablauf (Sicherung, Tausch, Neustart, Rückfall):
 
 ```bash
-sudo systemctl start buchhaltung-sicherung
+sudo systemctl start buchhaltung-update
 ```
 ```bash
-sudo systemctl stop buchhaltung
-```
-```bash
-sudo rsync -a --delete /tmp/buchhaltung-neu/ /opt/buchhaltung/app/
-```
-```bash
-sudo systemctl start buchhaltung
-```
-```bash
-journalctl -u buchhaltung -n 30 --no-pager
+sudo cat /var/lib/buchhaltung-update/protokoll.txt
 ```
 
-Neue Datenbank-Änderungen spielt die App beim Start selbst ein.
+Die Datenbank-Änderungen spielt die App beim Start selbst ein. Das vorherige Programm liegt nach jedem Update in
+`/opt/buchhaltung/vorher`.
 
 ## 13. Umzug vom Test-VPS
 
@@ -458,7 +497,10 @@ Danach die Test-Installation am VPS entfernen, dort einzeln:
 sudo systemctl disable --now buchhaltung
 ```
 ```bash
-sudo rm /etc/systemd/system/buchhaltung.service
+sudo systemctl disable --now buchhaltung-update.path
+```
+```bash
+sudo rm /etc/systemd/system/buchhaltung.service /etc/systemd/system/buchhaltung-update.service /etc/systemd/system/buchhaltung-update.path
 ```
 ```bash
 sudo systemctl daemon-reload
@@ -467,7 +509,7 @@ sudo systemctl daemon-reload
 sudo mysql -e "DROP DATABASE buchhaltung_test; DROP USER 'buchhaltung_test'@'localhost';"
 ```
 ```bash
-sudo rm -r /opt/buchhaltung /etc/buchhaltung /var/lib/buchhaltung
+sudo rm -r /opt/buchhaltung /etc/buchhaltung /var/lib/buchhaltung /var/lib/buchhaltung-update
 ```
 ```bash
 sudo userdel buchhaltung
@@ -486,4 +528,8 @@ einen **neuen** Schlüssel setzen, in DoubleOut und in der Buchhaltung.
 | „Kein Schlüssel für DoubleOut gespeichert“ nach Wiederherstellung | Schlüsselbund `.aspnet` fehlte; Schlüssel in den Einstellungen neu eingeben |
 | Browser bietet kein „Installieren“ an | Nicht über HTTPS geöffnet (Adresse mit `https://…ts.net` verwenden) oder Seite einmal neu laden. Am iPhone nur in Safari |
 | App zeigt „Keine Verbindung“, obwohl Netz da ist | Tailscale am Gerät verbinden; in der VM `tailscale serve status` und `systemctl status buchhaltung --no-pager` |
+| Karte „Programm-Update“: „nicht eingerichtet“ | Einmal `tools\update-server.ps1 -Einrichten` (Abschnitt 12) |
+| Update bleibt bei „Update läuft“ | `systemctl status buchhaltung-update.path` muss `active (waiting)` zeigen; Ablauf: `journalctl -u buchhaltung-update -n 50 --no-pager` |
+| `update-server.ps1`: „… fehlt oder gehoert nicht …“ | Ordner `/opt/buchhaltung/bereit` fehlt: einmal mit `-Einrichten` starten |
+| „Ausführen von Skripts ist auf diesem System deaktiviert“ | Skript wie oben mit `powershell -ExecutionPolicy Bypass -File …` starten |
 | Sicherung meldet Fehler | `journalctl -u buchhaltung-sicherung -n 50 --no-pager`; meist ist der zweite Ort nicht eingehängt |

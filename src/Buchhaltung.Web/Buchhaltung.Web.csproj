@@ -37,4 +37,9 @@
       <ResolvedFileToPublish Remove="@(_BuchhaltungFremdeLaufzeit)" />
     </ItemGroup>
   </Target>
+  <!-- Version samt Commit neben die Programmdateien: die Karte „Programm-Update“ zeigt damit die bereitliegende Version an
+       (wie doubleout-version.txt bei DoubleOut). -->
+  <Target Name="BuchhaltungVersionsdatei" AfterTargets="Publish">
+    <WriteLinesToFile File="$(PublishDir)buchhaltung-version.txt" Lines="$(InformationalVersion)" Overwrite="true" />
+  </Target>
 </Project>
