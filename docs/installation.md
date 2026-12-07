@@ -200,9 +200,9 @@ einrichten). Danach beide Zeilen wieder löschen und neu starten, sonst wird bei
   **An echte Empfänger senden**. Aus einer Test-Datenbank (Name enthält „test“, z. B. `buchhaltung_test`) geht nie etwas an Kunden.
   Mit „Test-Mail senden“ prüfen. Danach unter Rechnungen bei einer ausgestellten Rechnung „Per E-Mail senden …“.
 - **Postfach abrufen:** Haken „Postfach alle 5 Minuten abrufen“ setzen (IMAP, Port 993, Server leer = wie SMTP). Das Postfach wird
-  nur gelesen, wie der Posteingang in DoubleOut. Neue Mails der letzten 30 Tage erscheinen unter **Ausgaben → Postfach**; PDFs und
-  Bilder daraus lassen sich als Ausgabe buchen oder als Beleg zu einer Ausgabe ohne Beleg nachreichen. Mails von der eigenen Adresse
-  werden ignoriert. Die Anhänge liegen in der Belegablage unter `postfach/`.
+  nur gelesen, wie der Posteingang in DoubleOut. Neue Mails der letzten 30 Tage erscheinen unter dem Menüpunkt **Postfach**; PDFs und
+  Bilder daraus lassen sich als Ausgabe buchen oder als Beleg zu einer Ausgabe ohne Beleg nachreichen. Mails vom Postfach selbst (z. B.
+  Test-Mails) stehen unter „Ignoriert“. Die Anhänge liegen in der Belegablage unter `postfach/`.
 
 - Ausgestellte Rechnungen sind endgültig (Nummer, PDF in der Belegablage). Zum Testen also ruhig ausprobieren, aber auf dem
   Test-VPS keine echten Rechnungen ausstellen.

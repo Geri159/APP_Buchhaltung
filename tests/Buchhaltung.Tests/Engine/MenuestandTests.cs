@@ -57,4 +57,19 @@ public sealed class MenuestandTests
         Assert.Equal((3, Ampelfarbe.Gelb), (k.Punkt!.Zahl, k.Punkt.Farbe));
         Assert.Equal(1m, Menuestand.Uebersicht(ku with { Prozent = 120m }, svs, 0, false).Balken!.Anteil);
     }
+
+    [Fact]
+    public void Postfach_zaehlt_neue_Mails_und_zeigt_den_Abruf()
+    {
+        var k = Menuestand.Postfach(neu: 2, gesamt: 10, eingerichtet: true, fehler: null);
+        Assert.Equal((2, Ampelfarbe.Gelb), (k.Punkt!.Zahl, k.Punkt.Farbe));
+        Assert.Equal((0.8m, Ampelfarbe.Gelb, "2 neu · 8 erledigt"), (k.Balken!.Anteil, k.Balken.Farbe, k.Balken.Text));
+        var fertig = Menuestand.Postfach(0, 10, true, null);
+        Assert.Null(fertig.Punkt);
+        Assert.Equal((1m, Ampelfarbe.Gruen, "alles erledigt"), (fertig.Balken!.Anteil, fertig.Balken.Farbe, fertig.Balken.Text));
+        var fehler = Menuestand.Postfach(0, 3, true, "Anmeldung fehlgeschlagen");
+        Assert.Equal(Ampelfarbe.Rot, fehler.Punkt!.Farbe);
+        Assert.Equal(Ampelfarbe.Rot, fehler.Balken!.Farbe);
+        Assert.Equal("Abruf nicht eingerichtet", Menuestand.Postfach(0, 0, false, null).Balken!.Text);
+    }
 }

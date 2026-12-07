@@ -12,7 +12,8 @@ namespace Buchhaltung.Web.Dienste;
 /// letzten 30 Tage, die noch nicht eingelesen sind, und gibt sie an <see cref="PostfachDienst.EinlesenAsync"/>. Das Postfach wird nur gelesen
 /// (nichts gelöscht, verschoben oder als gelesen markiert). Läuft nur, wenn in den Einstellungen „Postfach abrufen“ an ist.
 /// </summary>
-public sealed class PostfachAbruf(IServiceScopeFactory bereiche, MailZugang zugang, TimeProvider zeit, ILogger<PostfachAbruf> log) : BackgroundService
+public sealed class PostfachAbruf(IServiceScopeFactory bereiche, MailZugang zugang, TimeProvider zeit, ILogger<PostfachAbruf> log)
+    : BackgroundService, IPostfachStand
 {
     public static readonly TimeSpan Takt = TimeSpan.FromMinutes(5);
     private const int Tage = 30;
@@ -58,8 +59,8 @@ public sealed class PostfachAbruf(IServiceScopeFactory bereiche, MailZugang zuga
             var postfach = bereich.ServiceProvider.GetRequiredService<PostfachDienst>();
             var w = await zugang.LesenAsync(einstellungen, ct);
             if (!w.AbrufBereit) throw new InvalidOperationException("Postfach-Abruf ist nicht eingerichtet (IMAP-Server, Benutzer, Passwort, „Postfach abrufen“).");
-            var firma = await einstellungen.FirmaAsync(ct);
-            var eigene = new[] { w.Benutzer, w.Absender, firma.Email }.Where(a => !string.IsNullOrWhiteSpace(a))
+            // Nur das Postfach selbst; weitergeleitete Rechnungen von der Firmenadresse sollen ankommen (Geri 07.12.).
+            var eigene = new[] { w.Benutzer, w.Absender }.Where(a => !string.IsNullOrWhiteSpace(a))
                 .Select(a => a!.Trim().ToLowerInvariant()).Distinct().ToList();
             using var imap = new ImapClient { Timeout = 60_000 };
             await imap.ConnectAsync(w.ImapHost!, w.ImapPort, w.ImapPort == 993 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls, ct);
@@ -71,7 +72,7 @@ public sealed class PostfachAbruf(IServiceScopeFactory bereiche, MailZugang zuga
             {
                 var kurz = await ordner.FetchAsync(uids, MessageSummaryItems.Envelope | MessageSummaryItems.UniqueId | MessageSummaryItems.InternalDate, ct);
                 var ids = kurz.ToDictionary(s => s.UniqueId, s => Kennung(s.Envelope?.MessageId, s.Envelope?.From?.ToString(), s.InternalDate, s.Envelope?.Subject));
-                var bekannt = await postfach.BekannteAsync([.. ids.Values], ct);
+                var bekannt = await postfach.BekannteAsync([.. ids.Values], eigene, ct);
                 foreach (var s in kurz.Where(s => !bekannt.Contains(ids[s.UniqueId])).OrderBy(s => s.InternalDate))
                 {
                     var nachricht = await ordner.GetMessageAsync(s.UniqueId, ct);
@@ -93,6 +94,13 @@ public sealed class PostfachAbruf(IServiceScopeFactory bereiche, MailZugang zuga
             _sperre.Release();
         }
         return neu;
+    }
+
+    public async Task<Postfachlage> LageAsync(CancellationToken ct = default)
+    {
+        await using var bereich = bereiche.CreateAsyncScope();
+        var w = await zugang.LesenAsync(bereich.ServiceProvider.GetRequiredService<EinstellungDienst>(), ct);
+        return new Postfachlage(w.AbrufBereit, w.Benutzer, ZuletztUtc, w.AbrufBereit ? LetzterFehler : null);
     }
 
     /// <summary>Message-ID, sonst ein Ersatz aus Absender, Zeit und Betreff (gleiche Mail → gleiche Kennung).</summary>

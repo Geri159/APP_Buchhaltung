@@ -8,6 +8,14 @@ namespace Buchhaltung.Data.Dienste;
 public sealed record EingangsMail(string MessageId, DateTime EingangUtc, string Von, string? VonName, string Betreff, string Text,
     IReadOnlyList<MailAnhang> Anhaenge);
 
+/// <summary>Stand des Abrufs für Menü und Postfach-Seite (in der Web-App vom IMAP-Abruf geliefert).</summary>
+public sealed record Postfachlage(bool Eingerichtet, string? Postfach, DateTime? ZuletztUtc, string? Fehler);
+
+public interface IPostfachStand
+{
+    Task<Postfachlage> LageAsync(CancellationToken ct = default);
+}
+
 /// <summary>Ausgabe ohne Beleg, zu der ein Anhang aus dem Postfach nachgereicht werden kann.</summary>
 public sealed record AusgabeOhneBeleg(int Id, DateOnly Bezahlt, string Text, decimal Betrag);
 
@@ -21,28 +29,47 @@ public sealed class PostfachDienst(BuchhaltungDb db, TimeProvider zeit, Belegabl
     /// <summary>Kleinere Bilder sind fast immer Logos aus der Signatur, keine Belege.</summary>
     public const int BildMindestens = 8 * 1024;
 
-    /// <summary>Welche der Message-IDs schon eingelesen sind (der Abruf holt nur Neues).</summary>
-    public async Task<HashSet<string>> BekannteAsync(IReadOnlyCollection<string> ids, CancellationToken ct = default) =>
-        [.. await db.Postfach.AsNoTracking().Where(p => ids.Contains(p.MessageId)).Select(p => p.MessageId).ToListAsync(ct)];
+    /// <summary>„Erledigt von“ bei Mails, die das Einlesen selbst ignoriert hat (Absender = das Postfach selbst).</summary>
+    public const string Automatisch = "Postfach (automatisch)";
 
     /// <summary>
-    /// Liest eine Mail ein (schon bekannt = nichts, Rückgabe false). Mails von den eigenen Adressen (z. B. Kopien eigener Rechnungen) landen
-    /// gleich unter „ignoriert“.
+    /// Welche der Message-IDs schon eingelesen sind (der Abruf holt nur Neues). Automatisch ignorierte Mails, deren Absender heute nicht mehr
+    /// als eigene Adresse gilt, zählen nicht: sie werden neu eingelesen (bis 1.x galt auch die Firmen-E-Mail als eigen).
+    /// </summary>
+    public async Task<HashSet<string>> BekannteAsync(IReadOnlyCollection<string> ids, IReadOnlyCollection<string>? eigeneAdressen = null,
+        CancellationToken ct = default)
+    {
+        var zeilen = await db.Postfach.AsNoTracking().Where(p => ids.Contains(p.MessageId))
+            .Select(p => new { p.MessageId, p.Von, p.Stand, p.ErledigtVon }).ToListAsync(ct);
+        return [.. zeilen.Where(z => !NeuEinlesen(z.Stand, z.ErledigtVon, z.Von, eigeneAdressen ?? [])).Select(z => z.MessageId)];
+    }
+
+    private static bool NeuEinlesen(Postfachstand stand, string? erledigtVon, string von, IReadOnlyCollection<string> eigene) =>
+        stand == Postfachstand.Ignoriert && erledigtVon == Automatisch && !eigene.Contains(von, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Liest eine Mail ein (schon bekannt = nichts, Rückgabe false). Mails vom Postfach selbst (<paramref name="eigeneAdressen"/> = Benutzer und
+    /// Absender, z. B. Kopien eigener Rechnungen) landen gleich unter „ignoriert“. Weitergeleitete Mails von der eigenen Firmenadresse zählen normal.
     /// </summary>
     public async Task<bool> EinlesenAsync(EingangsMail m, IReadOnlyCollection<string> eigeneAdressen, CancellationToken ct = default)
     {
         var mid = Kurz(m.MessageId, 300)!;
-        if (await db.Postfach.AnyAsync(p => p.MessageId == mid, ct)) return false;
         var von = m.Von.Trim().ToLowerInvariant();
         var eigen = eigeneAdressen.Contains(von, StringComparer.OrdinalIgnoreCase);
+        var vorhanden = await db.Postfach.Include(p => p.Anhaenge).SingleOrDefaultAsync(p => p.MessageId == mid, ct);
+        if (vorhanden is not null && (eigen || !NeuEinlesen(vorhanden.Stand, vorhanden.ErledigtVon, vorhanden.Von, eigeneAdressen))) return false;
         var jetzt = zeit.GetUtcNow().UtcDateTime;
-        var mail = new Postfachmail
-        {
-            MessageId = mid, EingangUtc = m.EingangUtc, Von = Kurz(von, 254)!, VonName = Kurz(m.VonName?.Trim(), 200),
-            Betreff = Kurz(string.IsNullOrWhiteSpace(m.Betreff) ? "(ohne Betreff)" : m.Betreff.Trim(), 300)!, Auszug = Kurz(Auszug(m.Text), 500),
-            Stand = eigen ? Postfachstand.Ignoriert : Postfachstand.Neu, Notiz = eigen ? "von der eigenen Adresse" : null, EingelesenAmUtc = jetzt,
-            ErledigtAmUtc = eigen ? jetzt : null, ErledigtVon = eigen ? "Postfach (automatisch)" : null,
-        };
+        var mail = vorhanden ?? new Postfachmail { MessageId = mid };
+        mail.EingangUtc = m.EingangUtc;
+        mail.Von = Kurz(von, 254)!;
+        mail.VonName = Kurz(m.VonName?.Trim(), 200);
+        mail.Betreff = Kurz(string.IsNullOrWhiteSpace(m.Betreff) ? "(ohne Betreff)" : m.Betreff.Trim(), 300)!;
+        mail.Auszug = Kurz(Auszug(m.Text), 500);
+        mail.Stand = eigen ? Postfachstand.Ignoriert : Postfachstand.Neu;
+        mail.Notiz = eigen ? "vom Postfach selbst" : null;
+        mail.EingelesenAmUtc = jetzt;
+        mail.ErledigtAmUtc = eigen ? jetzt : null;
+        mail.ErledigtVon = eigen ? Automatisch : null;
         List<string> andere = [];
         List<string> dateien = [];
         try
@@ -64,7 +91,7 @@ public sealed class PostfachDienst(BuchhaltungDb db, TimeProvider zeit, Belegabl
                 mail.Anhaenge.Add(new Postfachanhang { Dateiname = Kurz(name, 255)!, Typ = art.Typ, Groesse = a.Daten.Length, Datei = datei, Pruefsumme = summe });
             }
             mail.AndereAnhaenge = andere.Count == 0 ? null : Kurz(string.Join("; ", andere), 500);
-            db.Postfach.Add(mail);
+            if (vorhanden is null) db.Postfach.Add(mail);
             await db.SaveChangesAsync(ct);
             return true;
         }
@@ -82,6 +109,10 @@ public sealed class PostfachDienst(BuchhaltungDb db, TimeProvider zeit, Belegabl
             .OrderByDescending(p => p.EingangUtc).Take(stand == Postfachstand.Neu ? 500 : 100).ToListAsync(ct);
 
     public Task<int> AnzahlNeuAsync(CancellationToken ct = default) => db.Postfach.CountAsync(p => p.Stand == Postfachstand.Neu, ct);
+
+    /// <summary>Anzahl je Stand (für die Reiter der Postfach-Seite).</summary>
+    public async Task<Dictionary<Postfachstand, int>> AnzahlAsync(CancellationToken ct = default) =>
+        await db.Postfach.GroupBy(p => p.Stand).Select(g => new { g.Key, Anzahl = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Anzahl, ct);
 
     /// <summary>Anhang lesen und gegen die Prüfsumme prüfen.</summary>
     public async Task<(byte[] Inhalt, Postfachanhang Anhang)> AnhangLesenAsync(int anhangId, CancellationToken ct = default)

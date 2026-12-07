@@ -35,7 +35,13 @@
     </div>
 }
 
-<PostfachKarte @ref="_postfach" Erfassen="AusPostfach" Geaendert="NachgereichtAusPostfach" />
+@if (_postfachNeu > 0)
+{
+    <div class="hinweis info" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:16px">
+        <span><b>@(_postfachNeu == 1 ? "1 neue Mail" : $"{_postfachNeu} neue Mails") im Postfach.</b> Belege daraus als Ausgabe erfassen oder zu einer Ausgabe nachreichen.</span>
+        <a class="knopf knopf-klein" href="postfach">Zum Postfach</a>
+    </div>
+}
 
 @if (Fehler is not null)
 {
@@ -278,7 +284,9 @@
 
     // Formular
     private NeuerBeleg? _beleg;
-    private PostfachKarte? _postfach;
+    private int _postfachNeu;
+    private int? _postfachUebernommen;
+    [SupplyParameterFromQuery(Name = "postfach")] private int? PostfachAnhang { get; set; }
     /// <summary>Beleg kommt aus dem Postfach: gebucht wird dann über den Postfach-Dienst (Anhang wird als verwendet markiert).</summary>
     private int? _postfachAnhang;
     private Buchhaltung.Engine.Ea.Belegdatei.Art? _belegArt;
@@ -314,12 +322,19 @@
         _artikel = (await Mit<LagerDienst, List<Artikelzeile>>(d => d.AuswahlAsync()));
         await Laden();
         await GrenzeLaden();
+        // Aus dem Postfach: „Als Ausgabe erfassen“ (einmal je Aufruf).
+        if (PostfachAnhang is { } pa && _postfachUebernommen != pa)
+        {
+            _postfachUebernommen = pa;
+            await AusPostfach(pa);
+        }
     }
 
     private async Task Laden()
     {
         _zeilen = await Mit<AusgabenDienst, List<Ausgabezeile>>(d => d.ListeAsync(_jahr));
         _anteileFaellig = (await Mit<AnteileDienst, List<FaelligerAnteil>>(d => d.FaelligAsync())).Count;
+        _postfachNeu = await Mit<PostfachDienst, int>(d => d.AnzahlNeuAsync());
         if (_gewaehlt is not null) _gewaehlt = _zeilen.FirstOrDefault(z => z.Buchung.Id == _gewaehlt.Buchung.Id);
     }
 
@@ -403,12 +418,13 @@
     }
 
     /// <summary>Anhang aus dem Postfach ins Formular übernehmen (Text aus dem Dateinamen, Doppelte erkennen wie beim Hochladen).</summary>
-    private async Task AusPostfach(Postfachanhang a)
+    private async Task AusPostfach(int anhangId)
     {
         _ok = null;
         if (!await Versuchen(async () =>
             {
-                var (inhalt, _) = await Mit<PostfachDienst, (byte[], Postfachanhang)>(d => d.AnhangLesenAsync(a.Id));
+                var (inhalt, a) = await Mit<PostfachDienst, (byte[], Postfachanhang)>(d => d.AnhangLesenAsync(anhangId));
+                if (a.AusgabeId is not null) throw new InvalidOperationException($"{a.Dateiname} ist schon bei Ausgabe {a.AusgabeId} verwendet.");
                 Neu();
                 _beleg = new NeuerBeleg(a.Dateiname, inhalt);
                 _postfachAnhang = a.Id;
@@ -417,12 +433,6 @@
                 _doppelt = await Mit<AusgabenDienst, Ausgabebuchung?>(d => d.GleicherBelegAsync(inhalt));
                 _text = Path.GetFileNameWithoutExtension(a.Dateiname).Replace('_', ' ').Replace('-', ' ');
             })) return;
-    }
-
-    private async Task NachgereichtAusPostfach(string text)
-    {
-        await Laden();
-        _ok = text;
     }
 
     private async Task Buchen()
@@ -449,7 +459,7 @@
             if (!await Versuchen(() => anhang is { } aid
                     ? Mit<PostfachDienst>(d => d.AlsAusgabeBuchenAsync(aid, neu with { Beleg = null }, Benutzer))
                     : Mit<AusgabenDienst>(d => d.BuchenAsync(neu, Benutzer)))) return;
-            if (anhang is not null && _postfach is not null) await _postfach.LadenAsync();
+            if (anhang is not null) _postfachNeu = await Mit<PostfachDienst, int>(d => d.AnzahlNeuAsync());
         }
         finally
         {
