@@ -170,7 +170,9 @@ textarea.eingabe{min-height:72px;resize:vertical}
 .logo-ablage{flex:1 1 220px;border:1.5px dashed #4a4f5a;border-radius:10px;padding:16px;background:#13151a;display:flex;flex-direction:column;gap:8px;position:relative}
 .logo-ablage.ziehen{border-color:var(--tv-akzent);background:rgba(var(--tv-akzent-rgb),.08)}
 .logo-ablage input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
-.logo-ablage .knopfreihe{position:relative;z-index:1}
+/* Knopfreihe liegt über dem unsichtbaren Datei-Feld: Klicks auf „Datei wählen“ müssen zum Feld durchgehen, nur echte Knöpfe (Entfernen) fangen sie ab. */
+.logo-ablage .knopfreihe{position:relative;z-index:1;pointer-events:none}
+.logo-ablage .knopfreihe button{pointer-events:auto}
 .muster{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
 .muster-knopf{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:10px;border-radius:10px;background:#1b1e25;border:2px solid transparent;color:#e6e6e6;font:inherit;font-size:14px;font-weight:600;cursor:pointer;min-height:44px;text-align:left}
 .muster-knopf.an{border-color:#fff}
