@@ -20,6 +20,9 @@ public sealed class EinstellungDienst(BuchhaltungDb db, TimeProvider zeit)
     public const string DoubleOut = "DoubleOut.Verbindung";
     public const string DoubleOutSchluessel = "DoubleOut.Schluessel";
     public const string E1aZuordnung = "Auswertung.E1aZuordnung";
+    public const string Mail = "Mail.Verbindung";
+    public const string MailPasswort = "Mail.Passwort";
+    public const string MailVorlage = "Mail.Rechnungsvorlage";
 
     public const int StandardTakt = 15;
     public const int StandardZahlungsziel = 14;
@@ -140,7 +143,36 @@ public sealed class EinstellungDienst(BuchhaltungDb db, TimeProvider zeit)
 
     public Task DoubleOutSetzenAsync(DoubleOutVerbindung v, string von, CancellationToken ct = default) =>
         SetzenAsync(DoubleOut, JsonSerializer.Serialize(v), von, ct);
+
+    public async Task<MailEinstellung> MailAsync(CancellationToken ct = default) =>
+        await LesenAsync(Mail, ct) is { } json ? JsonSerializer.Deserialize<MailEinstellung>(json) ?? new() : new();
+
+    public Task MailSetzenAsync(MailEinstellung m, string von, CancellationToken ct = default) =>
+        SetzenAsync(Mail, JsonSerializer.Serialize(m), von, ct);
+
+    public async Task<Buchhaltung.Engine.Post.Mailvorlage> MailvorlageAsync(CancellationToken ct = default)
+    {
+        if (await LesenAsync(MailVorlage, ct) is not { } json) return Buchhaltung.Engine.Post.Rechnungsmail.Vorschlag;
+        try { return JsonSerializer.Deserialize<Buchhaltung.Engine.Post.Mailvorlage>(json) ?? Buchhaltung.Engine.Post.Rechnungsmail.Vorschlag; }
+        catch (JsonException) { return Buchhaltung.Engine.Post.Rechnungsmail.Vorschlag; }
+    }
+
+    public Task MailvorlageSetzenAsync(Buchhaltung.Engine.Post.Mailvorlage v, string von, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(v.Betreff) || string.IsNullOrWhiteSpace(v.Text))
+            throw new InvalidOperationException("Betreff und Text der E-Mail-Vorlage dürfen nicht leer sein.");
+        return SetzenAsync(MailVorlage, JsonSerializer.Serialize(new Buchhaltung.Engine.Post.Mailvorlage(v.Betreff.Trim(), v.Text.Trim())), von, ct);
+    }
 }
+
+/// <summary>
+/// E-Mail der Buchhaltung (z. B. buchhaltung@double-out.at): Versand über SMTP, Abruf des Postfachs über IMAP (nur lesen). Das Passwort
+/// liegt verschlüsselt unter <see cref="EinstellungDienst.MailPasswort"/>. Leere Felder nimmt die App aus der Umgebung (<c>Mail__Host</c> …),
+/// wie bei DoubleOut. Gesendet wird nur mit <see cref="Umleiten"/> (Testbetrieb) oder mit <see cref="Echt"/>.
+/// </summary>
+public sealed record MailEinstellung(string? SmtpHost = null, int? SmtpPort = null, string? Benutzer = null, string? Absender = null,
+    string? AbsenderName = null, string? Umleiten = null, bool Echt = false, bool Abruf = false, string? ImapHost = null, int? ImapPort = null,
+    string? ImapOrdner = null);
 
 /// <summary>Was auf PDFs und Exporten oben steht.</summary>
 public sealed record Briefkopf(Firmenangaben Firma, string Farbschema, byte[]? Logo);

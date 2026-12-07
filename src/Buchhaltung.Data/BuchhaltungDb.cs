@@ -29,6 +29,9 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
     public DbSet<Lagerbewegung> Lagerbewegungen => Set<Lagerbewegung>();
     public DbSet<Anteilsvorlage> Anteilsvorlagen => Set<Anteilsvorlage>();
     public DbSet<Anteilsstichtag> Anteilsstichtage => Set<Anteilsstichtag>();
+    public DbSet<Rechnungsversand> Rechnungsversand => Set<Rechnungsversand>();
+    public DbSet<Postfachmail> Postfach => Set<Postfachmail>();
+    public DbSet<Postfachanhang> Postfachanhaenge => Set<Postfachanhang>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -297,6 +300,50 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
             e.HasIndex(x => x.Datum);
             e.HasOne<Artikel>().WithMany().HasForeignKey(x => x.ArtikelId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Rechnung>().WithMany().HasForeignKey(x => x.RechnungId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Ausgabebuchung>().WithMany().HasForeignKey(x => x.AusgabeId).OnDelete(DeleteBehavior.Restrict);
+        });
+    
+
+        b.Entity<Rechnungsversand>(e =>
+        {
+            e.ToTable("Rechnungsversand");
+            e.Property(x => x.An).HasMaxLength(254);
+            e.Property(x => x.UmgeleitetAn).HasMaxLength(254);
+            e.Property(x => x.Betreff).HasMaxLength(300);
+            e.Property(x => x.Text).HasMaxLength(5000);
+            e.Property(x => x.PdfPruefsumme).HasMaxLength(64);
+            e.Property(x => x.Fehler).HasMaxLength(1000);
+            e.Property(x => x.Von).HasMaxLength(100);
+            e.HasIndex(x => x.RechnungId);
+            e.HasOne<Rechnung>().WithMany().HasForeignKey(x => x.RechnungId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Postfachmail>(e =>
+        {
+            e.ToTable("Postfach");
+            e.Property(x => x.MessageId).HasMaxLength(300);
+            e.HasIndex(x => x.MessageId).IsUnique();
+            e.Property(x => x.Von).HasMaxLength(254);
+            e.Property(x => x.VonName).HasMaxLength(200);
+            e.Property(x => x.Betreff).HasMaxLength(300);
+            e.Property(x => x.Auszug).HasMaxLength(500);
+            e.Property(x => x.AndereAnhaenge).HasMaxLength(500);
+            e.Property(x => x.Stand).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Notiz).HasMaxLength(300);
+            e.Property(x => x.ErledigtVon).HasMaxLength(100);
+            e.HasIndex(x => new { x.Stand, x.EingangUtc });
+            e.HasMany(x => x.Anhaenge).WithOne().HasForeignKey(x => x.PostfachmailId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Postfachanhang>(e =>
+        {
+            e.ToTable("Postfachanhaenge");
+            e.Property(x => x.Dateiname).HasMaxLength(255);
+            e.Property(x => x.Typ).HasMaxLength(60);
+            e.Property(x => x.Datei).HasMaxLength(300);
+            e.HasIndex(x => x.Datei).IsUnique();
+            e.Property(x => x.Pruefsumme).HasMaxLength(64);
+            e.HasIndex(x => x.Pruefsumme);
             e.HasOne<Ausgabebuchung>().WithMany().HasForeignKey(x => x.AusgabeId).OnDelete(DeleteBehavior.Restrict);
         });
     }

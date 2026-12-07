@@ -5,6 +5,17 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 
 ## [Unveröffentlicht]
 ### Neu
+- Rechnungen per E-Mail: Bei einer ausgestellten Rechnung „Per E-Mail senden …“ mit Empfänger (E-Mail des Kunden), Betreff und Text
+  aus einer Vorlage (Einstellungen, Platzhalter {Art}, {Nummer}, {Datum}, {Betrag}, {Faellig}, {Kunde}, {Firma}); Anhang ist das
+  abgelegte PDF (Prüfsumme wird vorher kontrolliert). Jeder Versuch steht unter der Rechnung (Tabelle `Rechnungsversand`) und im
+  Protokoll, auch ein fehlgeschlagener. Versand über SMTP mit MailKit wie DoubleOut; Testbetrieb mit „Umleiten an“, an echte
+  Empfänger nur mit Haken und nie aus einer Test-Datenbank.
+- Postfach der Buchhaltung (wie der Posteingang in DoubleOut): IMAP-Abruf alle 5 Minuten, nur lesend, Mails der letzten 30 Tage.
+  Neue Karte „Postfach“ unter Ausgaben: PDF/Bild-Anhänge ansehen, „Als Ausgabe erfassen“ (Beleg landet im Formular) oder als Beleg
+  zu einer Ausgabe ohne Beleg nachreichen; Mails erledigen, ignorieren oder zurückholen (Protokoll). Signatur-Bildchen und Mails von
+  der eigenen Adresse zählen nicht. Tabellen `Postfach`, `Postfachanhaenge`, Anhänge in der Belegablage unter `postfach/`.
+- Einstellungen: neue Karte „E-Mail“ (SMTP, IMAP, Passwort verschlüsselt per Data Protection, leere Felder aus `Mail__…` der
+  Umgebung, Vorlage der Rechnungsmail, „Test-Mail senden“, „Postfach jetzt abrufen“).
 - App-Symbol mit Banderole: oben das Firmenzeichen, darunter quer eine Banderole in der Akzentfarbe mit dem Namen der App
   („BUCHHALTUNG“, für spätere Firmen-Apps über `App__Banderole` austauschbar). Text bleibt auch im runden Android-Zuschnitt ganz
   sichtbar und wird bei langen Namen kleiner. Neu unter Einstellungen die Karte „App-Symbol“ mit Vorschau und Upload „Logo für

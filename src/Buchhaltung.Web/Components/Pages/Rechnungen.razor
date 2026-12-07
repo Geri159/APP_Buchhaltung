@@ -2,6 +2,7 @@
 @inherits Seite
 @inject Darstellung Darstellung
 @inject NavigationManager Navigation
+@inject MailZugang MailZugang
 
 <PageTitle>Rechnungen · Buchhaltung</PageTitle>
 
@@ -149,6 +150,7 @@
                 @if (Gesperrt)
                 {
                     <a class="knopf" href="rechnungen/@_id/pdf" target="_blank">PDF öffnen</a>
+                    <button class="knopf-rand" type="button" @onclick="MailOeffnen">Per E-Mail senden …</button>
                     @if (_art == Rechnungsart.Rechnung && Aktuell?.StorniertDurch is null)
                     {
                         <button class="knopf-rand" type="button" @onclick="() => _dialog = Dialog.Zahlung">Zahlung erfassen</button>
@@ -164,7 +166,22 @@
                 }
                 <span class="gedimmt klein" style="margin-left:auto">Summe <b style="color:#fff;font-size:18px">@Eingabe.Betrag(Inhalt().Summe) €</b></span>
             </div>
-            @if (_dialog != Dialog.Keiner) { @DialogInhalt }
+            @if (_dialog == Dialog.Mail) { @MailInhalt }
+            else if (_dialog != Dialog.Keiner) { @DialogInhalt }
+            @if (Gesperrt && _versand.Count > 0)
+            {
+                <div class="versand" aria-label="E-Mail-Versand">
+                    @foreach (var v in _versand)
+                    {
+                        <div class="klein @(v.Ok ? "" : "minus")">
+                            @(v.Ok ? "✉ Per E-Mail gesendet" : "✉ Senden fehlgeschlagen") @Ortszeit.AusUtc(v.ZeitUtc).ToString("dd.MM.yyyy HH:mm") an <b>@v.An</b>
+                            @if (v.UmgeleitetAn is { } u) { <span class="gedimmt">(Testbetrieb, ging an @u)</span> }
+                            @if (v.Fehler is { } f) { <span>: @f</span> }
+                            <span class="gedimmt"> · @v.Von</span>
+                        </div>
+                    }
+                </div>
+            }
             <p class="gedimmt klein" style="margin:0">Beim Ausstellen bekommt die Rechnung ihre Nummer, das PDF wird mit Prüfsumme als Beleg abgelegt und die offene Einnahme fließt in die Hochrechnung. Danach ist sie nicht mehr änderbar: Korrekturen nur über Storno- oder Gutschriftsrechnung mit Bezug. Übernommene Stunden werden in der Arbeitszeit automatisch als verrechnet markiert. Artikel bucht die Buchhaltung beim Ausstellen aus dem Lager ab, ein Storno bucht sie wieder zu; der Preis gilt so, wie er auf der Rechnung steht.</p>
         </section>
 
@@ -239,7 +256,7 @@
         public Rechnungsposition Position => new(Text, Eingabe.Zahl(Menge) ?? 0, Einheit, Eingabe.Zahl(Preis) ?? 0, Ids, ArtikelId);
     }
 
-    private enum Dialog { Keiner, Zahlung, Storno, Gutschrift }
+    private enum Dialog { Keiner, Zahlung, Storno, Gutschrift, Mail }
 
     [SupplyParameterFromQuery(Name = "stunden")] public int? StundenKunde { get; set; }
 
@@ -263,6 +280,9 @@
     private string? _meldung;
     private Dialog _dialog;
     private string? _dlgDatum, _dlgBetrag, _dlgText;
+    private List<Rechnungsversand> _versand = [];
+    private string? _mailAn, _mailBetreff, _mailText, _mailDatei, _mailHinweis;
+    private bool _mailBereit, _sendet;
 
     private bool Gesperrt => _stand == Rechnungsstand.Ausgestellt;
     private bool NurWaren => _positionen.Count > 0 && _positionen.All(p => p.ArtikelId is not null);
@@ -366,6 +386,7 @@
         _wahlOffen = false;
         _pruefung = []; _meldung = null; Fehler = null; _dialog = Dialog.Keiner;
         _editorOffen = true;
+        _versand = r.Stand == Rechnungsstand.Ausgestellt ? await Mit<RechnungsversandDienst, List<Rechnungsversand>>(d => d.VerlaufAsync(r.Id)) : [];
         await OffeneStundenLaden();
     }
 
@@ -554,6 +575,54 @@
         await Laden();
         if (neu is { } n) await Oeffnen(n);
         _meldung = dialog switch { Dialog.Zahlung => "Zahlung gespeichert.", Dialog.Storno => $"Stornorechnung {_nummer} ausgestellt.", _ => $"Gutschrift {_nummer} ausgestellt." };
+    }
+
+    private async Task MailOeffnen()
+    {
+        _meldung = null;
+        if (!await Versuchen(async () =>
+            {
+                var v = await Mit<RechnungsversandDienst, Versandvorschlag>(d => d.VorschlagAsync(_id));
+                var w = await Mit<EinstellungDienst, MailWerte>(d => MailZugang.LesenAsync(d));
+                (_mailAn, _mailBetreff, _mailText, _mailDatei) = (v.An, v.Betreff, v.Text, v.Dateiname);
+                (_mailBereit, _mailHinweis) = (w.Bereit, w.Hinweis);
+            })) return;
+        _dialog = Dialog.Mail;
+    }
+
+    private RenderFragment MailInhalt => __builder =>
+    {
+        <div class="karte" style="display:flex;flex-direction:column;gap:12px;background:#121318">
+            <h2>Per E-Mail senden</h2>
+            @if (_mailHinweis is { } h) { <div class="hinweis @(_mailBereit ? "info" : "warn")">@h @if (!_mailBereit) { <a href="einstellungen#mail-titel">Zu den Einstellungen</a> }</div> }
+            <div class="felder">
+                <div class="feld breit"><label for="m-an">An</label><input id="m-an" class="eingabe" type="email" placeholder="E-Mail des Kunden" @bind="_mailAn" /></div>
+                <div class="feld breit"><label for="m-betreff">Betreff</label><input id="m-betreff" class="eingabe" @bind="_mailBetreff" /></div>
+                <div class="feld breit"><label for="m-text">Text</label><textarea id="m-text" class="eingabe" rows="9" @bind="_mailText"></textarea></div>
+            </div>
+            <div class="gedimmt klein">Anhang: <span class="mono">📎 @_mailDatei</span> (das ausgestellte PDF aus der Belegablage, Prüfsumme wird vorher kontrolliert)</div>
+            <div class="knopfreihe">
+                <button class="knopf" type="button" disabled="@(!_mailBereit || _sendet)" @onclick="MailSenden">@(_sendet ? "Wird gesendet …" : "Jetzt senden")</button>
+                <button class="knopf-rand" type="button" @onclick="() => _dialog = Dialog.Keiner">Abbrechen</button>
+            </div>
+            <p class="gedimmt klein" style="margin:0">Die E-Mail geht über das Postfach aus den Einstellungen. Jeder Versand steht unter der Rechnung und im Protokoll. Fehlt beim Kunden die Adresse, sie unter „Kunden verwalten“ ergänzen.</p>
+        </div>
+    };
+
+    private async Task MailSenden()
+    {
+        _sendet = true;
+        try
+        {
+            var (an, betreff, text) = (_mailAn ?? "", _mailBetreff ?? "", _mailText ?? "");
+            Rechnungsversand? v = null;
+            var ok = await Versuchen(async () => v = await Mit<RechnungsversandDienst, Rechnungsversand>(d => d.SendenAsync(_id, an, betreff, text, Benutzer)));
+            _versand = await Mit<RechnungsversandDienst, List<Rechnungsversand>>(d => d.VerlaufAsync(_id));
+            if (!ok) return;
+            _dialog = Dialog.Keiner;
+            _meldung = v?.UmgeleitetAn is { } u ? $"{_nummer} gesendet (Testbetrieb: an {u} statt an {an})." : $"{_nummer} an {an} gesendet.";
+        }
+        finally { _sendet = false; }
     }
 
     private async Task KundenGeschlossen()

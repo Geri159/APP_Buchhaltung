@@ -48,6 +48,13 @@ if (!string.IsNullOrWhiteSpace(verbindung))
     builder.Services.AddHttpClient("DoubleOut", c => c.Timeout = TimeSpan.FromSeconds(30));
     builder.Services.AddSingleton<DoubleOutAbholer>();
     builder.Services.AddHostedService(d => d.GetRequiredService<DoubleOutAbholer>());
+    // E-Mail: Rechnungen senden (SMTP) und Postfach abrufen (IMAP), Zugangsdaten unter Einstellungen › E-Mail.
+    builder.Services.AddSingleton<MailZugang>();
+    builder.Services.AddScoped<IMailVersand, MailVersand>();
+    builder.Services.AddScoped<RechnungsversandDienst>();
+    builder.Services.AddScoped<PostfachDienst>();
+    builder.Services.AddSingleton<PostfachAbruf>();
+    builder.Services.AddHostedService(d => d.GetRequiredService<PostfachAbruf>());
 }
 else
 {

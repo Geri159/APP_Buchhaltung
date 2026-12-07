@@ -19,6 +19,8 @@
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="$(EfCoreVersion)" />
     <PackageVersion Include="QRCoder" Version="1.6.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.2" />
+    <!-- E-Mail: Rechnungen senden (SMTP) und Postfach abrufen (IMAP), wie DoubleOut. -->
+    <PackageVersion Include="MailKit" Version="4.18.2" />
     <!-- PDF für Rechnungen und Stundennachweis, wie DoubleOut (kein Browser am Server). -->
     <PackageVersion Include="SkiaSharp" Version="3.119.4" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />

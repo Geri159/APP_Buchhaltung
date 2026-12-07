@@ -144,13 +144,14 @@ public sealed class AusgabenDienst(BuchhaltungDb db, TimeProvider zeit, Belegabl
     {
         var a = await db.Ausgaben.SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new InvalidOperationException("Ausgabe nicht gefunden.");
         if (a.BelegId is not null) throw new InvalidOperationException("Diese Ausgabe hat schon einen Beleg. Belege werden nicht ersetzt.");
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // Läuft auch aus dem Postfach (dann in dessen Transaktion).
+        await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         var beleg = await BelegAnlegenAsync(neu, a.Bezahlt.Year, von, ct);
         a.BelegId = beleg.Id;
         if (a.AnlageId is { } anlageId && await db.Anlagen.SingleAsync(x => x.Id == anlageId, ct) is { BelegId: null } anlage) anlage.BelegId = beleg.Id;
         Protokoll.Schreiben(db, zeit, von, "Ausgabe", a.Id, "Beleg nachgereicht", $"{beleg.Dateiname}, {beleg.Pruefsumme[..12]}");
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+        if (tx is not null) await tx.CommitAsync(ct);
     }
 
     /// <summary>Beleg lesen und gegen die Prüfsumme prüfen.</summary>

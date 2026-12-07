@@ -6,6 +6,8 @@
 
 @inject IConfiguration Konfiguration
 @inject ProgrammUpdate Update
+@inject MailZugang MailZugang
+@inject PostfachAbruf Postfach
 @implements IDisposable
 
 <PageTitle>Einstellungen · Buchhaltung</PageTitle>
@@ -220,6 +222,57 @@ else
             <p class="gedimmt klein" style="margin:0">Anderer Server und andere VM: Die Buchhaltung holt nur ab (Pull) und schreibt nichts nach DoubleOut, am Router muss nichts geöffnet werden. Gleicher Server (127.0.0.1): Beide Apps tauschen sich in beide Richtungen aus, zum Beispiel meldet die Buchhaltung bezahlte Rechnungen an DoubleOut. Der Schlüssel wird verschlüsselt gespeichert, nicht im Klartext. Abgeholt werden Rechnungen, jede Zahlung einzeln und der Beleg mit Prüfsumme. Solange DoubleOut die Schnittstelle noch nicht hat, den CSV-Export von DoubleOut importieren.</p>
         </section>
 
+        <section class="karte" aria-labelledby="mail-titel">
+            <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                <h2 id="mail-titel">E-Mail</h2>
+                @if (!_mailWerte.Eingerichtet) { <span class="plakette neutral">nicht eingerichtet</span> }
+                else if (_mailWerte.Umleiten is not null) { <span class="plakette info">Testbetrieb</span> }
+                else if (_mailWerte.Bereit) { <span class="plakette ok">sendet an Kunden</span> }
+                else { <span class="plakette warn">Versand gesperrt</span> }
+            </div>
+            <div class="felder">
+                <div class="feld"><label for="m-host">SMTP-Server (Versand)</label><input id="m-host" class="eingabe" placeholder="@(Env("Host") ?? "z. B. web17.wh20.easyname.systems")" @bind="_m.SmtpHost" /></div>
+                <div class="feld"><label for="m-port">Port</label><input id="m-port" class="eingabe" inputmode="numeric" placeholder="@(Env("Port") ?? "465")" @bind="_m.SmtpPort" /></div>
+                <div class="feld"><label for="m-benutzer">Benutzer (Postfach)</label><input id="m-benutzer" class="eingabe" autocomplete="off" placeholder="@(Env("Benutzer") ?? "buchhaltung@double-out.at")" @bind="_m.Benutzer" /></div>
+                <div class="feld"><label for="m-passwort">Passwort</label><input id="m-passwort" class="eingabe" type="password" autocomplete="new-password" placeholder="@(_hatMailPasswort ? "gespeichert · leer lassen = unverändert" : Env("Passwort") is not null ? "aus der Umgebung" : "Passwort des Postfachs")" @bind="_mailPasswort" /></div>
+                <div class="feld"><label for="m-absender">Absender</label><input id="m-absender" class="eingabe" type="email" placeholder="@(Env("Absender") ?? "buchhaltung@double-out.at")" @bind="_m.Absender" /></div>
+                <div class="feld"><label for="m-name">Absendername</label><input id="m-name" class="eingabe" placeholder="@(Env("AbsenderName") ?? (string.IsNullOrWhiteSpace(_f.Name) ? "z. B. Firmenname" : _f.Name))" @bind="_m.AbsenderName" /></div>
+                <div class="feld breit"><label for="m-umleiten">Umleiten an (Testbetrieb)</label><input id="m-umleiten" class="eingabe" type="email" placeholder="@(Env("Umleiten") ?? "leer = an die Kunden")" @bind="_m.Umleiten" /></div>
+            </div>
+            <label class="schalter"><input type="checkbox" @bind="_m.Echt" /> An echte Empfänger senden (ohne Umleitung wird nur mit diesem Haken gesendet)</label>
+            <label class="schalter"><input type="checkbox" @bind="_m.Abruf" /> Postfach alle 5 Minuten abrufen (IMAP, nur lesen)</label>
+            @if (_m.Abruf)
+            {
+                <div class="felder">
+                    <div class="feld"><label for="m-imap">IMAP-Server</label><input id="m-imap" class="eingabe" placeholder="@(Env("ImapHost") ?? "meist wie der SMTP-Server")" @bind="_m.ImapHost" /></div>
+                    <div class="feld"><label for="m-imapport">Port</label><input id="m-imapport" class="eingabe" inputmode="numeric" placeholder="@(Env("ImapPort") ?? "993")" @bind="_m.ImapPort" /></div>
+                    <div class="feld"><label for="m-ordner">Ordner</label><input id="m-ordner" class="eingabe" placeholder="@(Env("ImapOrdner") ?? "leer = Posteingang")" @bind="_m.ImapOrdner" /></div>
+                </div>
+            }
+            <details>
+                <summary class="klein">Vorlage für Rechnungsmails</summary>
+                <div class="felder" style="margin-top:10px">
+                    <div class="feld breit"><label for="m-betreff">Betreff</label><input id="m-betreff" class="eingabe" @bind="_vorlageBetreff" /></div>
+                    <div class="feld breit"><label for="m-vorlage">Text</label><textarea id="m-vorlage" class="eingabe" rows="9" @bind="_vorlageText"></textarea></div>
+                </div>
+                <p class="gedimmt klein" style="margin:6px 0 0">Platzhalter: @string.Join(", ", Buchhaltung.Engine.Post.Rechnungsmail.Platzhalter.Select(x => $"{x.Name} = {x.Bedeutung}")). Die Zeile mit {Faellig} fällt bei Storno und Gutschrift weg. Vor dem Senden lässt sich der Text je Rechnung noch ändern.</p>
+            </details>
+            <div class="knopfreihe">
+                <button class="knopf-rand" type="button" disabled="@(_mailTestet || Geaendert)" title="@(Geaendert ? "Erst speichern" : null)" @onclick="MailTesten">Test-Mail senden</button>
+                @if (_mailWerte.AbrufBereit)
+                {
+                    <button class="knopf-rand" type="button" disabled="@(_mailTestet || Geaendert)" @onclick="PostfachAbrufen">Postfach jetzt abrufen</button>
+                }
+            </div>
+            @if (_mailText is not null) { <div class="@(_mailOk ? "okbox" : "fehlerbox")" role="status">@_mailText</div> }
+            @if (_mailWerte.Hinweis is { } mh && _mailWerte.Eingerichtet) { <p class="klein" style="margin:0;color:#ffcf4d">@mh</p> }
+            @if (_mailWerte.AbrufBereit)
+            {
+                <p class="gedimmt klein" style="margin:0">Postfach @_mailWerte.Benutzer · zuletzt abgerufen @(Postfach.ZuletztUtc is { } z ? Ortszeit.AusUtc(z).ToString("dd.MM. HH:mm") : "–")@(Postfach.LetzterFehler is { } pf ? $" · letzter Abruf fehlgeschlagen: {pf}" : "") · neue Belege unter <a href="ausgaben">Ausgaben</a></p>
+            }
+            <p class="gedimmt klein" style="margin:0">Rechnungen gehen über dieses Postfach mit dem PDF im Anhang an die E-Mail des Kunden. Das Postfach wird nur gelesen (nichts gelöscht oder verschoben). PDFs und Bilder aus neuen Mails erscheinen unter Ausgaben zum Buchen; gebucht wird erst auf Knopfdruck. Das Passwort wird verschlüsselt gespeichert. Leere Felder nimmt die App aus der Umgebung (<span class="mono">Mail__Host</span> …). Aus der Test-Datenbank geht nie etwas an Kunden, nur mit „Umleiten an“.</p>
+        </section>
+
         <section class="karte" aria-labelledby="sicher-titel">
             <h2 id="sicher-titel">Anmeldung und Sicherheit</h2>
             <div>
@@ -336,6 +389,16 @@ else
     private UpdateLage _upd = new(false, ProgrammUpdate.Installiert, null, false, null, null);
     private bool _bestaetigen;
     private Timer? _updTakt;
+    // E-Mail
+    private MailFelder _m = new();
+    private MailEinstellung _mGespeichert = new();
+    private MailWerte _mailWerte = new(null, 465, null, null, null, null, null, false, false, false, null, 993, null);
+    private Buchhaltung.Engine.Post.Mailvorlage _vorlage = Buchhaltung.Engine.Post.Rechnungsmail.Vorschlag;
+    private string? _vorlageBetreff, _vorlageText, _mailPasswort, _mailText;
+    private bool _hatMailPasswort, _mailTestet, _mailOk;
+
+    /// <summary>Wert aus der Umgebung (Mail__…), als Platzhalter angezeigt; das Passwort nie im Klartext.</summary>
+    private string? Env(string name) => Konfiguration[$"Mail:{name}"] is { Length: > 0 } w ? (name == "Passwort" ? "gesetzt" : w.Trim()) : null;
 
     protected override Task OnInitializedAsync() => Laden();
 
@@ -348,7 +411,15 @@ else
             _do = await d.DoubleOutAsync();
             _hatSchluessel = !string.IsNullOrEmpty(await d.LesenAsync(EinstellungDienst.DoubleOutSchluessel));
             _hatLogoDunkel = await d.LogoAsync(EinstellungDienst.LogoDunkel) is not null;
+            _mGespeichert = await d.MailAsync();
+            _hatMailPasswort = !string.IsNullOrEmpty(await d.LesenAsync(EinstellungDienst.MailPasswort));
+            _vorlage = await d.MailvorlageAsync();
+            _mailWerte = await MailZugang.LesenAsync(d);
         });
+        _m = MailFelder.Aus(_mGespeichert);
+        _mailPasswort = null;
+        _vorlageBetreff = _vorlage.Betreff;
+        _vorlageText = _vorlage.Text;
         _symbolStand++;
         _letzter = await Mit<DoubleOutAbgleichDienst, Buchhaltung.Data.Entities.DoubleOutImportlauf?>(d => d.LetzterLaufAsync());
         _f = Felder.Aus(_gespeichert);
@@ -386,7 +457,9 @@ else
     public void Dispose() => _updTakt?.Dispose();
 
     private bool Geaendert => _f is not null && (_f.Nach(_gespeichert) != _gespeichert || _schema != _schemaGespeichert
-        || _doArt != _do.Art || _doTakt != _do.Takt || (_doAdresse ?? "") != (_do.Adresse ?? "") || !string.IsNullOrEmpty(_doSchluessel));
+        || _doArt != _do.Art || _doTakt != _do.Takt || (_doAdresse ?? "") != (_do.Adresse ?? "") || !string.IsNullOrEmpty(_doSchluessel)
+        || _m.Nach() != _mGespeichert || !string.IsNullOrEmpty(_mailPasswort) || (_vorlageBetreff ?? "").Trim() != _vorlage.Betreff
+        || (_vorlageText ?? "").Replace("\r\n", "\n").Trim() != _vorlage.Text.Replace("\r\n", "\n"));
 
     private void SchemaWaehlen(string schema)
     {
@@ -429,6 +502,14 @@ else
             Fehler = "Für die Verbindung zu DoubleOut ist ein Schlüssel nötig.";
             return;
         }
+        if (_m.Fehler() is { } mailfehler)
+        {
+            Fehler = mailfehler;
+            return;
+        }
+        var mail = _m.Nach();
+        var neuesMailPasswort = string.IsNullOrEmpty(_mailPasswort) ? null : MailZugang.Verschluesseln(_mailPasswort);
+        var vorlage = new Buchhaltung.Engine.Post.Mailvorlage((_vorlageBetreff ?? "").Trim(), (_vorlageText ?? "").Replace("\r\n", "\n").Trim());
         firma = firma with { Iban = string.IsNullOrWhiteSpace(firma.Iban) ? null : Buchhaltung.Engine.Bank.Iban.Formatieren(firma.Iban) };
         var verbindung = _do with { Art = _doArt, Takt = _doTakt, Adresse = _doArt == DoubleOutArt.Keine ? null : _doAdresse?.Trim().TrimEnd('/') };
         if (verbindung.Adresse != _do.Adresse || verbindung.Art != _do.Art) verbindung = verbindung with { ZuletztErreichbar = null, ZuletztGeprueftUtc = null };
@@ -439,6 +520,9 @@ else
                 await d.FarbschemaSetzenAsync(_schema, Benutzer);
                 await d.DoubleOutSetzenAsync(verbindung, Benutzer);
                 if (neuerSchluessel is not null) await d.SetzenAsync(EinstellungDienst.DoubleOutSchluessel, neuerSchluessel, Benutzer, geheim: true);
+                await d.MailSetzenAsync(mail, Benutzer);
+                if (neuesMailPasswort is not null) await d.SetzenAsync(EinstellungDienst.MailPasswort, neuesMailPasswort, Benutzer, geheim: true);
+                if (vorlage != _vorlage) await d.MailvorlageSetzenAsync(vorlage, Benutzer);
             }))) return;
         await Laden();
         _ok = "Einstellungen gespeichert.";
@@ -560,6 +644,67 @@ else
         {
             _abholen = false;
         }
+    }
+
+    private async Task MailTesten()
+    {
+        _mailText = null;
+        _mailTestet = true;
+        try
+        {
+            var an = _mailWerte.Umleiten ?? _mailWerte.Absender;
+            if (an is null) { _mailOk = false; _mailText = "Erst Absender eintragen und speichern."; return; }
+            var firma = string.IsNullOrWhiteSpace(_gespeichert.Name) ? "Buchhaltung" : _gespeichert.Name;
+            var ok = await Versuchen(() => Mit<IMailVersand>(v => v.SendenAsync(new MailNachricht(an, $"Test-Mail der Buchhaltung ({firma})",
+                $"Diese Mail hat die Buchhaltung zum Test gesendet ({Ortszeit.AusUtc(Zeit.GetUtcNow().UtcDateTime):dd.MM.yyyy HH:mm}). Der Versand funktioniert.", []))));
+            _mailOk = ok;
+            _mailText = ok ? $"Test-Mail an {an} gesendet." : Fehler;
+            Fehler = null;
+            if (ok) await Mit<EinstellungDienst>(d => d.ProtokollierenAsync(Benutzer, "Mail", "Test-Mail gesendet", an));
+        }
+        finally { _mailTestet = false; }
+    }
+
+    private async Task PostfachAbrufen()
+    {
+        _mailText = null;
+        _mailTestet = true;
+        try
+        {
+            var neu = await Postfach.AbrufenAsync();
+            _mailOk = Postfach.LetzterFehler is null;
+            _mailText = Postfach.LetzterFehler is { } f ? $"Abruf fehlgeschlagen: {f}"
+                : neu == 0 ? "Postfach abgerufen, keine neuen Mails." : $"Postfach abgerufen: {neu} neue {(neu == 1 ? "Mail" : "Mails")}, zu finden unter Ausgaben.";
+        }
+        finally { _mailTestet = false; }
+    }
+
+    /// <summary>Eingabefelder der E-Mail-Karte (Ports als Text, damit leer = Vorgabe geht).</summary>
+    private sealed class MailFelder
+    {
+        public string? SmtpHost, SmtpPort, Benutzer, Absender, AbsenderName, Umleiten, ImapHost, ImapPort, ImapOrdner;
+        public bool Echt, Abruf;
+
+        public static MailFelder Aus(MailEinstellung m) => new()
+        {
+            SmtpHost = m.SmtpHost, SmtpPort = m.SmtpPort?.ToString(), Benutzer = m.Benutzer, Absender = m.Absender, AbsenderName = m.AbsenderName,
+            Umleiten = m.Umleiten, Echt = m.Echt, Abruf = m.Abruf, ImapHost = m.ImapHost, ImapPort = m.ImapPort?.ToString(), ImapOrdner = m.ImapOrdner,
+        };
+
+        public MailEinstellung Nach() => new(T(SmtpHost), Port(SmtpPort), T(Benutzer), T(Absender), T(AbsenderName), T(Umleiten), Echt, Abruf,
+            T(ImapHost), Port(ImapPort), T(ImapOrdner));
+
+        public string? Fehler()
+        {
+            if (!string.IsNullOrWhiteSpace(SmtpPort) && Port(SmtpPort) is null || !string.IsNullOrWhiteSpace(ImapPort) && Port(ImapPort) is null)
+                return "Der Port muss eine Zahl zwischen 1 und 65535 sein (465 = SSL/TLS, 587 = STARTTLS, IMAP 993).";
+            if (T(Absender) is { } a && !Buchhaltung.Engine.Post.Rechnungsmail.AdresseGueltig(a)) return "Die Absender-Adresse ist ungültig.";
+            if (T(Umleiten) is { } u && !Buchhaltung.Engine.Post.Rechnungsmail.AdresseGueltig(u)) return "Die Adresse bei „Umleiten an“ ist ungültig.";
+            return null;
+        }
+
+        private static string? T(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+        private static int? Port(string? s) => int.TryParse(s?.Trim(), out var p) && p is >= 1 and <= 65535 ? p : null;
     }
 
     private sealed class Felder

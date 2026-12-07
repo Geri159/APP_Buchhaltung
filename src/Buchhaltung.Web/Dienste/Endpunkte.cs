@@ -39,6 +39,22 @@ public static class Endpunkte
             }
         });
 
+        // Anhang aus dem Postfach ansehen (noch nicht gebucht). Gleiche Schutzregeln wie bei den Belegen.
+        app.MapGet("/postfach/anhang/{id:int}", async (int id, bool? herunterladen, PostfachDienst postfach, HttpContext http, CancellationToken ct) =>
+        {
+            try
+            {
+                var (inhalt, anhang) = await postfach.AnhangLesenAsync(id, ct);
+                http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                http.Response.Headers.ContentSecurityPolicy = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; object-src 'self'";
+                return herunterladen == true ? Results.File(inhalt, anhang.Typ, anhang.Dateiname) : Results.File(inhalt, anhang.Typ);
+            }
+            catch (InvalidOperationException e)
+            {
+                return Results.Problem(e.Message, statusCode: StatusCodes.Status409Conflict);
+            }
+        });
+
         // Firmenlogo für Kopf und Einstellungen (nur angemeldet). Die Adresse trägt die Prüfsumme, daher lange zwischenspeichern.
         app.MapGet("/einstellungen/logo", async (EinstellungDienst einstellungen, HttpContext http, CancellationToken ct) =>
         {
