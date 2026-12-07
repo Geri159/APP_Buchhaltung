@@ -124,6 +124,12 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Rechnungsnummern im Verwendungszweck werden auch ohne „RE-“ und in Kleinbuchstaben erkannt.
 - Datenbankverbindung ohne automatische Wiederholung, weil die Dienste eigene Transaktionen verwenden.
 ### Behoben
+- „PDF öffnen“ bei ausgestellten Rechnungen zeigte nichts an: Der neue Tab blitzte nur kurz auf, weil das PDF als Download
+  geschickt wurde (landete unbemerkt im Download-Ordner). Rechnungs-PDF und Stundennachweis öffnen jetzt im PDF-Betrachter des
+  Browsers (Dateiname bleibt beim Speichern erhalten); neuer Knopf „Herunterladen“ neben „PDF öffnen“.
+- Rechnungsvorschau passte nicht zum echten PDF (Texte viel zu groß, andere Umbrüche und Hinweise). Die Vorschau ist jetzt eine
+  maßstabsgetreue A4-Seite aus demselben Satz wie das PDF (gleiche Positionen, Schrift Inter, Größen und Zeilenumbrüche). Klick auf
+  die Vorschau zeigt sie groß als Overlay, bei mehreren Seiten alle untereinander; Schließen per Knopf oder Klick daneben.
 - Grenzwerte eines Jahres konnten beim ersten Aufruf doppelt angelegt werden (Menü und Seite gleichzeitig), danach schlug z. B. das
   Buchen einer Ausgabe fehl. Das Anlegen läuft jetzt nacheinander; schon doppelte Werte werden beim Laden zusammengeführt.
 - Installationsanleitung: DoubleOut-Service-Instanz am Test-VPS läuft auf Port 5100, nicht 5000.
