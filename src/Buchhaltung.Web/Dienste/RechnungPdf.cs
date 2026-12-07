@@ -13,10 +13,17 @@ public sealed class RechnungPdf : IRechnungsPdf
 {
     public byte[] Erzeugen(Rechnungsinhalt r, Briefkopf kopf)
     {
+        using var satz = new PdfSatz($"{Rechnungstexte.Titel(r.Art)} {r.Nummer ?? "Entwurf"}", kopf.Firma.Name);
+        Setzen(satz, r, kopf);
+        return satz.Fertig();
+    }
+
+    /// <summary>Setzt die Rechnung auf <paramref name="satz"/>: ins PDF oder in die Aufzeichnung für die Vorschau.</summary>
+    public static void Setzen(ISatzflaeche satz, Rechnungsinhalt r, Briefkopf kopf)
+    {
         var firma = kopf.Firma;
         var akzent = SKColor.Parse(Farbschemata.Fuer(kopf.Farbschema).Akzent);
         var titel = Rechnungstexte.Titel(r.Art);
-        using var satz = new PdfSatz($"{titel} {r.Nummer ?? "Entwurf"}", firma.Name);
 
         void Kopf()
         {
@@ -104,10 +111,9 @@ public sealed class RechnungPdf : IRechnungsPdf
         }
 
         Fusszeile(satz, firma);
-        return satz.Fertig();
     }
 
-    internal static void Fusszeile(PdfSatz satz, Firmenangaben firma)
+    internal static void Fusszeile(ISatzflaeche satz, Firmenangaben firma)
     {
         var y = Hoehe - 14 * Mm;
         satz.Strich(Rand, y - 5 * Mm, Rechts, Linie);

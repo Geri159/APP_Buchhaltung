@@ -90,16 +90,22 @@ tr.versteckt{display:none}
 .pos{width:100%;border-collapse:collapse}
 .pos td{padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06)}
 .pos .eingabe{min-height:40px;padding:8px 10px}
-.blatt{background:#fff;color:#1d1d1f;border-radius:6px;padding:36px 34px;font-size:12.5px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.4);min-height:520px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px}
-.blatt-kopf{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
-.logo{width:42px;height:42px;border-radius:9px;background:var(--tv-akzent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}
-.blatt h3{margin:0;font-size:19px;color:var(--tv-akzent)}
-.blatt table{font-size:12px}
-.blatt th{color:#555;border-bottom:1px solid #ccc;padding:6px 4px;font-size:10.5px}
-.blatt td{border-bottom:1px solid #eee;padding:6px 4px}
-.blatt tfoot td{border-top:1.5px solid #1d1d1f;border-bottom:0}
-.blatt .leise{color:#666}
-.blatt .fuss{margin-top:auto;border-top:1px solid #ddd;padding-top:8px;color:#666;font-size:10.5px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+/* Rechnungsvorschau: A4-Seite maßstabsgetreu, alle Maße in --pt (1/595,28 der Blattbreite), Schrift Inter wie im PDF. */
+@font-face{font-family:"Inter PDF";src:url("schriften/Inter-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"Inter PDF";src:url("schriften/Inter-Bold.ttf") format("truetype");font-weight:700;font-display:swap}
+.satzblatt{container-type:inline-size;position:relative;width:100%;aspect-ratio:210/297;background:#fff;border-radius:4px;box-shadow:0 10px 30px rgba(0,0,0,.4);overflow:hidden;font-family:"Inter PDF",Inter,system-ui,sans-serif;font-weight:400;line-height:1;color:#1d1d1f;flex:none}
+.satzblatt{--pt:calc(100cqw / 595.2756)}
+.satz-text{position:absolute;white-space:pre;font-kerning:none;font-feature-settings:"kern" 0,"liga" 0,"calt" 0}
+/* Ohne Kerning und Ligaturen: SkiaSharp setzt die Zeichen im PDF ebenso ohne. */
+.satz-strich{position:absolute;display:block}
+.satz-logo{position:absolute;display:flex;align-items:center}
+.satz-logo img{max-width:100%;max-height:100%;display:block}
+.satz-zeichen{height:100%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700}
+.blatt-knopf{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;border-radius:4px}
+.blatt-knopf:focus-visible{outline:2px solid var(--tv-akzent);outline-offset:3px}
+.fenster-hintergrund.blatt-gross{flex-direction:column;align-items:center;justify-content:flex-start;gap:20px;padding:56px 16px 32px;cursor:zoom-out;background:rgba(0,0,0,.75)}
+.blatt-gross .satzblatt{width:min(100%, 820px, calc((100vh - 96px) * 210 / 297))}
+.blatt-schliessen{position:fixed;top:12px;right:16px;z-index:51;background:#17191f}
 .chip{background:transparent;color:#cfcfcf;border:1px solid #3a3e47;border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;min-height:36px}
 .chip.an{background:rgba(var(--tv-akzent-rgb),.18);border-color:var(--tv-akzent);color:#fff}
 
@@ -121,7 +127,6 @@ tbody tr.klickbar:hover td{background:rgba(255,255,255,.03)}
 .pos .eingabe.zahl{text-align:right}
 .leer{padding:18px 4px;color:#a7a7a7}
 .haken{width:18px;height:18px;accent-color:var(--tv-akzent)}
-.blatt td:last-child,.blatt td:nth-child(2){white-space:nowrap}
 /* Anmeldung (Mockup Anmeldung) */
 .anm{min-height:100vh;display:flex;flex-direction:column}
 .anm-mitte{flex:1;display:flex;align-items:center;justify-content:center;padding:48px 16px}
@@ -170,7 +175,9 @@ textarea.eingabe{min-height:72px;resize:vertical}
 .logo-ablage{flex:1 1 220px;border:1.5px dashed #4a4f5a;border-radius:10px;padding:16px;background:#13151a;display:flex;flex-direction:column;gap:8px;position:relative}
 .logo-ablage.ziehen{border-color:var(--tv-akzent);background:rgba(var(--tv-akzent-rgb),.08)}
 .logo-ablage input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
-.logo-ablage .knopfreihe{position:relative;z-index:1}
+/* Knopfreihe liegt über dem unsichtbaren Datei-Feld: Klicks auf „Datei wählen“ müssen zum Feld durchgehen, nur echte Knöpfe (Entfernen) fangen sie ab. */
+.logo-ablage .knopfreihe{position:relative;z-index:1;pointer-events:none}
+.logo-ablage .knopfreihe button{pointer-events:auto}
 .muster{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
 .muster-knopf{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:10px;border-radius:10px;background:#1b1e25;border:2px solid transparent;color:#e6e6e6;font:inherit;font-size:14px;font-weight:600;cursor:pointer;min-height:44px;text-align:left}
 .muster-knopf.an{border-color:#fff}

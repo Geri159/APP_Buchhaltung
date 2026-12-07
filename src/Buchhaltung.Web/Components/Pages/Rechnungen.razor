@@ -149,7 +149,8 @@
             <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-top:1px solid rgba(255,255,255,.08);padding-top:16px">
                 @if (Gesperrt)
                 {
-                    <a class="knopf" href="rechnungen/@_id/pdf" target="_blank">PDF öffnen</a>
+                    <a class="knopf" href="rechnungen/@_id/pdf" target="_blank" rel="noopener">PDF öffnen</a>
+                    <a class="knopf-rand" href="rechnungen/@_id/pdf?herunterladen=true" download>Herunterladen</a>
                     <button class="knopf-rand" type="button" @onclick="MailOeffnen">Per E-Mail senden …</button>
                     @if (_art == Rechnungsart.Rechnung && Aktuell?.StorniertDurch is null)
                     {
@@ -187,53 +188,27 @@
 
         <aside class="seite" style="display:flex;flex-direction:column;gap:12px;flex-basis:380px" aria-label="Vorschau">
             <div class="gedimmt klein">Vorschau PDF</div>
-            @{ var r = Inhalt(); }
-            <div class="blatt">
-                <div class="blatt-kopf">
-                    <div>
-                        @if (Darstellung.Logo is { } logo)
-                        {
-                            <img class="logo-bild" src="einstellungen/logo?v=@logo[..12]" alt="" />
-                        }
-                        else
-                        {
-                            <div class="logo" aria-hidden="true">@Anfang</div>
-                        }
-                    </div>
-                    <div style="text-align:right" class="leise">
-                        @(string.IsNullOrWhiteSpace(_firma.Name) ? "[Firmenname]" : _firma.Name)@(_firma.Beschreibung is { Length: > 0 } b ? $" · {b}" : "")<br />
-                        @(string.IsNullOrWhiteSpace(_firma.Anschrift) ? "[Anschrift in den Einstellungen]" : _firma.Anschrift)<br />
-                        @_firma.Email
-                    </div>
-                </div>
-                <div class="leise" style="font-size:10.5px">
-                    @(string.IsNullOrWhiteSpace(r.Empfaenger.Name) ? "[Kunde]" : r.Empfaenger.Name)<br />
-                    @r.Empfaenger.Strasse<br />
-                    @r.Empfaenger.Plz @r.Empfaenger.Ort
-                </div>
-                <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap">
-                    <h3>@Rechnungstexte.Titel(r.Art)</h3>
-                    <div style="text-align:right" class="leise">Nr. @(r.Nummer ?? "(Entwurf)")<br />Datum @r.Rechnungsdatum.ToString("dd.MM.yyyy")<br />@Rechnungstexte.Leistungszeile(r)</div>
-                </div>
-                <table>
-                    <thead><tr><th>Position</th><th style="text-align:right">Menge</th><th style="text-align:right">Betrag</th></tr></thead>
-                    <tbody>
-                        @foreach (var p in r.Positionen)
-                        {
-                            <tr><td>@p.Text</td><td style="text-align:right">@Eingabe.Menge(p.Menge)@(p.Einheit == "Stunden" ? " h" : "")</td><td style="text-align:right">@Eingabe.Betrag(p.Summe)</td></tr>
-                        }
-                    </tbody>
-                    <tfoot><tr><td colspan="2"><b>Gesamt</b></td><td style="text-align:right"><b>@Eingabe.Betrag(r.Summe) €</b></td></tr></tfoot>
-                </table>
-                <div class="leise" style="font-size:11px">
-                    @Rechnungstexte.Hinweis(r.Steuerfall)<br />
-                    @if (r.Art == Rechnungsart.Rechnung) { <text>Zahlbar bis @r.Faellig.ToString("dd.MM.yyyy") auf das unten angeführte Konto.</text><br /> }
-                    @r.Schlusstext
-                </div>
-                <div class="fuss"><span>@(string.IsNullOrWhiteSpace(_firma.Iban) ? "IBAN [in den Einstellungen]" : $"IBAN {_firma.Iban}")</span><span>Seite 1</span></div>
-            </div>
+            @{ var seiten = Vorschau(); }
+            <button type="button" class="blatt-knopf" title="Vorschau vergrößern" aria-label="Vorschau vergrößern" @onclick="() => _grossOffen = true">
+                <SatzBlatt Elemente="seiten[0]" LogoPruefsumme="@Darstellung.Logo" />
+            </button>
+            @if (seiten.Count > 1)
+            {
+                <div class="gedimmt klein">+ @(seiten.Count - 1) weitere @(seiten.Count == 2 ? "Seite" : "Seiten") (in der großen Ansicht)</div>
+            }
             <p class="gedimmt klein" style="margin:0">Logo, Adresse, Bankverbindung und Farbe kommen aus den <a href="einstellungen">Einstellungen</a>. Den Kleinunternehmer-Hinweis und die Pflichtangaben setzt die Buchhaltung je Steuerfall selbst ein <span class="pruefen">[prüfen]</span>. Bei Waren steht statt des Leistungszeitraums das Lieferdatum auf der Rechnung <span class="pruefen">[prüfen]</span>.</p>
         </aside>
+    </div>
+}
+
+@if (_grossOffen && _editorOffen)
+{
+    <div class="fenster-hintergrund blatt-gross" @onclick="() => _grossOffen = false" role="dialog" aria-label="Vorschau groß">
+        <button type="button" class="knopf-rand blatt-schliessen" @onclick="() => _grossOffen = false">Schließen</button>
+        @foreach (var seite in Vorschau())
+        {
+            <SatzBlatt Elemente="seite" LogoPruefsumme="@Darstellung.Logo" />
+        }
     </div>
 }
 
@@ -288,7 +263,23 @@
     private bool NurWaren => _positionen.Count > 0 && _positionen.All(p => p.ArtikelId is not null);
     private bool MitArtikeln => _positionen.Any(p => p.ArtikelId is not null);
     private Rechnungszeile? Aktuell => _liste.FirstOrDefault(z => z.Id == _id);
-    private string Anfang => string.IsNullOrWhiteSpace(_firma.Name) ? "B" : _firma.Name.Trim()[..1].ToUpperInvariant();
+    private bool _grossOffen;
+
+    /// <summary>
+    /// Vorschau mit demselben Satz wie das PDF (Positionen, Schriftgrößen, Umbrüche). Fehlende Angaben stehen als Platzhalter da,
+    /// damit sichtbar ist, was in den Einstellungen noch fehlt.
+    /// </summary>
+    private IReadOnlyList<IReadOnlyList<Satzelement>> Vorschau()
+    {
+        var r = Inhalt();
+        if (string.IsNullOrWhiteSpace(r.Empfaenger.Name)) r = r with { Empfaenger = r.Empfaenger with { Name = "[Kunde]" } };
+        var firma = _firma;
+        if (string.IsNullOrWhiteSpace(firma.Name)) firma = firma with { Name = "[Firmenname]" };
+        if (string.IsNullOrWhiteSpace(firma.Anschrift)) firma = firma with { Strasse = "[Anschrift in den Einstellungen]" };
+        var satz = new SatzAufzeichnung();
+        RechnungPdf.Setzen(satz, r, new Briefkopf(firma, Darstellung.Schema ?? "", null));
+        return satz.Seiten;
+    }
 
     protected override async Task OnInitializedAsync()
     {

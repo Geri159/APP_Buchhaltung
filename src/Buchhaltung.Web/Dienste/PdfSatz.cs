@@ -7,7 +7,7 @@ namespace Buchhaltung.Web.Dienste;
 /// Kleiner Satz für A4-PDFs mit SkiaSharp und eingebetteter Schrift Inter (wie DoubleOut, kein Browser am Server).
 /// Maße in Punkt; <see cref="Mm"/> rechnet Millimeter um. Neue Seiten entstehen über <see cref="NeueSeite"/>.
 /// </summary>
-public sealed class PdfSatz : IDisposable
+public sealed class PdfSatz : ISatzflaeche, IDisposable
 {
     public const float Mm = 72f / 25.4f;
     public const float Breite = 210 * Mm, Hoehe = 297 * Mm, Rand = 20 * Mm;
@@ -125,9 +125,11 @@ public sealed class PdfSatz : IDisposable
             }
         }
         Flaeche(feld, akzent, 3 * Mm);
-        var zeichen = string.IsNullOrWhiteSpace(kopf.Firma.Name) ? "B" : kopf.Firma.Name.Trim()[..1].ToUpperInvariant();
-        Schreiben(zeichen, feld.MidX, feld.Top + feld.Height * 0.7f, feld.Height * 0.47f, SKColors.White, true, SKTextAlign.Center);
+        Schreiben(Anfangszeichen(kopf.Firma.Name), feld.MidX, feld.Top + feld.Height * 0.7f, feld.Height * 0.47f, SKColors.White, true, SKTextAlign.Center);
     }
+
+    /// <summary>Anfangsbuchstabe der Firma für das Ersatz-Logo.</summary>
+    public static string Anfangszeichen(string? firma) => string.IsNullOrWhiteSpace(firma) ? "B" : firma.Trim()[..1].ToUpperInvariant();
 
     public void Flaeche(SKRect r, SKColor farbe, float radius = 0)
     {

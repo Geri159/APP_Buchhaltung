@@ -86,7 +86,7 @@
                 <button class="knopf" type="button" disabled title="Zuerst oben einen Kunden wählen">Rechnung aus offenen Stunden</button>
             }
             <button class="knopf-rand" type="button" disabled="@(!_zeilen.Any(z => z.Posten.Stand == Zeitstand.Offen))" @onclick="ZuordnenOeffnen">Einer DoubleOut-Rechnung zuordnen …</button>
-            <a class="knopf-rand" href="@Exportlink("nachweis.pdf")" target="_blank">Stundennachweis (PDF)</a>
+            <a class="knopf-rand" href="@Exportlink("nachweis.pdf")" target="_blank" rel="noopener">Stundennachweis (PDF)</a>
             <a class="knopf-rand" href="@Exportlink("export.csv")">CSV exportieren</a>
         </div>
         @if (_zuordnen)
