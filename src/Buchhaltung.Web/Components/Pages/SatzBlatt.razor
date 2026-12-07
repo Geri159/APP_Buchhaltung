@@ -1,0 +1,53 @@
+@using System.Globalization
+@using SkiaSharp
+@* Eine A4-Seite maßstabsgetreu aus der Satz-Aufzeichnung (dieselben Positionen, Größen und Umbrüche wie im PDF).
+   Alle Maße hängen über --pt an der Breite des Blatts, daher passt dieselbe Seite in die schmale Vorschau und ins Overlay. *@
+<div class="satzblatt">
+    @foreach (var e in Elemente)
+    {
+        switch (e)
+        {
+            case Satztext t:
+                <span class="satz-text" style="@Stil(t)">@t.Text</span>
+                break;
+            case Satzstrich s:
+                <span class="satz-strich" style="left:@P(s.X1);top:@P(s.Y - s.Staerke / 2);width:@P(s.X2 - s.X1);height:@P(Math.Max(s.Staerke, 0.5f));background:@Farbe(s.Farbe)"></span>
+                break;
+            case Satzlogo l:
+                <span class="satz-logo" style="left:@P(l.Feld.Left);top:@P(l.Feld.Top);width:@P(l.Feld.Height * 3);height:@P(l.Feld.Height)">
+                    @if (LogoPruefsumme is { } logo)
+                    {
+                        <img src="einstellungen/logo?v=@logo[..12]" alt="" />
+                    }
+                    else
+                    {
+                        <span class="satz-zeichen" style="width:@P(l.Feld.Width);background:@Farbe(l.Akzent);border-radius:@P(3 * PdfSatz.Mm);font-size:@P(l.Feld.Height * 0.47f)">@l.Zeichen</span>
+                    }
+                </span>
+                break;
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Satzelement> Elemente { get; set; } = [];
+    /// <summary>Prüfsumme des Firmenlogos (Adresse), null = Ersatz-Logo mit Anfangsbuchstaben.</summary>
+    [Parameter] public string? LogoPruefsumme { get; set; }
+
+    // Grundlinie der Schrift Inter bei line-height 1: (1 − (Ascent + Descent)) / 2 + Ascent = 0,864 em unter der Oberkante.
+    private const float Grundlinie = 0.8643f;
+
+    private static string P(float pt) => $"calc(var(--pt)*{pt.ToString("0.###", CultureInfo.InvariantCulture)})";
+    private static string Farbe(SKColor c) => $"#{c.Red:x2}{c.Green:x2}{c.Blue:x2}";
+
+    private static string Stil(Satztext t)
+    {
+        var lage = t.Ausrichtung switch
+        {
+            SKTextAlign.Right => $"right:{P(PdfSatz.Breite - t.X)}",
+            SKTextAlign.Center => $"left:{P(t.X)};transform:translateX(-50%)",
+            _ => $"left:{P(t.X)}",
+        };
+        return $"{lage};top:{P(t.Y - Grundlinie * t.Groesse)};font-size:{P(t.Groesse)};color:{Farbe(t.Farbe)}{(t.Fett ? ";font-weight:700" : "")}";
+    }
+}

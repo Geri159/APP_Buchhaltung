@@ -8,12 +8,14 @@ public static class Endpunkte
 {
     public static void Abbilden(WebApplication app)
     {
-        app.MapGet("/rechnungen/{id:int}/pdf", async (int id, RechnungDienst dienst, CancellationToken ct) =>
+        // Rechnungs-PDF: standardmäßig im Browser anzeigen (inline). Mit „attachment“ öffnete der Knopf (target=_blank) nur kurz
+        // einen leeren Tab, der sofort wieder zuging, und das PDF landete unbemerkt im Download-Ordner. ?herunterladen=true lädt herunter.
+        app.MapGet("/rechnungen/{id:int}/pdf", async (int id, bool? herunterladen, RechnungDienst dienst, HttpContext http, CancellationToken ct) =>
         {
             try
             {
                 var (inhalt, name) = await dienst.PdfAsync(id, ct);
-                return Results.File(inhalt, "application/pdf", name, enableRangeProcessing: false);
+                return Pdf(http, inhalt, name, herunterladen == true);
             }
             catch (InvalidOperationException e)
             {
@@ -39,6 +41,16 @@ public static class Endpunkte
             }
         });
 
+        // Schrift Inter aus dem Programm (dieselbe wie im PDF), damit die Rechnungsvorschau genau wie das PDF umbricht und aussieht.
+        app.MapGet("/schriften/{name}", (string name, HttpContext http) =>
+        {
+            if (name is not ("Inter-Regular.ttf" or "Inter-Bold.ttf")) return Results.NotFound();
+            var s = typeof(PdfSatz).Assembly.GetManifestResourceStream(name);
+            if (s is null) return Results.NotFound();
+            http.Response.Headers.CacheControl = "private, max-age=604800";
+            return Results.Stream(s, "font/ttf");
+        });
+
         // Firmenlogo für Kopf und Einstellungen (nur angemeldet). Die Adresse trägt die Prüfsumme, daher lange zwischenspeichern.
         app.MapGet("/einstellungen/logo", async (EinstellungDienst einstellungen, HttpContext http, CancellationToken ct) =>
         {
@@ -48,12 +60,12 @@ public static class Endpunkte
             return Results.File(logo.Inhalt, logo.Typ);
         });
 
-        app.MapGet("/arbeitszeit/nachweis.pdf", async (string? ab, string? kunde, ArbeitszeitDienst zeit, KundenDienst kunden,
-            EinstellungDienst einstellungen, TimeProvider uhr, CancellationToken ct) =>
+        app.MapGet("/arbeitszeit/nachweis.pdf", async (string? ab, string? kunde, bool? herunterladen, ArbeitszeitDienst zeit, KundenDienst kunden,
+            EinstellungDienst einstellungen, TimeProvider uhr, HttpContext http, CancellationToken ct) =>
         {
             var (zeilen, name, von) = await Auswahl(ab, kunde, zeit, kunden, uhr, ct);
             var pdf = Stundennachweis.Pdf(zeilen, name, von, Ortszeit.Heute(uhr), await einstellungen.BriefkopfAsync(ct));
-            return Results.File(pdf, "application/pdf", $"Stundennachweis {name} ab {von:yyyy-MM-dd}.pdf");
+            return Pdf(http, pdf, $"Stundennachweis {name} ab {von:yyyy-MM-dd}.pdf", herunterladen == true);
         });
 
         app.MapGet("/arbeitszeit/export.csv", async (string? ab, string? kunde, ArbeitszeitDienst zeit, KundenDienst kunden,
@@ -90,5 +102,19 @@ public static class Endpunkte
         var zeilen = (await zeit.ZeilenAsync(von, kundeId, intern, ct)).Where(z => z.Posten.Minuten is not null).ToList();
         var name = intern ? "Intern" : kundeId is { } id ? (await kunden.LadenAsync(id, ct))?.Name ?? "?" : "alle Kunden";
         return (zeilen, name, von);
+    }
+
+    /// <summary>
+    /// Liefert ein selbst erzeugtes PDF aus. Ohne <paramref name="herunterladen"/> „inline“ (Anzeige im PDF-Betrachter des Browsers),
+    /// der Dateiname wird trotzdem mitgegeben, damit „Speichern“ im Betrachter den richtigen Namen vorschlägt.
+    /// </summary>
+    internal static IResult Pdf(HttpContext http, byte[] inhalt, string dateiname, bool herunterladen)
+    {
+        if (herunterladen) return Results.File(inhalt, "application/pdf", dateiname, enableRangeProcessing: false);
+        var kopf = new Microsoft.Net.Http.Headers.ContentDispositionHeaderValue("inline");
+        kopf.SetHttpFileName(dateiname);
+        http.Response.Headers.ContentDisposition = kopf.ToString();
+        http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return Results.File(inhalt, "application/pdf", enableRangeProcessing: false);
     }
 }
