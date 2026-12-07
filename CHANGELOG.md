@@ -4,6 +4,9 @@ Neueste Version oben. Format: [Keep a Changelog](https://keepachangelog.com/de/1
 Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 
 ## [Unveröffentlicht]
+### Behoben
+- Einstellungen, Karten „Firmenlogo“ und „App-Symbol“: Der Knopf „Datei wählen“ öffnete keinen Dateidialog (die Knopfreihe lag
+  über dem unsichtbaren Datei-Feld). Klicks darauf gehen jetzt zum Datei-Feld durch, „Entfernen“ funktioniert weiter.
 ### Neu
 - App-Symbol mit Banderole: oben das Firmenzeichen, darunter quer eine Banderole in der Akzentfarbe mit dem Namen der App
   („BUCHHALTUNG“, für spätere Firmen-Apps über `App__Banderole` austauschbar). Text bleibt auch im runden Android-Zuschnitt ganz
