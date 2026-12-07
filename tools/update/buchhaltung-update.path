@@ -1,0 +1,9 @@
+# Startet buchhaltung-update.service, sobald die App einen Auftrag ablegt (Einstellungen > Programm-Update).
+[Unit]
+Description=Buchhaltung: auf Update-Auftrag aus der App warten
+
+[Path]
+PathExistsGlob=/var/lib/buchhaltung/update-auftrag/*.auftrag
+
+[Install]
+WantedBy=paths.target

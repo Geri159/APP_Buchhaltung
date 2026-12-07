@@ -8,6 +8,12 @@
 *.sln  text eol=crlf
 *.csproj text eol=crlf
 
+# Dateien für den Linux-Server immer mit LF (bash bricht sonst bei CRLF ab)
+*.sh       text eol=lf
+*.service  text eol=lf
+*.timer    text eol=lf
+*.path     text eol=lf
+
 # Binärdateien nie verändern
 *.png  binary
 *.jpg  binary

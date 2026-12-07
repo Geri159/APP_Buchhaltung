@@ -1,0 +1,10 @@
+# Update der Buchhaltung aus /opt/buchhaltung/bereit (gestartet von buchhaltung-update.path oder von Hand).
+# Anleitung: docs/einrichtung-mini-pc.md, Abschnitt 12
+[Unit]
+Description=Update der Buchhaltung (Sicherung, Programm tauschen, Neustart)
+After=mysql.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/buchhaltung/werkzeuge/buchhaltung-update.sh
+TimeoutStartSec=1h

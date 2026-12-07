@@ -35,6 +35,9 @@ venv/
 .pio/
 
 # ---------- Build allgemein ----------
+# dotnet publish -o publish (tools/update-server.ps1)
+publish/
+veroeffentlicht/
 build/
 out/
 *.log

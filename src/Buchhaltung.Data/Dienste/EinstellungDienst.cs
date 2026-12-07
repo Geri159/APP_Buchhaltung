@@ -27,6 +27,13 @@ public sealed class EinstellungDienst(BuchhaltungDb db, TimeProvider zeit)
     public async Task<string?> LesenAsync(string schluessel, CancellationToken ct = default) =>
         (await db.Einstellungen.AsNoTracking().SingleOrDefaultAsync(e => e.Schluessel == schluessel, ct))?.Wert;
 
+    /// <summary>Eintrag ins Protokoll ohne Änderung einer Einstellung (z. B. „Update beauftragt“).</summary>
+    public async Task ProtokollierenAsync(string von, string bereich, string aktion, string? text, CancellationToken ct = default)
+    {
+        Protokoll.Schreiben(db, zeit, von, bereich, null, aktion, text);
+        await db.SaveChangesAsync(ct);
+    }
+
     /// <param name="geheim">Wert nicht ins Protokoll schreiben (z. B. verschlüsselter Schlüssel), nur dass er geändert wurde.</param>
     public async Task SetzenAsync(string schluessel, string wert, string von, CancellationToken ct = default, bool geheim = false)
     {

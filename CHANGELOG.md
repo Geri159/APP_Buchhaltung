@@ -10,6 +10,18 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
   sichtbar und wird bei langen Namen kleiner. Neu unter Einstellungen die Karte „App-Symbol“ mit Vorschau und Upload „Logo für
   dunklen Hintergrund“ (Bild `Firma.LogoDunkel`, im Protokoll; dann dunkle Fläche). Ohne dieses Logo: Firmenlogo auf Weiß,
   ohne beide ein „B“ auf dunkler Fläche.
+- Update aus der App (wie bei DoubleOut): neue Karte „Programm-Update“ unter Einstellungen mit installierter und bereitliegender
+  Version (samt Commit), „Update durchführen“ mit Rückfrage, Stand und Protokoll des letzten Updates. Die App legt nur einen
+  Auftrag ab (`/var/lib/buchhaltung/update-auftrag`); `buchhaltung-update.path` startet `buchhaltung-update.sh` als root:
+  Sicherung (ohne Sicherung kein Update), bisheriges Programm nach `/opt/buchhaltung/vorher`, Tausch aus `/opt/buchhaltung/bereit`
+  mit `rsync --delete`, Neustart, Warten auf Antwort; startet die neue Version nicht, kommt die vorherige automatisch zurück.
+  Einrichten mit `tools/update/update-einrichten.sh`. Beim Veröffentlichen entsteht `buchhaltung-version.txt`. Eintrag
+  „Update beauftragt“ im Protokoll.
+- PowerShell-Skript `tools/update-server.ps1` für den Windows-PC: `git pull`, Ordner `publish` leeren, `dotnet publish`, als
+  Archiv hochladen und nach `/opt/buchhaltung/bereit` auspacken; bricht bei jedem Fehler ab. `-Einrichten` richtet das Update aus
+  der App am Server ein, `-Jetzt` spielt gleich ein (ohne App). Server und Benutzer aus `BUCHHALTUNG_SERVER`/`BUCHHALTUNG_BENUTZER`.
+- Anleitungen veröffentlichen nach `publish` (statt `veroeffentlicht`); Abschnitt 12 „Update“ neu. `.gitattributes`: Server-Dateien
+  (`*.sh`, `*.service`, `*.timer`, `*.path`) immer mit LF.
 - Installierbare App (PWA): Die Buchhaltung lässt sich über HTTPS (z. B. `https://buchhaltung.TAILNET.ts.net` mit
   `tailscale serve`) auf Android, iPhone/iPad und Windows wie eine App installieren, mit eigenem Symbol und ohne Adressleiste.
   Web-App-Manifest `/app.webmanifest`, Symbole `/app/symbol-180|192|512.png` aus dem Firmenlogo (ohne Logo „B“ in der Farbe des

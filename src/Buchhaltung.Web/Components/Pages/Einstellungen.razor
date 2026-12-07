@@ -3,7 +3,10 @@
 @inject Darstellung Darstellung
 @inject DoubleOutAnbindung Anbindung
 @inject DoubleOutAbholer Abholer
+
 @inject IConfiguration Konfiguration
+@inject ProgrammUpdate Update
+@implements IDisposable
 
 <PageTitle>Einstellungen · Buchhaltung</PageTitle>
 
@@ -226,6 +229,84 @@ else
                 <div class="zeile"><span>Vertraute Geräte</span><span class="gedimmt"><a href="konto#geraete">verwalten</a></span></div>
             </div>
         </section>
+
+        <section class="karte" aria-labelledby="update-titel">
+            <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                <h2 id="update-titel">Programm-Update</h2>
+                @if (!_upd.Eingerichtet)
+                {
+                    <span class="plakette neutral">nicht eingerichtet</span>
+                }
+                else if (_upd.Unterwegs)
+                {
+                    <span class="plakette info">Update läuft</span>
+                }
+                else if (_upd.NeuBereit)
+                {
+                    <span class="plakette warn">neue Version bereit</span>
+                }
+                else
+                {
+                    <span class="plakette ok">aktuell</span>
+                }
+            </div>
+            <div>
+                <div class="zeile"><span>Installiert</span><b class="mono">@ProgrammUpdate.Kurz(_upd.Installiert)</b></div>
+                <div class="zeile">
+                    <span>Bereit am Server</span>
+                    @if (_upd.Bereit is { } b)
+                    {
+                        <span><b class="mono">@ProgrammUpdate.Kurz(b.Version)</b> <span class="gedimmt klein">hochgeladen @Ortszeit.AusUtc(b.DatumUtc).ToString("dd.MM.yyyy HH:mm")</span></span>
+                    }
+                    else
+                    {
+                        <span class="gedimmt">keine</span>
+                    }
+                </div>
+                @if (_upd.Letzter is { } l)
+                {
+                    <div class="zeile">
+                        <span>Letztes Update</span>
+                        <span class="@(l.Fehler ? "minus" : "")">
+                            @(l.BeginnUtc is { } bu ? Ortszeit.AusUtc(bu).ToString("dd.MM.yyyy HH:mm") + ": " : "")@l.Meldung
+                        </span>
+                    </div>
+                }
+            </div>
+            @if (_upd.Eingerichtet)
+            {
+                <div class="knopfreihe">
+                    @if (_bestaetigen)
+                    {
+                        <button class="knopf" type="button" @onclick="UpdateStarten">Ja, jetzt aktualisieren</button>
+                        <button class="knopf-rand" type="button" @onclick="() => _bestaetigen = false">Abbrechen</button>
+                    }
+                    else
+                    {
+                        <button class="knopf-rand" type="button" disabled="@(_upd.Bereit is null || _upd.Unterwegs)" @onclick="() => _bestaetigen = true">Update durchführen</button>
+                    }
+                    <button class="knopf-rand" type="button" @onclick="UpdateNeuLesen">Neu lesen</button>
+                </div>
+                @if (_bestaetigen)
+                {
+                    <p class="gedimmt klein" style="margin:0">Zuerst wird gesichert (Datenbank, Belege, Schlüsselbund), dann das Programm getauscht. Die App ist dabei etwa eine Minute nicht erreichbar und lädt danach neu. Startet die neue Version nicht, kommt die vorherige automatisch zurück.@(_upd.NeuBereit ? "" : " Die bereitliegende Version ist schon installiert.")</p>
+                }
+                @if (_upd.Protokoll is { } prot)
+                {
+                    <details>
+                        <summary class="klein">Protokoll des letzten Updates</summary>
+                        <pre class="protokoll mono">@prot</pre>
+                    </details>
+                }
+            }
+            <p class="gedimmt klein" style="margin:0">
+                Neue Version mit <span class="mono">tools/update-server.ps1</span> am PC bauen und hochladen, dann hier aktualisieren.
+                @if (!_upd.Eingerichtet)
+                {
+                    <span>Einmal einrichten mit <span class="mono">tools/update-server.ps1 -Einrichten</span> (Anleitung Abschnitt 12).</span>
+                }
+            </p>
+        </section>
     </div>
 
     <div class="speicherleiste">
@@ -252,6 +333,9 @@ else
     private string Banderole => (Konfiguration["App:Banderole"] is { Length: > 0 } b ? b : AppSymbol.Banderole).Trim().ToUpperInvariant();
     private Buchhaltung.Data.Entities.DoubleOutImportlauf? _letzter;
     private string? _ok, _testText;
+    private UpdateLage _upd = new(false, ProgrammUpdate.Installiert, null, false, null, null);
+    private bool _bestaetigen;
+    private Timer? _updTakt;
 
     protected override Task OnInitializedAsync() => Laden();
 
@@ -273,7 +357,33 @@ else
         _doTakt = _do.Takt;
         _doAdresse = _do.Adresse;
         _doSchluessel = null;
+        UpdateNeuLesen();
     }
+
+    private void UpdateNeuLesen()
+    {
+        _upd = Update.Lesen();
+        // Während ein Update unterwegs ist, alle 3 Sekunden nachsehen (bis der Dienst neu startet und die Seite neu lädt).
+        if (_upd.Unterwegs) _updTakt ??= new Timer(_ => InvokeAsync(() => { UpdateNeuLesen(); StateHasChanged(); }), null, 3000, 3000);
+        else { _updTakt?.Dispose(); _updTakt = null; }
+    }
+
+    private async Task UpdateStarten()
+    {
+        _ok = null;
+        _bestaetigen = false;
+        var version = _upd.Bereit?.Version;
+        if (!await Versuchen(async () =>
+            {
+                Update.Anstossen(Benutzer);
+                await Mit<EinstellungDienst>(d => d.ProtokollierenAsync(Benutzer, "Programm", "Update beauftragt",
+                    $"{ProgrammUpdate.Installiert} → {version}"));
+            })) return;
+        _ok = "Update beauftragt. Die App ist gleich kurz nicht erreichbar und lädt danach neu.";
+        UpdateNeuLesen();
+    }
+
+    public void Dispose() => _updTakt?.Dispose();
 
     private bool Geaendert => _f is not null && (_f.Nach(_gespeichert) != _gespeichert || _schema != _schemaGespeichert
         || _doArt != _do.Art || _doTakt != _do.Takt || (_doAdresse ?? "") != (_do.Adresse ?? "") || !string.IsNullOrEmpty(_doSchluessel));
