@@ -15,6 +15,8 @@ public sealed class EinstellungDienst(BuchhaltungDb db, TimeProvider zeit)
     public const string Zahlungsziel = "Rechnung.ZahlungszielTage";
     public const string Schlusstext = "Rechnung.Schlusstext";
     public const string Logo = "Firma.Logo";
+    /// <summary>Logo für dunklen Hintergrund, nur für das App-Symbol (helle Schrift/Linien). Optional.</summary>
+    public const string LogoDunkel = "Firma.LogoDunkel";
     public const string DoubleOut = "DoubleOut.Verbindung";
     public const string DoubleOutSchluessel = "DoubleOut.Schluessel";
     public const string E1aZuordnung = "Auswertung.E1aZuordnung";
@@ -82,18 +84,31 @@ public sealed class EinstellungDienst(BuchhaltungDb db, TimeProvider zeit)
     public async Task<Briefkopf> BriefkopfAsync(CancellationToken ct = default) =>
         new(await FirmaAsync(ct), await FarbschemaAsync(ct), (await LogoAsync(ct))?.Inhalt);
 
-    public Task<Bild?> LogoAsync(CancellationToken ct = default) =>
-        db.Bilder.AsNoTracking().SingleOrDefaultAsync(b => b.Schluessel == Logo, ct);
+    /// <summary>Logo nach Schlüssel: <see cref="Logo"/> (Vorgabe) oder <see cref="LogoDunkel"/>.</summary>
+    public Task<Bild?> LogoAsync(CancellationToken ct = default) => LogoAsync(Logo, ct);
+
+    public Task<Bild?> LogoAsync(string schluessel, CancellationToken ct = default)
+    {
+        Pruefen(schluessel);
+        return db.Bilder.AsNoTracking().SingleOrDefaultAsync(b => b.Schluessel == schluessel, ct);
+    }
+
+    private static string Pruefen(string schluessel) =>
+        schluessel is Logo or LogoDunkel ? schluessel : throw new ArgumentOutOfRangeException(nameof(schluessel));
 
     /// <summary>Speichert das (schon aufbereitete) Logo. Das alte wird ersetzt; das Protokoll hält beide Prüfsummen fest.</summary>
-    public async Task LogoSetzenAsync(byte[] inhalt, string typ, string von, CancellationToken ct = default)
+    public Task LogoSetzenAsync(byte[] inhalt, string typ, string von, CancellationToken ct = default) =>
+        LogoSetzenAsync(Logo, inhalt, typ, von, ct);
+
+    public async Task LogoSetzenAsync(string schluessel, byte[] inhalt, string typ, string von, CancellationToken ct = default)
     {
-        var b = await db.Bilder.SingleOrDefaultAsync(x => x.Schluessel == Logo, ct);
+        Pruefen(schluessel);
+        var b = await db.Bilder.SingleOrDefaultAsync(x => x.Schluessel == schluessel, ct);
         var summe = Belegablage.Pruefsumme(inhalt);
         if (b?.Pruefsumme == summe) return;
-        Protokoll.Schreiben(db, zeit, von, "Einstellung", Logo, b is null ? "Logo hochgeladen" : "Logo ersetzt",
+        Protokoll.Schreiben(db, zeit, von, "Einstellung", schluessel, b is null ? "Logo hochgeladen" : "Logo ersetzt",
             $"{b?.Pruefsumme ?? "(keins)"} → {summe}, {inhalt.Length / 1024} KB");
-        if (b is null) db.Bilder.Add(b = new Bild { Schluessel = Logo });
+        if (b is null) db.Bilder.Add(b = new Bild { Schluessel = schluessel });
         b.Inhalt = inhalt;
         b.Typ = typ;
         b.Pruefsumme = summe;
@@ -101,11 +116,14 @@ public sealed class EinstellungDienst(BuchhaltungDb db, TimeProvider zeit)
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task LogoEntfernenAsync(string von, CancellationToken ct = default)
+    public Task LogoEntfernenAsync(string von, CancellationToken ct = default) => LogoEntfernenAsync(Logo, von, ct);
+
+    public async Task LogoEntfernenAsync(string schluessel, string von, CancellationToken ct = default)
     {
-        var b = await db.Bilder.SingleOrDefaultAsync(x => x.Schluessel == Logo, ct);
+        Pruefen(schluessel);
+        var b = await db.Bilder.SingleOrDefaultAsync(x => x.Schluessel == schluessel, ct);
         if (b is null) return;
-        Protokoll.Schreiben(db, zeit, von, "Einstellung", Logo, "Logo entfernt", b.Pruefsumme);
+        Protokoll.Schreiben(db, zeit, von, "Einstellung", schluessel, "Logo entfernt", b.Pruefsumme);
         db.Bilder.Remove(b);
         await db.SaveChangesAsync(ct);
     }

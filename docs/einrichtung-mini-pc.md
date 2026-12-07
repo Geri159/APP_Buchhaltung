@@ -309,8 +309,11 @@ Die Buchhaltung lässt sich wie eine App installieren: eigenes Symbol am Startbi
 Adressleiste. Voraussetzung ist HTTPS, also die Adresse `https://buchhaltung.TAILNET.ts.net` aus Schritt 8 (Variante A) bzw. die
 eigene Adresse bei Variante B. Über `http://VM-IP:5900` geht es nicht. Auf jedem Gerät muss Tailscale verbunden sein.
 
-Das Symbol entsteht aus dem Logo unter **Einstellungen** (weiße Fläche, Logo in der Mitte). Ohne Logo ist es ein „B“ in der Farbe
-des Farbschemas. Deshalb zuerst Logo und Farbschema eintragen, dann installieren. Ein späteres neues Logo übernimmt der Browser beim
+Das Symbol zeigt oben das Firmenzeichen und darunter eine Banderole „BUCHHALTUNG“ in der Farbe des Farbschemas, damit spätere
+Firmen-Apps gleich aussehen und sich nur im Text der Banderole unterscheiden (Text änderbar mit `App__Banderole=…` in der
+Umgebungsdatei). Das Zeichen kommt aus **Einstellungen → App-Symbol** („Logo für dunklen Hintergrund“, helle Fassung, dunkle
+Fläche); ohne dieses das Firmenlogo auf weißer Fläche, ohne beide ein „B“. Deshalb zuerst Logo und Farbschema eintragen, dann
+installieren. Ein späteres neues Logo übernimmt der Browser beim
 nächsten Abgleich von selbst (kann einige Tage dauern); sofort geht es mit Deinstallieren und neu Installieren.
 
 | Gerät | So geht es |

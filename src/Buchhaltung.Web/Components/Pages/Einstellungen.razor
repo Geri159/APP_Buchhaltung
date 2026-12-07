@@ -3,6 +3,7 @@
 @inject Darstellung Darstellung
 @inject DoubleOutAnbindung Anbindung
 @inject DoubleOutAbholer Abholer
+@inject IConfiguration Konfiguration
 
 <PageTitle>Einstellungen · Buchhaltung</PageTitle>
 
@@ -97,6 +98,28 @@ else
                 </div>
             </div>
             <p class="gedimmt klein" style="margin:0">Wird im Kopf der App und auf Rechnungen und Stundennachweisen verwendet. Ohne Logo erscheint ein „B“ in der Akzentfarbe.</p>
+        </section>
+
+        <section class="karte" aria-labelledby="symbol-titel">
+            <h2 id="symbol-titel">App-Symbol</h2>
+            <div class="logo-zeile">
+                <div class="logo-vorschau symbol-vorschau" aria-label="Vorschau des App-Symbols" role="img">
+                    <img src="app/symbol-192.png?v=@_symbolStand" alt="App-Symbol" />
+                </div>
+                <div class="logo-ablage @(_ziehenDunkel ? "ziehen" : "")" @ondragenter="() => _ziehenDunkel = true" @ondragleave="() => _ziehenDunkel = false" @ondrop="() => _ziehenDunkel = false">
+                    <InputFile OnChange="LogoDunkelGewaehlt" accept="image/png,image/jpeg" aria-label="Logo für dunklen Hintergrund wählen" />
+                    <b>Logo für dunklen Hintergrund (optional)</b>
+                    <span class="gedimmt klein">Helle Fassung des Logos, PNG oder JPG mit durchsichtigem Hintergrund, am besten quadratisch. Wird sofort gespeichert.</span>
+                    <div class="knopfreihe">
+                        <span class="knopf-rand" aria-hidden="true">Datei wählen</span>
+                        @if (_hatLogoDunkel)
+                        {
+                            <button class="knopf-rand" type="button" @onclick="LogoDunkelEntfernen">Entfernen</button>
+                        }
+                    </div>
+                </div>
+            </div>
+            <p class="gedimmt klein" style="margin:0">Symbol der installierten App am Handy und PC: oben das Logo, darunter die Banderole „@Banderole“ in der Akzentfarbe. Ohne Logo für dunklen Hintergrund steht das Firmenlogo auf Weiß, ohne beide ein „B“. Ein neues Symbol übernimmt die installierte App beim nächsten Abgleich des Browsers.</p>
         </section>
 
         <section class="karte" aria-labelledby="farbe-titel">
@@ -223,7 +246,10 @@ else
     private DoubleOutArt _doArt;
     private DoubleOutTakt _doTakt;
     private string? _doAdresse, _doSchluessel;
-    private bool _hatSchluessel, _ziehen, _testet, _testOk, _abholen;
+    private bool _hatSchluessel, _ziehen, _testet, _testOk, _abholen, _hatLogoDunkel, _ziehenDunkel;
+    // Ändert die Adresse der Symbol-Vorschau nach jeder Änderung, damit der Browser sie neu lädt.
+    private long _symbolStand = DateTime.UtcNow.Ticks;
+    private string Banderole => (Konfiguration["App:Banderole"] is { Length: > 0 } b ? b : AppSymbol.Banderole).Trim().ToUpperInvariant();
     private Buchhaltung.Data.Entities.DoubleOutImportlauf? _letzter;
     private string? _ok, _testText;
 
@@ -237,7 +263,9 @@ else
             _schemaGespeichert = await d.FarbschemaAsync();
             _do = await d.DoubleOutAsync();
             _hatSchluessel = !string.IsNullOrEmpty(await d.LesenAsync(EinstellungDienst.DoubleOutSchluessel));
+            _hatLogoDunkel = await d.LogoAsync(EinstellungDienst.LogoDunkel) is not null;
         });
+        _symbolStand++;
         _letzter = await Mit<DoubleOutAbgleichDienst, Buchhaltung.Data.Entities.DoubleOutImportlauf?>(d => d.LetzterLaufAsync());
         _f = Felder.Aus(_gespeichert);
         _schema = _schemaGespeichert;
@@ -332,7 +360,38 @@ else
                 await Mit<EinstellungDienst>(d => d.LogoSetzenAsync(png, "image/png", Benutzer));
                 Darstellung.LogoSetzen(Buchhaltung.Data.Dienste.Belegablage.Pruefsumme(png));
             })) return;
+        _symbolStand++;
         _ok = "Logo gespeichert.";
+    }
+
+    private async Task LogoDunkelGewaehlt(InputFileChangeEventArgs e)
+    {
+        _ok = null;
+        _ziehenDunkel = false;
+        if (e.File.Size > Logobild.HoechstGroesse)
+        {
+            Fehler = "Das Logo darf höchstens 2 MB groß sein.";
+            return;
+        }
+        if (!await Versuchen(async () =>
+            {
+                using var puffer = new MemoryStream();
+                await e.File.OpenReadStream(Logobild.HoechstGroesse).CopyToAsync(puffer);
+                var png = Logobild.Aufbereiten(puffer.ToArray());
+                await Mit<EinstellungDienst>(d => d.LogoSetzenAsync(EinstellungDienst.LogoDunkel, png, "image/png", Benutzer));
+            })) return;
+        _hatLogoDunkel = true;
+        _symbolStand++;
+        _ok = "Logo für das App-Symbol gespeichert.";
+    }
+
+    private async Task LogoDunkelEntfernen()
+    {
+        _ok = null;
+        if (!await Versuchen(() => Mit<EinstellungDienst>(d => d.LogoEntfernenAsync(EinstellungDienst.LogoDunkel, Benutzer)))) return;
+        _hatLogoDunkel = false;
+        _symbolStand++;
+        _ok = "Logo für das App-Symbol entfernt.";
     }
 
     private async Task LogoEntfernen()
@@ -340,6 +399,7 @@ else
         _ok = null;
         if (!await Versuchen(() => Mit<EinstellungDienst>(d => d.LogoEntfernenAsync(Benutzer)))) return;
         Darstellung.LogoSetzen(null);
+        _symbolStand++;
         _ok = "Logo entfernt.";
     }
 

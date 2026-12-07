@@ -54,6 +54,20 @@ public sealed class EinstellungTests : IDisposable
     }
 
     [Fact]
+    public async Task Logo_fuer_dunklen_Hintergrund_ist_getrennt_vom_Firmenlogo()
+    {
+        await _e.LogoSetzenAsync([1, 2, 3], "image/png", "Geri");
+        await _e.LogoSetzenAsync(EinstellungDienst.LogoDunkel, [7, 8], "image/png", "Geri");
+        Assert.Equal(new byte[] { 1, 2, 3 }, (await _e.BriefkopfAsync()).Logo);
+        Assert.Equal(new byte[] { 7, 8 }, (await _e.LogoAsync(EinstellungDienst.LogoDunkel))!.Inhalt);
+        await _e.LogoEntfernenAsync(EinstellungDienst.LogoDunkel, "Geri");
+        Assert.Null(await _e.LogoAsync(EinstellungDienst.LogoDunkel));
+        Assert.NotNull(await _e.LogoAsync());
+        Assert.Equal(2, await _db.Protokoll.CountAsync(p => p.Schluessel == EinstellungDienst.LogoDunkel));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _e.LogoAsync("Firma.Angaben"));
+    }
+
+    [Fact]
     public async Task Geheimer_Wert_landet_nicht_im_Protokoll()
     {
         await _e.SetzenAsync(EinstellungDienst.DoubleOutSchluessel, "verschluesselt-xyz", "Geri", geheim: true);

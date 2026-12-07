@@ -5,6 +5,11 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 
 ## [Unveröffentlicht]
 ### Neu
+- App-Symbol mit Banderole: oben das Firmenzeichen, darunter quer eine Banderole in der Akzentfarbe mit dem Namen der App
+  („BUCHHALTUNG“, für spätere Firmen-Apps über `App__Banderole` austauschbar). Text bleibt auch im runden Android-Zuschnitt ganz
+  sichtbar und wird bei langen Namen kleiner. Neu unter Einstellungen die Karte „App-Symbol“ mit Vorschau und Upload „Logo für
+  dunklen Hintergrund“ (Bild `Firma.LogoDunkel`, im Protokoll; dann dunkle Fläche). Ohne dieses Logo: Firmenlogo auf Weiß,
+  ohne beide ein „B“ auf dunkler Fläche.
 - Installierbare App (PWA): Die Buchhaltung lässt sich über HTTPS (z. B. `https://buchhaltung.TAILNET.ts.net` mit
   `tailscale serve`) auf Android, iPhone/iPad und Windows wie eine App installieren, mit eigenem Symbol und ohne Adressleiste.
   Web-App-Manifest `/app.webmanifest`, Symbole `/app/symbol-180|192|512.png` aus dem Firmenlogo (ohne Logo „B“ in der Farbe des
