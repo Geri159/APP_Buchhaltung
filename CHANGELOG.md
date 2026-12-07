@@ -5,6 +5,13 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 
 ## [Unveröffentlicht]
 ### Neu
+- Installierbare App (PWA): Die Buchhaltung lässt sich über HTTPS (z. B. `https://buchhaltung.TAILNET.ts.net` mit
+  `tailscale serve`) auf Android, iPhone/iPad und Windows wie eine App installieren, mit eigenem Symbol und ohne Adressleiste.
+  Web-App-Manifest `/app.webmanifest`, Symbole `/app/symbol-180|192|512.png` aus dem Firmenlogo (ohne Logo „B“ in der Farbe des
+  Farbschemas), beide ohne Anmeldung abrufbar (nur Firmenname und Logo). Service Worker `sw.js` speichert nur die Seite
+  „Keine Verbindung“ (`offline.html`); Seiten, Zahlen und PDFs werden nie am Gerät gespeichert, offline wird nichts gebucht.
+  Anleitung `docs/einrichtung-mini-pc.md`: Abschnitt „App installieren“, Test für HTTPS hinter `tailscale serve`.
+- Fälschungsschutz-Cookie über HTTPS jetzt ebenfalls `Secure` (wie das Anmelde-Cookie).
 - Wiederkehrende Anteile (Strom, Internet, Server …): neue Seite `/ausgaben/anteile` mit Vorlagen (Bezeichnung, Kategorie mit
   E1a-Kennzahl, Prozent der Gesamtkosten oder fixer Betrag, Intervall monatlich bis jährlich oder alle N Monate, erste Fälligkeit,
   optionales Ende, Zahlungsweg, Begründung). Fällige Anteile werden vorgeschlagen (gelber Kreis an der Ausgaben-Kachel, Hinweis auf
