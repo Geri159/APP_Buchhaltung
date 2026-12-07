@@ -35,6 +35,8 @@
     </div>
 }
 
+<PostfachKarte @ref="_postfach" Erfassen="AusPostfach" Geaendert="NachgereichtAusPostfach" />
+
 @if (Fehler is not null)
 {
     <div class="fehlerbox" role="alert" style="margin-bottom:16px">@Fehler</div>
@@ -189,7 +191,7 @@
                     <span class="datei-symbol" aria-hidden="true">@(_belegArt?.Kurz == "PDF" ? "PDF" : "BILD")</span>
                     <div style="min-width:0">
                         <div style="font-weight:600;overflow-wrap:anywhere">@nb.Dateiname</div>
-                        <div class="gedimmt klein">@Groesse(nb.Inhalt.Length) · bereit, wird mit „Buchen“ abgelegt</div>
+                        <div class="gedimmt klein">@Groesse(nb.Inhalt.Length) · @(_postfachAnhang is null ? "bereit" : "aus dem Postfach"), wird mit „Buchen“ abgelegt</div>
                         <div class="mono gedimmt" style="overflow-wrap:anywhere">SHA-256 @_belegSumme[..6]…@_belegSumme[^6..]</div>
                     </div>
                 }
@@ -276,6 +278,9 @@
 
     // Formular
     private NeuerBeleg? _beleg;
+    private PostfachKarte? _postfach;
+    /// <summary>Beleg kommt aus dem Postfach: gebucht wird dann über den Postfach-Dienst (Anhang wird als verwendet markiert).</summary>
+    private int? _postfachAnhang;
     private Buchhaltung.Engine.Ea.Belegdatei.Art? _belegArt;
     private string _belegSumme = "";
     private Ausgabebuchung? _doppelt;
@@ -351,6 +356,7 @@
     {
         _gewaehlt = null;
         _beleg = null;
+        _postfachAnhang = null;
         _belegArt = null;
         _doppelt = null;
         _text = _betrag = _notiz = null;
@@ -389,10 +395,34 @@
         _ok = null;
         if (await DateiLesen(e) is not { } neu) return;
         _beleg = neu;
+        _postfachAnhang = null;
         _belegArt = Buchhaltung.Engine.Ea.Belegdatei.Erkennen(neu.Inhalt);
         _belegSumme = Buchhaltung.Data.Dienste.Belegablage.Pruefsumme(neu.Inhalt);
         _doppelt = await Mit<AusgabenDienst, Ausgabebuchung?>(d => d.GleicherBelegAsync(neu.Inhalt));
         if (string.IsNullOrWhiteSpace(_text)) _text = Path.GetFileNameWithoutExtension(neu.Dateiname).Replace('_', ' ').Replace('-', ' ');
+    }
+
+    /// <summary>Anhang aus dem Postfach ins Formular übernehmen (Text aus dem Dateinamen, Doppelte erkennen wie beim Hochladen).</summary>
+    private async Task AusPostfach(Postfachanhang a)
+    {
+        _ok = null;
+        if (!await Versuchen(async () =>
+            {
+                var (inhalt, _) = await Mit<PostfachDienst, (byte[], Postfachanhang)>(d => d.AnhangLesenAsync(a.Id));
+                Neu();
+                _beleg = new NeuerBeleg(a.Dateiname, inhalt);
+                _postfachAnhang = a.Id;
+                _belegArt = Buchhaltung.Engine.Ea.Belegdatei.Erkennen(inhalt);
+                _belegSumme = a.Pruefsumme;
+                _doppelt = await Mit<AusgabenDienst, Ausgabebuchung?>(d => d.GleicherBelegAsync(inhalt));
+                _text = Path.GetFileNameWithoutExtension(a.Dateiname).Replace('_', ' ').Replace('-', ' ');
+            })) return;
+    }
+
+    private async Task NachgereichtAusPostfach(string text)
+    {
+        await Laden();
+        _ok = text;
     }
 
     private async Task Buchen()
@@ -415,7 +445,11 @@
         _bucht = true;
         try
         {
-            if (!await Versuchen(() => Mit<AusgabenDienst>(d => d.BuchenAsync(neu, Benutzer)))) return;
+            var anhang = _postfachAnhang;
+            if (!await Versuchen(() => anhang is { } aid
+                    ? Mit<PostfachDienst>(d => d.AlsAusgabeBuchenAsync(aid, neu with { Beleg = null }, Benutzer))
+                    : Mit<AusgabenDienst>(d => d.BuchenAsync(neu, Benutzer)))) return;
+            if (anhang is not null && _postfach is not null) await _postfach.LadenAsync();
         }
         finally
         {

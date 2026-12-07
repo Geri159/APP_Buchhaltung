@@ -1007,6 +1007,124 @@ namespace Buchhaltung.Data.Migrations
                     b.ToTable("Lagerbewegungen", (string)null);
                 });
 
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Postfachanhang", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AusgabeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Datei")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<string>("Dateiname")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<long>("Groesse")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("PostfachmailId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Pruefsumme")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("Typ")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AusgabeId");
+
+                    b.HasIndex("Datei")
+                        .IsUnique();
+
+                    b.HasIndex("PostfachmailId");
+
+                    b.HasIndex("Pruefsumme");
+
+                    b.ToTable("Postfachanhaenge", (string)null);
+                });
+
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Postfachmail", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AndereAnhaenge")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("Auszug")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("Betreff")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<DateTime>("EingangUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("EingelesenAmUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("ErledigtAmUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ErledigtVon")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("MessageId")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<string>("Notiz")
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<string>("Stand")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Von")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("varchar(254)");
+
+                    b.Property<string>("VonName")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MessageId")
+                        .IsUnique();
+
+                    b.HasIndex("Stand", "EingangUtc");
+
+                    b.ToTable("Postfach", (string)null);
+                });
+
             modelBuilder.Entity("Buchhaltung.Data.Entities.Protokolleintrag", b =>
                 {
                     b.Property<long>("Id")
@@ -1125,6 +1243,62 @@ namespace Buchhaltung.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Rechnungen", (string)null);
+                });
+
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Rechnungsversand", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("An")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("varchar(254)");
+
+                    b.Property<string>("Betreff")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<string>("Fehler")
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)");
+
+                    b.Property<bool>("Ok")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("PdfPruefsumme")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("RechnungId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(5000)
+                        .HasColumnType("varchar(5000)");
+
+                    b.Property<string>("UmgeleitetAn")
+                        .HasMaxLength(254)
+                        .HasColumnType("varchar(254)");
+
+                    b.Property<string>("Von")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime>("ZeitUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RechnungId");
+
+                    b.ToTable("Rechnungsversand", (string)null);
                 });
 
             modelBuilder.Entity("Buchhaltung.Data.Entities.Rechnungszahlung", b =>
@@ -1456,6 +1630,20 @@ namespace Buchhaltung.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Postfachanhang", b =>
+                {
+                    b.HasOne("Buchhaltung.Data.Entities.Ausgabebuchung", null)
+                        .WithMany()
+                        .HasForeignKey("AusgabeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Buchhaltung.Data.Entities.Postfachmail", null)
+                        .WithMany("Anhaenge")
+                        .HasForeignKey("PostfachmailId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Buchhaltung.Data.Entities.Rechnung", b =>
                 {
                     b.HasOne("Buchhaltung.Data.Entities.Rechnung", null)
@@ -1466,6 +1654,15 @@ namespace Buchhaltung.Data.Migrations
                     b.HasOne("Buchhaltung.Data.Entities.Kunde", null)
                         .WithMany()
                         .HasForeignKey("KundeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Rechnungsversand", b =>
+                {
+                    b.HasOne("Buchhaltung.Data.Entities.Rechnung", null)
+                        .WithMany()
+                        .HasForeignKey("RechnungId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -1541,6 +1738,11 @@ namespace Buchhaltung.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Postfachmail", b =>
+                {
+                    b.Navigation("Anhaenge");
                 });
 
             modelBuilder.Entity("Buchhaltung.Data.Entities.Rechnung", b =>

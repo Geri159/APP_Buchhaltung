@@ -41,6 +41,22 @@ public static class Endpunkte
             }
         });
 
+        // Anhang aus dem Postfach ansehen (noch nicht gebucht). Gleiche Schutzregeln wie bei den Belegen.
+        app.MapGet("/postfach/anhang/{id:int}", async (int id, bool? herunterladen, PostfachDienst postfach, HttpContext http, CancellationToken ct) =>
+        {
+            try
+            {
+                var (inhalt, anhang) = await postfach.AnhangLesenAsync(id, ct);
+                http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                http.Response.Headers.ContentSecurityPolicy = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; object-src 'self'";
+                return herunterladen == true ? Results.File(inhalt, anhang.Typ, anhang.Dateiname) : Results.File(inhalt, anhang.Typ);
+            }
+            catch (InvalidOperationException e)
+            {
+                return Results.Problem(e.Message, statusCode: StatusCodes.Status409Conflict);
+            }
+        });
+
         // Schrift Inter aus dem Programm (dieselbe wie im PDF), damit die Rechnungsvorschau genau wie das PDF umbricht und aussieht.
         app.MapGet("/schriften/{name}", (string name, HttpContext http) =>
         {

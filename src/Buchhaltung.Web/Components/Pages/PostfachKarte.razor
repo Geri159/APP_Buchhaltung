@@ -1,0 +1,139 @@
+@inherits Seite
+@inject PostfachAbruf Abruf
+
+@* Postfach der Buchhaltung (wie der Posteingang in DoubleOut): neue Mails mit PDF/Bild-Anhängen. Gebucht wird nur auf Knopfdruck. *@
+
+@if (_neu is null || (_neu.Count == 0 && !_alle))
+{
+    return;
+}
+<section class="karte postfach" aria-labelledby="postfach-titel">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+        <h2 id="postfach-titel">Postfach @(_neu.Count == 0 ? "" : $"· {(_neu.Count == 1 ? "1 neue Mail" : $"{_neu.Count} neue Mails")}")</h2>
+        <div class="knopfreihe">
+            <button class="chip @(_alle ? "an" : "")" type="button" @onclick="Umschalten">@(_alle ? "Nur neue" : "Erledigte anzeigen")</button>
+            <button class="knopf-rand knopf-klein" type="button" disabled="@_holt" @onclick="Abrufen">@(_holt ? "Ruft ab …" : "Jetzt abrufen")</button>
+        </div>
+    </div>
+    @if (Fehler is not null) { <div class="fehlerbox" role="alert">@Fehler</div> }
+    @if (Abruf.LetzterFehler is { } af) { <div class="hinweis warn">Letzter Abruf fehlgeschlagen: @af</div> }
+    @foreach (var m in Angezeigt)
+    {
+        <div class="pf-mail @(m.Stand == Postfachstand.Neu ? "" : "leise")">
+            <div class="pf-kopf">
+                <div style="min-width:0">
+                    <b>@m.Betreff</b>
+                    <div class="gedimmt klein">@(m.VonName is { Length: > 0 } n ? $"{n} · " : "")@m.Von · @Ortszeit.AusUtc(m.EingangUtc).ToString("dd.MM.yyyy HH:mm")</div>
+                    @if (m.Auszug is { } auszug) { <div class="gedimmt klein pf-auszug">„@auszug“</div> }
+                    @if (m.AndereAnhaenge is { } aa) { <div class="gedimmt klein">Weitere Anhänge (kein Beleg): @aa</div> }
+                </div>
+                <div class="knopfreihe" style="flex:none">
+                    @if (m.Stand == Postfachstand.Neu)
+                    {
+                        <button class="knopf-rand knopf-klein" type="button" @onclick="() => Stand(m.Id, Postfachstand.Erledigt)">Erledigt</button>
+                        <button class="link-knopf" type="button" @onclick="() => Stand(m.Id, Postfachstand.Ignoriert)">Ignorieren</button>
+                    }
+                    else
+                    {
+                        <span class="plakette @(m.Stand == Postfachstand.Erledigt ? "ok" : "neutral")">@(m.Stand == Postfachstand.Erledigt ? "erledigt" : "ignoriert")@(m.Notiz is { } no ? $" · {no}" : "")</span>
+                        <button class="link-knopf" type="button" @onclick="() => Stand(m.Id, Postfachstand.Neu)">zurück</button>
+                    }
+                </div>
+            </div>
+            @if (m.Anhaenge.Count == 0 && m.Stand == Postfachstand.Neu)
+            {
+                <div class="gedimmt klein">Kein PDF oder Bild im Anhang. Ist die Rechnung nur verlinkt, herunterladen und rechts als Beleg wählen.</div>
+            }
+            @foreach (var a in m.Anhaenge)
+            {
+                <div class="pf-anhang">
+                    <span class="datei-symbol" aria-hidden="true">@(a.Typ == "application/pdf" ? "PDF" : "BILD")</span>
+                    <div style="min-width:0;flex:1">
+                        <a href="postfach/anhang/@a.Id" target="_blank" rel="noopener" style="overflow-wrap:anywhere">@a.Dateiname</a>
+                        <div class="gedimmt klein">@(a.Groesse < 1024 * 1024 ? $"{Math.Max(1, a.Groesse / 1024)} KB" : $"{a.Groesse / 1024d / 1024d:0.0} MB".Replace('.', ','))</div>
+                    </div>
+                    @if (a.AusgabeId is not null)
+                    {
+                        <span class="plakette ok">verwendet · Ausgabe @a.AusgabeId</span>
+                    }
+                    else if (m.Stand == Postfachstand.Neu)
+                    {
+                        <div class="knopfreihe">
+                            <button class="knopf knopf-klein" type="button" @onclick="() => Erfassen.InvokeAsync(a)">Als Ausgabe erfassen</button>
+                            @if (_ohneBeleg.Count > 0)
+                            {
+                                <select class="eingabe eingabe-klein" aria-label="Als Beleg zu einer Ausgabe ohne Beleg" value="" @onchange="e => Nachreichen(a, e)">
+                                    <option value="">Beleg zu Ausgabe …</option>
+                                    @foreach (var o in _ohneBeleg)
+                                    {
+                                        <option value="@o.Id">@o.Bezahlt.ToString("dd.MM.yy") · @o.Text · @Eingabe.Betrag(o.Betrag) €</option>
+                                    }
+                                </select>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+    @if (!Angezeigt.Any()) { <p class="gedimmt klein" style="margin:0">Nichts hier.</p> }
+    <p class="gedimmt klein" style="margin:0">Mails an das Postfach der Buchhaltung, alle 5 Minuten abgerufen. Das Postfach wird nur gelesen. PDFs und Bilder liegen mit Prüfsumme in der Belegablage; gebucht wird erst mit „Buchen“ bzw. beim Zuordnen zu einer Ausgabe ohne Beleg.</p>
+</section>
+
+@code {
+    /// <summary>Anhang ins Formular „Ausgabe erfassen“ übernehmen.</summary>
+    [Parameter] public EventCallback<Postfachanhang> Erfassen { get; set; }
+    /// <summary>Nach dem Nachreichen eines Belegs (Liste der Ausgaben neu laden).</summary>
+    [Parameter] public EventCallback<string> Geaendert { get; set; }
+
+    private List<Postfachmail>? _neu;
+    private List<Postfachmail> _erledigt = [];
+    private List<AusgabeOhneBeleg> _ohneBeleg = [];
+    private bool _alle, _holt;
+
+    private IEnumerable<Postfachmail> Angezeigt => _alle ? _neu!.Concat(_erledigt).OrderByDescending(m => m.EingangUtc) : _neu!;
+
+    protected override Task OnInitializedAsync() => LadenAsync();
+
+    public async Task LadenAsync()
+    {
+        _neu = await Mit<PostfachDienst, List<Postfachmail>>(d => d.ListeAsync(Postfachstand.Neu));
+        _erledigt = _alle
+            ? [.. await Mit<PostfachDienst, List<Postfachmail>>(d => d.ListeAsync(Postfachstand.Erledigt)),
+               .. await Mit<PostfachDienst, List<Postfachmail>>(d => d.ListeAsync(Postfachstand.Ignoriert))]
+            : [];
+        _ohneBeleg = _neu.Count > 0 ? await Mit<PostfachDienst, List<AusgabeOhneBeleg>>(d => d.AusgabenOhneBelegAsync()) : [];
+        StateHasChanged();
+    }
+
+    private async Task Umschalten()
+    {
+        _alle = !_alle;
+        await LadenAsync();
+    }
+
+    private async Task Abrufen()
+    {
+        _holt = true;
+        try
+        {
+            await Abruf.AbrufenAsync();
+            await LadenAsync();
+        }
+        finally { _holt = false; }
+    }
+
+    private async Task Stand(int id, Postfachstand stand)
+    {
+        if (await Versuchen(() => Mit<PostfachDienst>(d => d.StandSetzenAsync(id, stand, Benutzer)))) await LadenAsync();
+    }
+
+    private async Task Nachreichen(Postfachanhang a, ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out var ausgabeId)) return;
+        var o = _ohneBeleg.FirstOrDefault(x => x.Id == ausgabeId);
+        if (!await Versuchen(() => Mit<PostfachDienst>(d => d.BelegNachreichenAsync(a.Id, ausgabeId, Benutzer)))) return;
+        await LadenAsync();
+        await Geaendert.InvokeAsync($"{a.Dateiname} als Beleg zu „{o?.Text}“ nachgereicht.");
+    }
+}

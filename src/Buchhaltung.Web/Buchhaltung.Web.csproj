@@ -8,6 +8,7 @@
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="QRCoder" />
+    <PackageReference Include="MailKit" />
   </ItemGroup>
   <ItemGroup>
     <!-- Schrift Inter für die PDFs (SIL Open Font License, siehe Schriften/OFL.txt). -->

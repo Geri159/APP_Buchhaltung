@@ -192,6 +192,18 @@ einrichten). Danach beide Zeilen wieder löschen und neu starten, sonst wird bei
   Betrag, Intervall, erste Fälligkeit, Begründung). Fällige Anteile zeigt ein gelber Kreis an der Ausgaben-Kachel; gebucht wird
   erst mit „Als Ausgabe buchen“.
 
+- **Einstellungen → E-Mail:** Postfach der Buchhaltung (z. B. `buchhaltung@double-out.at`) eintragen: SMTP-Server und Port
+  (easyname: Server aus dem Kundenmenü, 465 = SSL/TLS), Benutzer, Passwort, Absender. Das Passwort wird wie der DoubleOut-Schlüssel
+  verschlüsselt. Leere Felder nimmt die App aus der Umgebungsdatei (`Mail__Host`, `Mail__Port`, `Mail__Benutzer`, `Mail__Passwort`,
+  `Mail__Absender`, `Mail__AbsenderName`, `Mail__Umleiten`, `Mail__Echt`, `Mail__Abruf`, `Mail__ImapHost`, `Mail__ImapPort`,
+  `Mail__ImapOrdner`). Gesendet wird nur mit **Umleiten an** (Testbetrieb: alles an diese Adresse) oder mit dem Haken
+  **An echte Empfänger senden**. Aus einer Test-Datenbank (Name enthält „test“, z. B. `buchhaltung_test`) geht nie etwas an Kunden.
+  Mit „Test-Mail senden“ prüfen. Danach unter Rechnungen bei einer ausgestellten Rechnung „Per E-Mail senden …“.
+- **Postfach abrufen:** Haken „Postfach alle 5 Minuten abrufen“ setzen (IMAP, Port 993, Server leer = wie SMTP). Das Postfach wird
+  nur gelesen, wie der Posteingang in DoubleOut. Neue Mails der letzten 30 Tage erscheinen unter **Ausgaben → Postfach**; PDFs und
+  Bilder daraus lassen sich als Ausgabe buchen oder als Beleg zu einer Ausgabe ohne Beleg nachreichen. Mails von der eigenen Adresse
+  werden ignoriert. Die Anhänge liegen in der Belegablage unter `postfach/`.
+
 - Ausgestellte Rechnungen sind endgültig (Nummer, PDF in der Belegablage). Zum Testen also ruhig ausprobieren, aber auf dem
   Test-VPS keine echten Rechnungen ausstellen.
 
