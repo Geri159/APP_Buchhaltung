@@ -88,8 +88,8 @@ mindestens 12 Zeichen haben. Nach der ersten Anmeldung die Zeile `Erstbenutzer__
 Am PC im Repository (braucht das .NET 10 SDK):
 
 ```bash
-dotnet publish src/Buchhaltung.Web -c Release -o veroeffentlicht
-scp -r veroeffentlicht/* BENUTZER@SERVER:/tmp/buchhaltung-neu/
+dotnet publish src/Buchhaltung.Web -c Release -o publish
+scp -r publish/* BENUTZER@SERVER:/tmp/buchhaltung-neu/
 ```
 
 Am Server:
@@ -101,7 +101,7 @@ sudo chown -R root:root /opt/buchhaltung/app
 
 Das Paket ist etwa 20 MB groß. Es enthält von SkiaSharp (für die PDFs) nur die Linux-x64-Bibliothek; die Dateien für Windows,
 Mac und ARM lässt das Projekt beim Veröffentlichen weg (wie bei DoubleOut). Für einen Server mit ARM-Prozessor:
-`-p:BuchhaltungZielplattform=linux-arm64`. Vor dem Hochladen den alten Ordner `veroeffentlicht` am PC löschen, sonst bleiben
+`-p:BuchhaltungZielplattform=linux-arm64`. Vor dem Hochladen den alten Ordner `publish` am PC löschen, sonst bleiben
 Dateien eines früheren Veröffentlichens liegen. `rsync --delete` räumt am Server übrige Dateien weg.
 
 Auf dem knappen Test-VPS nicht am Server bauen: Das Bauen braucht mehr Speicher als der Betrieb.
@@ -217,27 +217,30 @@ Test-VPS liegen nur Testdaten.
 
 ## 11. Update
 
+Wie am Mini-PC: neue Version mit `tools\update-server.ps1` hochladen und in der App unter Einstellungen > Programm-Update
+einspielen. Einrichten und Ablauf: [einrichtung-mini-pc.md](einrichtung-mini-pc.md), Abschnitt 12.
+
+Am Test-VPS heißt die Datenbank `buchhaltung_test`. Damit die Sicherung vor dem Update die richtige Datenbank nimmt, einmal:
+
 ```bash
-# am PC: Schritt 5 (publish + scp)
-sudo systemctl stop buchhaltung
-sudo rsync -a --delete /tmp/buchhaltung-neu/ /opt/buchhaltung/app/
-sudo systemctl start buchhaltung
-journalctl -u buchhaltung -n 30 --no-pager
+echo DATENBANK=buchhaltung_test | sudo tee /etc/buchhaltung/sicherung.env
+```
+```bash
+sudo chmod 600 /etc/buchhaltung/sicherung.env
 ```
 
-Neue Migrationen spielt die App beim Start selbst ein. Vorher sichern: `sudo systemctl start buchhaltung-sicherung` (sobald die
-Sicherung eingerichtet ist).
+Den täglichen Sicherungs-Timer am VPS nicht einschalten (nur Testdaten); `-Einrichten` schaltet ihn auch nicht ein.
 
 ## 12. Vom Test-VPS wieder entfernen
 
 Wenn der eigene Server läuft und der Test vorbei ist:
 
 ```bash
-sudo systemctl disable --now buchhaltung
-sudo rm /etc/systemd/system/buchhaltung.service
+sudo systemctl disable --now buchhaltung buchhaltung-update.path
+sudo rm /etc/systemd/system/buchhaltung.service /etc/systemd/system/buchhaltung-update.*
 sudo systemctl daemon-reload
 sudo mysql -e "DROP DATABASE buchhaltung_test; DROP USER 'buchhaltung_test'@'localhost';"
-sudo rm -r /opt/buchhaltung /etc/buchhaltung /var/lib/buchhaltung /var/backups/buchhaltung
+sudo rm -r /opt/buchhaltung /etc/buchhaltung /var/lib/buchhaltung /var/lib/buchhaltung-update /var/backups/buchhaltung
 sudo userdel buchhaltung
 ```
 
