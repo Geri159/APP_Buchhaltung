@@ -165,6 +165,8 @@ textarea.eingabe{min-height:72px;resize:vertical}
 .logo-zeile{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
 .logo-vorschau{width:120px;height:120px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
 .logo-vorschau img{max-width:104px;max-height:104px;object-fit:contain}
+.symbol-vorschau{background:transparent}
+.symbol-vorschau img{width:120px;height:120px;max-width:none;max-height:none;border-radius:26px}
 .logo-ablage{flex:1 1 220px;border:1.5px dashed #4a4f5a;border-radius:10px;padding:16px;background:#13151a;display:flex;flex-direction:column;gap:8px;position:relative}
 .logo-ablage.ziehen{border-color:var(--tv-akzent);background:rgba(var(--tv-akzent-rgb),.08)}
 .logo-ablage input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}

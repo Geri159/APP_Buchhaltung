@@ -13,29 +13,39 @@ public static class AppEndpunkte
     {
         app.MapGet("/app.webmanifest", async (HttpContext http, CancellationToken ct) =>
         {
-            var (firma, _, _, version) = await AuftrittAsync(http, ct);
+            var a = await AuftrittAsync(http, ct);
             http.Response.Headers.CacheControl = "no-cache";
-            return Results.Text(AppSymbol.Manifest(firma, version), "application/manifest+json; charset=utf-8");
+            return Results.Text(AppSymbol.Manifest(a.Firma, a.Version), "application/manifest+json; charset=utf-8");
         }).AllowAnonymous();
 
         app.MapGet("/app/symbol-{groesse:int}.png", async (int groesse, HttpContext http, CancellationToken ct) =>
         {
             if (!AppSymbol.GroesseErlaubt(groesse)) return Results.NotFound();
-            var (_, logo, schema, _) = await AuftrittAsync(http, ct);
+            var a = await AuftrittAsync(http, ct);
             // Mit ?v= (aus dem Manifest) ändert sich die Adresse bei neuem Logo, ohne (apple-touch-icon) nur einen Tag merken.
             http.Response.Headers.CacheControl = http.Request.Query.ContainsKey("v") ? "public, max-age=31536000, immutable" : "public, max-age=86400";
             http.Response.Headers["X-Content-Type-Options"] = "nosniff";
-            return Results.File(AppSymbol.Png(groesse, logo, schema), "image/png");
+            return Results.File(AppSymbol.Png(groesse, a.Logo, a.Schema, a.LogoDunkel, a.Banderole), "image/png");
         }).AllowAnonymous();
     }
 
-    private static async Task<(string? Firma, byte[]? Logo, string? Schema, string Version)> AuftrittAsync(HttpContext http, CancellationToken ct)
+    private sealed record Auftritt(string? Firma, byte[]? Logo, byte[]? LogoDunkel, string? Schema, string? Banderole, string Version);
+
+    private static async Task<Auftritt> AuftrittAsync(HttpContext http, CancellationToken ct)
     {
-        if (http.RequestServices.GetService<EinstellungDienst>() is not { } einstellungen) return (null, null, null, "ohne");
+        // Text der Banderole je App (Vorgabe „Buchhaltung“), über App__Banderole änderbar.
+        var banderole = http.RequestServices.GetRequiredService<IConfiguration>()["App:Banderole"];
+        if (http.RequestServices.GetService<EinstellungDienst>() is not { } einstellungen)
+            return new(null, null, null, null, banderole, Version($"ohne|{banderole}"));
         var firma = (await einstellungen.FirmaAsync(ct)).Name;
         var schema = await einstellungen.FarbschemaAsync(ct);
         var logo = await einstellungen.LogoAsync(ct);
-        var version = logo is null ? schema : logo.Pruefsumme[..Math.Min(12, logo.Pruefsumme.Length)];
-        return (firma, logo?.Inhalt, schema, version);
+        var dunkel = await einstellungen.LogoAsync(EinstellungDienst.LogoDunkel, ct);
+        // Die Version ändert sich mit Farbschema, Banderole und beiden Logos, damit Browser das neue Symbol holen.
+        return new(firma, logo?.Inhalt, dunkel?.Inhalt, schema, banderole,
+            Version($"{schema}|{banderole}|{logo?.Pruefsumme}|{dunkel?.Pruefsumme}"));
     }
+
+    /// <summary>Kurzer Fingerabdruck für die Adresse der Symbole (?v=…).</summary>
+    public static string Version(string merkmale) => Belegablage.Pruefsumme(System.Text.Encoding.UTF8.GetBytes(merkmale))[..12];
 }

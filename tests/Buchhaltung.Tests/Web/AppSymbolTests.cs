@@ -13,34 +13,69 @@ public sealed class AppSymbolTests
         return SKBitmap.Decode(png);
     }
 
+    private static byte[] Logo(SKColor farbe, int b = 400, int h = 200)
+    {
+        using var quelle = new SKBitmap(b, h);
+        quelle.Erase(farbe);
+        using var kodiert = quelle.Encode(SKEncodedImageFormat.Png, 100);
+        return Logobild.Aufbereiten(kodiert.ToArray());
+    }
+
+    private static bool HatWeiss(SKBitmap bild, int y, int von, int bis) =>
+        Enumerable.Range(von, bis - von).Any(x => bild.GetPixel(x, y) == SKColors.White);
+
     [Theory]
     [InlineData(180)]
     [InlineData(192)]
     [InlineData(512)]
-    public void Symbol_ohne_Logo_ist_quadratisch_in_der_Akzentfarbe(int groesse)
+    public void Symbol_ohne_Logo_hat_B_und_Banderole_in_der_Akzentfarbe(int groesse)
     {
         using var bild = Lesen(AppSymbol.Png(groesse, null, "petrol"));
         Assert.Equal(groesse, bild.Width);
         Assert.Equal(groesse, bild.Height);
-        Assert.Equal(SKColor.Parse("#0e8587"), bild.GetPixel(2, 2));
-        // Das „B“ in der Mitte ist weiß.
-        Assert.Contains(Enumerable.Range(0, groesse).Select(x => bild.GetPixel(x, groesse / 2)), p => p == SKColors.White);
+        var petrol = SKColor.Parse("#0e8587");
+        Assert.Equal(SKColor.Parse(AppSymbol.Hintergrund), bild.GetPixel(2, 2));
+        // Fläche mit dem „B“ in der oberen Hälfte, Banderole quer über die ganze Breite.
+        Assert.Equal(petrol, bild.GetPixel(groesse / 2 - (int)(groesse * 0.17f), (int)(groesse * 0.39f)));
+        var bandY = (int)(groesse * 0.64f);
+        Assert.Equal(petrol, bild.GetPixel(0, bandY));
+        Assert.Equal(petrol, bild.GetPixel(groesse - 1, bandY));
+        // Schrift der Banderole weiß, in der Mitte der Zeile.
+        Assert.True(HatWeiss(bild, (int)(groesse * 0.70f), 0, groesse));
     }
 
     [Fact]
-    public void Symbol_mit_Logo_hat_weisse_Flaeche_und_Logo_im_sicheren_Bereich()
+    public void Symbol_mit_dunklem_Logo_hat_dunkle_Flaeche_und_Logo_oben()
     {
-        using var quelle = new SKBitmap(400, 200);
-        quelle.Erase(SKColors.OrangeRed);
-        using var kodiert = quelle.Encode(SKEncodedImageFormat.Png, 100);
-        using var bild = Lesen(AppSymbol.Png(512, Logobild.Aufbereiten(kodiert.ToArray()), "rot"));
-        Assert.Equal(SKColors.White, bild.GetPixel(5, 5));
-        Assert.Equal(SKColors.OrangeRed, bild.GetPixel(256, 256));
-        // Breite 56 % von 512 ≈ 287 px: knapp außerhalb davon wieder weiß.
-        Assert.Equal(SKColors.White, bild.GetPixel(256 - 150, 256));
-        Assert.Equal(SKColors.OrangeRed, bild.GetPixel(256 - 140, 256));
-        // Kein Pixel durchsichtig (iOS würde Transparentes schwarz zeigen).
+        using var bild = Lesen(AppSymbol.Png(512, Logo(SKColors.White), "rot", Logo(SKColors.Turquoise, 300, 300)));
+        Assert.Equal(SKColor.Parse(AppSymbol.Hintergrund), bild.GetPixel(5, 5));
+        Assert.Equal(SKColors.Turquoise, bild.GetPixel(256, 200));
+        Assert.Equal(SKColor.Parse("#c8102e"), bild.GetPixel(3, 360));
         Assert.Equal(255, bild.GetPixel(0, 511).Alpha);
+    }
+
+    [Fact]
+    public void Symbol_mit_normalem_Logo_hat_weisse_Flaeche_und_Logo_im_sicheren_Bereich()
+    {
+        using var bild = Lesen(AppSymbol.Png(512, Logo(SKColors.OrangeRed), "rot"));
+        Assert.Equal(SKColors.White, bild.GetPixel(5, 5));
+        Assert.Equal(SKColors.OrangeRed, bild.GetPixel(256, 200));
+        // Logo 0,38 der Kante breit (≈ 195 px), mittig: knapp außerhalb wieder weiß.
+        Assert.Equal(SKColors.White, bild.GetPixel(256 - 105, 200));
+        Assert.Equal(SKColors.OrangeRed, bild.GetPixel(256 - 90, 200));
+        Assert.Equal(255, bild.GetPixel(0, 511).Alpha);
+    }
+
+    [Fact]
+    public void Langer_Text_der_Banderole_bleibt_im_runden_Zuschnitt()
+    {
+        using var bild = Lesen(AppSymbol.Png(512, null, "blau", banderole: "Zeiterfassung und Kundenverwaltung"));
+        var y = (int)(512 * 0.70f);
+        // Android schneidet bis auf einen Kreis mit 80 % Durchmesser zu; dort ist die Banderole etwa 0,57 der Kante breit.
+        var rand = (int)(512 * (1 - 0.57f) / 2);
+        Assert.False(HatWeiss(bild, y, 0, rand));
+        Assert.False(HatWeiss(bild, y, 512 - rand, 512));
+        Assert.True(HatWeiss(bild, y, rand, 512 - rand));
     }
 
     [Fact]

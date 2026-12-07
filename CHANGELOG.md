@@ -5,6 +5,11 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 
 ## [Unveröffentlicht]
 ### Neu
+- App-Symbol mit Banderole: oben das Firmenzeichen, darunter quer eine Banderole in der Akzentfarbe mit dem Namen der App
+  („BUCHHALTUNG“, für spätere Firmen-Apps über `App__Banderole` austauschbar). Text bleibt auch im runden Android-Zuschnitt ganz
+  sichtbar und wird bei langen Namen kleiner. Neu unter Einstellungen die Karte „App-Symbol“ mit Vorschau und Upload „Logo für
+  dunklen Hintergrund“ (Bild `Firma.LogoDunkel`, im Protokoll; dann dunkle Fläche). Ohne dieses Logo: Firmenlogo auf Weiß,
+  ohne beide ein „B“ auf dunkler Fläche.
 - Update aus der App (wie bei DoubleOut): neue Karte „Programm-Update“ unter Einstellungen mit installierter und bereitliegender
   Version (samt Commit), „Update durchführen“ mit Rückfrage, Stand und Protokoll des letzten Updates. Die App legt nur einen
   Auftrag ab (`/var/lib/buchhaltung/update-auftrag`); `buchhaltung-update.path` startet `buchhaltung-update.sh` als root:
