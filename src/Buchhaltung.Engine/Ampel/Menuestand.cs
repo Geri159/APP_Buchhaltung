@@ -90,6 +90,21 @@ public static class Menuestand
                 nachbestellen == 0 ? $"{aktiv} Artikel, alle vorrätig" : $"{nachbestellen} nachbestellen"));
     }
 
+    /// <summary>
+    /// Postfach (Geri 07.12.2026): Kreis mit der Zahl neuer Mails (gelb), rot bei fehlgeschlagenem Abruf. Balken = erledigter Anteil der Mails
+    /// des Jahres; grün ohne neue, gelb mit neuen, rot bei Fehler oder nicht eingerichtet.
+    /// </summary>
+    public static Menuekachel Postfach(int neu, int gesamt, bool eingerichtet, string? fehler)
+    {
+        Menuepunkt? punkt = fehler is not null ? new(neu > 0 ? neu : null, Ampelfarbe.Rot, "Abruf fehlgeschlagen: " + fehler)
+            : neu > 0 ? new(neu, Ampelfarbe.Gelb, neu == 1 ? "1 neue Mail" : $"{neu} neue Mails") : null;
+        if (!eingerichtet) return new(punkt, new Menuebalken(0m, Ampelfarbe.Rot, "Abruf nicht eingerichtet"));
+        var anteil = gesamt == 0 ? 1m : Kappen((decimal)(gesamt - neu) / gesamt);
+        var farbe = fehler is not null ? Ampelfarbe.Rot : neu > 0 ? Ampelfarbe.Gelb : Ampelfarbe.Gruen;
+        var text = fehler is not null ? "Abruf fehlgeschlagen" : neu > 0 ? $"{neu} neu · {gesamt - neu} erledigt" : gesamt == 0 ? "keine Mails" : "alles erledigt";
+        return new(punkt, new Menuebalken(anteil, farbe, text));
+    }
+
     public static Menuekachel Grenzwerte(int unbestaetigt) =>
         new(unbestaetigt > 0 ? new Menuepunkt(unbestaetigt, Ampelfarbe.Gelb, $"{unbestaetigt} nicht bestätigt") : null);
 

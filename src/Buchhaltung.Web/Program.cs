@@ -55,6 +55,7 @@ if (!string.IsNullOrWhiteSpace(verbindung))
     builder.Services.AddScoped<PostfachDienst>();
     builder.Services.AddSingleton<PostfachAbruf>();
     builder.Services.AddHostedService(d => d.GetRequiredService<PostfachAbruf>());
+    builder.Services.AddSingleton<IPostfachStand>(d => d.GetRequiredService<PostfachAbruf>());
 }
 else
 {

@@ -182,6 +182,34 @@ public sealed class PostTests : IDisposable
     }
 
     [Fact]
+    public async Task Frueher_als_eigen_ignorierte_Mail_wird_neu_eingelesen()
+    {
+        // Bis jetzt galt auch die Firmen-E-Mail als eigen: Weitergeleitetes landete unsichtbar unter „ignoriert“ (Geri 07.12.).
+        var m = Mail(von: "office@firma.at", anhaenge: new MailAnhang("Rechnung.pdf", "application/pdf", Pdf));
+        Assert.True(await _postfach.EinlesenAsync(m, ["office@firma.at", "buchhaltung@double-out.at"]));
+        Assert.Contains(m.MessageId, await _postfach.BekannteAsync([m.MessageId], ["office@firma.at"]));
+        Assert.Empty(await _postfach.BekannteAsync([m.MessageId], ["buchhaltung@double-out.at"]));
+
+        Assert.True(await _postfach.EinlesenAsync(m, ["buchhaltung@double-out.at"]));
+        var p = Assert.Single(await _postfach.ListeAsync(Postfachstand.Neu));
+        Assert.Single(p.Anhaenge);
+        Assert.Null(p.ErledigtVon);
+        Assert.Contains(m.MessageId, await _postfach.BekannteAsync([m.MessageId], ["buchhaltung@double-out.at"]));
+        Assert.False(await _postfach.EinlesenAsync(m, ["buchhaltung@double-out.at"]));
+        Assert.Equal(1, (await _postfach.AnzahlAsync())[Postfachstand.Neu]);
+    }
+
+    [Fact]
+    public async Task Von_Hand_ignorierte_Mail_bleibt_ignoriert()
+    {
+        var m = Mail(anhaenge: new MailAnhang("Rechnung.pdf", "application/pdf", Pdf));
+        await _postfach.EinlesenAsync(m, []);
+        await _postfach.StandSetzenAsync((await _postfach.ListeAsync(Postfachstand.Neu)).Single().Id, Postfachstand.Ignoriert, "Geri");
+        Assert.Contains(m.MessageId, await _postfach.BekannteAsync([m.MessageId], []));
+        Assert.False(await _postfach.EinlesenAsync(m, []));
+    }
+
+    [Fact]
     public async Task Mail_von_der_eigenen_Adresse_wird_ignoriert()
     {
         Assert.True(await _postfach.EinlesenAsync(Mail(von: "Buchhaltung@Double-Out.at", anhaenge: new MailAnhang("RE-2027-0001.pdf", "application/pdf", Pdf)),

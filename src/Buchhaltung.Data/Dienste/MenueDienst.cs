@@ -18,7 +18,7 @@ public sealed record Menue(IReadOnlyDictionary<string, Menuekachel> Kacheln)
 /// auf die Vorschläge für fehlende Grenzwerte, die auch die Übersicht anlegt.
 /// </summary>
 public sealed class MenueDienst(BuchhaltungDb db, TimeProvider zeit, UebersichtDienst uebersicht, EinnahmenDienst einnahmen, ArbeitszeitDienst arbeitszeit,
-    GrenzwertDienst grenzwerte, EinstellungDienst einstellungen)
+    GrenzwertDienst grenzwerte, EinstellungDienst einstellungen, IPostfachStand? postfach = null)
 {
     public async Task<Menue> StandAsync(CancellationToken ct = default)
     {
@@ -46,6 +46,13 @@ public sealed class MenueDienst(BuchhaltungDb db, TimeProvider zeit, UebersichtD
         var aufgehoben = buchungen.Where(a => a.GegenbuchungZuId != null).Select(a => a.GegenbuchungZuId!.Value).ToHashSet();
         var pflicht = buchungen.Where(a => Zufluss.Jahr(a.Bezahlt, a.RegelmaessigWiederkehrend, a.WirtschaftlichesJahr) == jahr
             && a.GegenbuchungZuId == null && !aufgehoben.Contains(a.Id) && a.Zahlungsweg != Zahlungsweg.Privat).ToList();
+        // Postfach: neue Mails, Stand des Abrufs (ohne Web-App: nur die Zahl).
+        var lage = postfach is null ? null : await postfach.LageAsync(ct);
+        var jahresbeginn = new DateTime(jahr, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var mails = await db.Postfach.Where(p => p.EingangUtc >= jahresbeginn || p.Stand == Postfachstand.Neu).GroupBy(p => p.Stand == Postfachstand.Neu)
+            .Select(g => new { Neu = g.Key, Anzahl = g.Count() }).ToListAsync(ct);
+        k["postfach"] = Menuestand.Postfach(mails.Where(m => m.Neu).Sum(m => m.Anzahl), mails.Sum(m => m.Anzahl), lage?.Eingerichtet ?? true, lage?.Fehler);
+
         k["ausgaben"] = Menuestand.Ausgaben(pflicht.Count(a => a.BelegId != null), pflicht.Count, await AnteileDienst.AnzahlFaelligAsync(db, heute, ct));
 
         // Bank: Kreis = alle offenen, Balken = Bewegungen des Jahres.
