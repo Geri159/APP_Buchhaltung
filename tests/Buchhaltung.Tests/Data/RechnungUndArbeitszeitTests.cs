@@ -174,4 +174,77 @@ public sealed class RechnungUndArbeitszeitTests : IDisposable
         var eintrag = await _db.Protokoll.Where(p => p.Bereich == "Kunde" && p.Aktion == "geändert").SingleAsync();
         Assert.Contains("Stundensatz: 80", eintrag.Text);
     }
+    [Fact]
+    public async Task Offenen_Eintrag_aendern_rundet_neu_und_schreibt_alt_und_neu_ins_Protokoll()
+    {
+        var huber = await HuberAsync();
+        var oche = await _kunden.SpeichernAsync(new Kunde { Name = "DC Oche Innsbruck", Stundensatz = 75m }, "Geri");
+        await _einstellungen.SetzenAsync(EinstellungDienst.Abrechnungstakt, "15", "Geri");
+        var id = await _zeit.NachtragenAsync(huber, "Drucker", new DateOnly(2027, 9, 14), new TimeOnly(16, 0), new TimeOnly(16, 29), "Geri");
+
+        Assert.True(await _zeit.AendernAsync(id, oche, " Turnierbaum eingerichtet ", new DateOnly(2027, 9, 13), new TimeOnly(9, 0), new TimeOnly(10, 5), "Geri"));
+
+        var p = (await _zeit.PostenAsync()).Single();
+        Assert.Equal((oche, "DC Oche Innsbruck", "Turnierbaum eingerichtet", new DateOnly(2027, 9, 13), 75), (p.KundeId, p.Kunde, p.Taetigkeit, p.Datum, p.Minuten));
+        var zeile = (await _zeit.ZeilenAsync(new DateOnly(2027, 9, 1))).Single();
+        Assert.Equal((new TimeOnly(9, 0), (TimeOnly?)new TimeOnly(10, 5)), (zeile.Von, zeile.Bis));
+        var eintrag = await _db.Protokoll.SingleAsync(x => x.Bereich == "Zeiteintrag" && x.Aktion == "geändert");
+        Assert.Equal(id.ToString(), eintrag.Schluessel);
+        Assert.Equal("Kunde: Huber Steuerberatung → DC Oche Innsbruck; Tätigkeit: Drucker → Turnierbaum eingerichtet; "
+            + "Zeit: 14.09.2027 16:00–16:29 → 13.09.2027 09:00–10:05; Dauer: 30 → 75 Min.", eintrag.Text);
+    }
+
+    [Fact]
+    public async Task Aendern_ohne_Unterschied_schreibt_nichts_und_intern_geht_ueber_Mitternacht()
+    {
+        var huber = await HuberAsync();
+        var id = await _zeit.NachtragenAsync(huber, "Wartung", new DateOnly(2027, 9, 14), new TimeOnly(9, 0), new TimeOnly(10, 0), "Geri");
+        Assert.False(await _zeit.AendernAsync(id, huber, "Wartung", new DateOnly(2027, 9, 14), new TimeOnly(9, 0), new TimeOnly(10, 0), "Geri"));
+        Assert.False(await _db.Protokoll.AnyAsync(x => x.Aktion == "geändert"));
+
+        Assert.True(await _zeit.AendernAsync(id, null, "Wartung", new DateOnly(2027, 9, 14), new TimeOnly(23, 30), new TimeOnly(0, 30), "Geri"));
+        var p = (await _zeit.PostenAsync()).Single();
+        Assert.Equal((Zeitstand.Intern, 60), (p.Stand, p.Minuten!.Value));
+        Assert.StartsWith("Kunde: Huber Steuerberatung → Intern;", (await _db.Protokoll.SingleAsync(x => x.Aktion == "geändert")).Text);
+    }
+
+    [Fact]
+    public async Task Laufende_Stoppuhr_nur_Kunde_Taetigkeit_und_Beginn_aendern()
+    {
+        var huber = await HuberAsync();
+        var id = await _zeit.StartenAsync(null, "Updates", "Geri");
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _zeit.AendernAsync(id, huber, "Updates", new DateOnly(2027, 9, 15), new TimeOnly(13, 0), new TimeOnly(14, 0), "Geri"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _zeit.AendernAsync(id, huber, "Updates", new DateOnly(2027, 9, 15), new TimeOnly(14, 30), null, "Geri"));
+
+        Assert.True(await _zeit.AendernAsync(id, huber, "Server-Updates", new DateOnly(2027, 9, 15), new TimeOnly(13, 0), null, "Geri"));
+        var l = (await _zeit.LaufendAsync())!;
+        Assert.Equal((huber, "Server-Updates", (DateTime?)null), (l.KundeId, l.Taetigkeit, l.EndeUtc));
+        _uhr.Jetzt = _uhr.Jetzt.AddMinutes(1);
+        Assert.Equal(45, await _zeit.StoppenAsync("Geri"));
+    }
+
+    [Fact]
+    public async Task Verrechnete_verworfene_und_fehlerhafte_Aenderungen_werden_abgelehnt()
+    {
+        var huber = await HuberAsync();
+        var tag = new DateOnly(2027, 9, 14);
+        var verrechnet = await _zeit.NachtragenAsync(huber, "Schulung", tag, new TimeOnly(9, 0), new TimeOnly(10, 0), "Geri");
+        await _zeit.DoubleOutZuordnenAsync([verrechnet], "2027-0012", "Geri");
+        var verworfen = await _zeit.NachtragenAsync(huber, "Doppelt", tag, new TimeOnly(11, 0), new TimeOnly(12, 0), "Geri");
+        await _zeit.VerwerfenAsync(verworfen, "Geri");
+        var offen = await _zeit.NachtragenAsync(huber, "Offen", tag, new TimeOnly(13, 0), new TimeOnly(14, 0), "Geri");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _zeit.AendernAsync(verrechnet, huber, "Neu", tag, new TimeOnly(9, 0), new TimeOnly(11, 0), "Geri"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _zeit.AendernAsync(verworfen, huber, "Neu", tag, new TimeOnly(11, 0), new TimeOnly(12, 0), "Geri"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _zeit.AendernAsync(offen, 999, "Offen", tag, new TimeOnly(13, 0), new TimeOnly(14, 0), "Geri"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _zeit.AendernAsync(offen, huber, "  ", tag, new TimeOnly(13, 0), new TimeOnly(14, 0), "Geri"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _zeit.AendernAsync(offen, huber, "Offen", tag, new TimeOnly(13, 0), null, "Geri"));
+
+        var posten = await _zeit.PostenAsync();
+        Assert.Equal(("Schulung", 60), (posten.Single(x => x.Id == verrechnet).Taetigkeit, posten.Single(x => x.Id == verrechnet).Minuten!.Value));
+        Assert.Equal("Offen", posten.Single(x => x.Id == offen).Taetigkeit);
+        Assert.False(await _db.Protokoll.AnyAsync(x => x.Aktion == "geändert"));
+    }
 }
