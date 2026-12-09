@@ -208,6 +208,28 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5900/
 
 Die letzte Zeile muss `200` ausgeben.
 
+**Dienst von vor Dezember 2026 nachrüsten.** Ältere Dienstdateien hatten `Requires=mysql.service`. Dann stoppt systemd die App,
+sobald MySQL gestoppt wird (z. B. beim automatischen Sicherheits-Update von mysql-server gegen 6 Uhr früh), und startet sie danach
+nicht wieder: Die Seite zeigt 502. Einmal am Server, Befehl für Befehl:
+
+```bash
+sudo sed -i 's/^Requires=mysql.service/Wants=mysql.service/' /etc/systemd/system/buchhaltung.service
+```
+```bash
+sudo sed -i 's/^Restart=on-failure/Restart=always/' /etc/systemd/system/buchhaltung.service
+```
+```bash
+sudo systemctl daemon-reload
+```
+```bash
+sudo systemctl restart buchhaltung
+```
+```bash
+systemctl show buchhaltung -p Requires -p Wants -p Restart
+```
+
+In der letzten Ausgabe darf bei `Requires=` kein `mysql.service` mehr stehen, bei `Wants=` schon, und `Restart=always`.
+
 ## 8. Zugriff über HTTPS (ohne SSH-Tunnel)
 
 Die App lauscht nur auf `127.0.0.1`. Davor kommt ein Dienst, der HTTPS spricht. Anmeldung mit Passwort und 2. Faktor gilt in
@@ -525,6 +547,7 @@ einen **neuen** Schlüssel setzen, in DoubleOut und in der Buchhaltung.
 
 | Zeichen | Ursache und Abhilfe |
 |---|---|
+| App läuft nicht, `systemctl status buchhaltung`: „inactive (dead)“, status=0/SUCCESS | Von außen gestoppt, meist mit MySQL beim automatischen Update: `journalctl -u buchhaltung -u mysql -u apt-daily-upgrade --since today --no-pager`. Dienst nachrüsten wie in Abschnitt 7 |
 | `curl … 5900` gibt nichts oder `000` | Dienst läuft nicht: `journalctl -u buchhaltung -n 50 --no-pager` |
 | Log: „Access denied for user“ | Passwort in `buchhaltung.env` passt nicht zu Schritt 4 |
 | Anmeldeseite lädt, aber Knöpfe reagieren nicht | WebSocket wird nicht durchgereicht (bei nginx: Vorlage unverändert übernehmen) |

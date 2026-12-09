@@ -8,3 +8,6 @@ After=mysql.service
 Type=oneshot
 ExecStart=/opt/buchhaltung/werkzeuge/buchhaltung-update.sh
 TimeoutStartSec=1h
+# Sicherheitsnetz: Wird das Update abgebrochen (Zeitüberschreitung, Absturz), nie mit gestoppter App enden.
+# Läuft die App schon, tut der Befehl nichts.
+ExecStopPost=-/bin/systemctl --no-block start buchhaltung.service

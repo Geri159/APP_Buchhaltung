@@ -113,7 +113,12 @@ sudo tee /etc/systemd/system/buchhaltung.service >/dev/null <<'UNIT'
 [Unit]
 Description=Buchhaltung (Blazor)
 After=network.target mysql.service
-Requires=mysql.service
+# Wants statt Requires: Mit Requires stoppt systemd die App mit, wenn MySQL gestoppt wird (z. B. beim automatischen
+# Sicherheits-Update von mysql-server um ca. 6 Uhr), startet sie danach aber NICHT wieder. Mit Wants läuft die App weiter,
+# meldet kurz „keine Datenbank“ und arbeitet weiter, sobald MySQL wieder da ist.
+Wants=mysql.service
+# Neustarts nie aufgeben (Vorgabe: nach 5 Fehlstarts in 10 s ist Schluss).
+StartLimitIntervalSec=0
 
 [Service]
 User=buchhaltung
@@ -121,7 +126,8 @@ Group=buchhaltung
 WorkingDirectory=/opt/buchhaltung/app
 EnvironmentFile=/etc/buchhaltung/buchhaltung.env
 ExecStart=/usr/bin/dotnet /opt/buchhaltung/app/Buchhaltung.Web.dll
-Restart=on-failure
+# always: auch wenn der Prozess „sauber“ endet, startet systemd ihn wieder (ein gewolltes systemctl stop bleibt gestoppt).
+Restart=always
 RestartSec=5
 # Speicher begrenzen, damit DoubleOut auf dem 2-GB-VPS genug behält. .NET liest die Grenze und räumt früher auf.
 MemoryHigh=250M
