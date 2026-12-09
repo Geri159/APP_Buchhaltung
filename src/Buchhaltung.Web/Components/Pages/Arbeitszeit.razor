@@ -67,13 +67,8 @@
                         <td class="s-voll">@p.Kunde</td>
                         <td class="s-voll gedimmt-mobil">@p.Taetigkeit</td>
                         <td class="gedimmt" style="white-space:nowrap">@z.Von.ToString("HH:mm") – @(z.Bis is { } b ? b.ToString("HH:mm") : "läuft")</td>
-
                         <td class="zahl s-betrag">@(p.Minuten is { } m ? Eingabe.Stunden(m) : "—")</td>
-                        <td class="s-ende"><span class="plakette @(p.Stand switch { Zeitstand.Laeuft => "info", Zeitstand.Offen => "warn", Zeitstand.Verrechnet => "ok", _ => "neutral" })">@Stundennachweis.Stand(p)</span></td>
-
-                        <td class="zahl">@(p.Minuten is { } m ? Eingabe.Stunden(m) : "—")</td>
-                        <td><span class="plakette @(p.Stand switch { Zeitstand.Laeuft => "info", Zeitstand.Offen => "warn", Zeitstand.Verrechnet => "ok", Zeitstand.Pauschal => "pauschal", _ => "neutral" })">@Stundennachweis.Stand(p)</span></td>
-
+                        <td class="s-ende"><span class="plakette @(p.Stand switch { Zeitstand.Laeuft => "info", Zeitstand.Offen => "warn", Zeitstand.Verrechnet => "ok", Zeitstand.Pauschal => "pauschal", _ => "neutral" })">@Stundennachweis.Stand(p)</span></td>
                         <td class="aktion" style="white-space:nowrap">
                             @if (p.Stand == Zeitstand.Offen)
                             {
