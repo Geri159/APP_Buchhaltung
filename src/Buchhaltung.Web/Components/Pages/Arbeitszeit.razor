@@ -69,7 +69,13 @@
                         <td class="gedimmt" style="white-space:nowrap">@z.Von.ToString("HH:mm") – @(z.Bis is { } b ? b.ToString("HH:mm") : "läuft")</td>
                         <td class="zahl">@(p.Minuten is { } m ? Eingabe.Stunden(m) : "—")</td>
                         <td><span class="plakette @(p.Stand switch { Zeitstand.Laeuft => "info", Zeitstand.Offen => "warn", Zeitstand.Verrechnet => "ok", _ => "neutral" })">@Stundennachweis.Stand(p)</span></td>
-                        <td class="aktion">@if (p.Stand is Zeitstand.Offen or Zeitstand.Intern && p.Verrechnet is null) { <button class="link-knopf" type="button" title="Eintrag verwerfen" @onclick="() => Verwerfen(p.Id)">✕</button> }</td>
+                        <td class="aktion" style="white-space:nowrap">
+                            @if (p.Verrechnet is null && p.Stand is Zeitstand.Offen or Zeitstand.Intern or Zeitstand.Laeuft)
+                            {
+                                <button class="link-knopf" type="button" title="Eintrag bearbeiten" aria-label="Eintrag bearbeiten" @onclick="() => BearbeitenOeffnen(z)">✎</button>
+                            }
+                            @if (p.Stand is Zeitstand.Offen or Zeitstand.Intern && p.Verrechnet is null) { <button class="link-knopf" type="button" title="Eintrag verwerfen" @onclick="() => Verwerfen(p.Id)">✕</button> }
+                        </td>
                     </tr>
                 }
                 @if (_zeilen.Count == 0) { <tr><td colspan="7" class="leer">Keine Einträge im gewählten Zeitraum.</td></tr> }
@@ -109,7 +115,7 @@
                 </div>
             </div>
         }
-        <p class="gedimmt klein" style="margin:0">Offene Stunden übernimmst du direkt in eine eigene Rechnung (Seite Rechnungen), sie werden dabei automatisch als verrechnet markiert. Für Leistungen, die über DoubleOut abgerechnet werden, wählst du beim Markieren die importierte DoubleOut-Rechnung. Verrechnete Einträge werden nicht mehr geändert, Korrekturen laufen über einen Gegeneintrag und stehen im Protokoll.</p>
+        <p class="gedimmt klein" style="margin:0">Offene Stunden übernimmst du direkt in eine eigene Rechnung (Seite Rechnungen), sie werden dabei automatisch als verrechnet markiert. Für Leistungen, die über DoubleOut abgerechnet werden, wählst du beim Markieren die importierte DoubleOut-Rechnung. Offene Einträge änderst du mit ✎ (Kunde, Tätigkeit, Tag und Zeiten, jede Änderung steht im Protokoll); verrechnete Einträge werden nicht mehr geändert.</p>
     </section>
 
     <aside class="seite karte" style="display:flex;flex-direction:column;gap:16px" aria-labelledby="kunden-titel">
@@ -146,7 +152,7 @@
 {
     <div class="fenster-hintergrund" @onclick="() => _nachtragen = false">
         <div class="fenster" @onclick:stopPropagation="true" role="dialog" aria-labelledby="nach-titel">
-            <h2 id="nach-titel">Zeit nachtragen</h2>
+            <h2 id="nach-titel">@(_bearbeitenId is null ? "Zeit nachtragen" : "Eintrag bearbeiten")</h2>
             @if (_dlgFehler is not null) { <div class="fehlerbox">@_dlgFehler</div> }
             <div class="feld"><label for="n-kunde">Kunde</label>
                 <select id="n-kunde" class="eingabe" @bind="_nKunde">
@@ -157,8 +163,12 @@
             <div class="felder">
                 <div class="feld"><label for="n-tag">Tag</label><input id="n-tag" class="eingabe" placeholder="TT.MM.JJJJ" @bind="_nTag" /></div>
                 <div class="feld"><label for="n-von">von</label><input id="n-von" class="eingabe" placeholder="08:30" @bind="_nVon" /></div>
-                <div class="feld"><label for="n-bis">bis</label><input id="n-bis" class="eingabe" placeholder="11:15" @bind="_nBis" /></div>
+                <div class="feld"><label for="n-bis">bis</label><input id="n-bis" class="eingabe" placeholder="@(_bearbeitetLaeuft ? "läuft" : "11:15")" disabled="@_bearbeitetLaeuft" @bind="_nBis" /></div>
             </div>
+            @if (_bearbeitenId is not null)
+            {
+                <p class="gedimmt klein" style="margin:0">@(_bearbeitetLaeuft ? "Die Stoppuhr läuft noch: Das Ende setzt du mit „Stoppen“. " : "Die Dauer wird neu auf den Abrechnungstakt gerundet. ")Alte und neue Werte stehen im Protokoll.</p>
+            }
             <div class="knopfreihe">
                 <button class="knopf" type="button" @onclick="Nachtragen">Speichern</button>
                 <button class="knopf-rand" type="button" @onclick="() => _nachtragen = false">Abbrechen</button>
@@ -182,6 +192,8 @@
     private bool _nachtragen, _zuordnen;
     private string? _dlgFehler, _nTaetigkeit, _nTag, _nVon, _nBis, _doNummer;
     private int _nKunde;
+    private int? _bearbeitenId;
+    private bool _bearbeitetLaeuft;
     private readonly HashSet<int> _auswahl = [];
 
     private int? FilterKunde => int.TryParse(_filter, out var k) ? k : null;
@@ -254,6 +266,21 @@
         _nKunde = FilterKunde ?? _kunden.FirstOrDefault()?.Id ?? 0;
         _nTag = _heute.ToString("dd.MM.yyyy");
         _nTaetigkeit = _nVon = _nBis = _dlgFehler = null;
+        _bearbeitenId = null;
+        _bearbeitetLaeuft = false;
+        _nachtragen = true;
+    }
+
+    private void BearbeitenOeffnen(Zeitzeile z)
+    {
+        _bearbeitenId = z.Posten.Id;
+        _bearbeitetLaeuft = z.Bis is null;
+        _nKunde = z.Posten.KundeId ?? 0;
+        _nTaetigkeit = z.Posten.Taetigkeit;
+        _nTag = z.Posten.Datum.ToString("dd.MM.yyyy");
+        _nVon = z.Von.ToString("HH:mm");
+        _nBis = z.Bis?.ToString("HH:mm");
+        _dlgFehler = null;
         _nachtragen = true;
     }
 
@@ -261,10 +288,13 @@
     {
         var tag = Eingabe.Datum(_nTag);
         var von = Eingabe.Uhrzeit(_nVon);
-        var bis = Eingabe.Uhrzeit(_nBis);
-        if (tag is null || von is null || bis is null) { _dlgFehler = "Tag als TT.MM.JJJJ und Zeiten als HH:MM angeben."; return; }
+        var bis = _bearbeitetLaeuft ? null : Eingabe.Uhrzeit(_nBis);
+        if (tag is null || von is null || (bis is null && !_bearbeitetLaeuft)) { _dlgFehler = "Tag als TT.MM.JJJJ und Zeiten als HH:MM angeben."; return; }
         int? kunde = _nKunde == 0 ? null : _nKunde;
-        if (await Versuchen(() => Mit<ArbeitszeitDienst>(d => d.NachtragenAsync(kunde, _nTaetigkeit ?? "", tag.Value, von.Value, bis.Value, Benutzer))))
+        var ok = _bearbeitenId is { } id
+            ? await Versuchen(() => Mit<ArbeitszeitDienst>(d => d.AendernAsync(id, kunde, _nTaetigkeit ?? "", tag.Value, von.Value, bis, Benutzer)))
+            : await Versuchen(() => Mit<ArbeitszeitDienst>(d => d.NachtragenAsync(kunde, _nTaetigkeit ?? "", tag.Value, von.Value, bis!.Value, Benutzer)));
+        if (ok)
         {
             _nachtragen = false;
             await Laden();

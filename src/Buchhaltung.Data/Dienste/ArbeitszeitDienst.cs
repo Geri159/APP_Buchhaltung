@@ -8,7 +8,7 @@ namespace Buchhaltung.Data.Dienste;
 public sealed record Zeitzeile(Zeitposten Posten, TimeOnly Von, TimeOnly? Bis);
 
 /// <summary>
-/// Arbeitszeit je Kunde: Stoppuhr (läuft am Server, auch ohne offenen Browser), Nachtragen, Verwerfen und Zuordnen zu einer
+/// Arbeitszeit je Kunde: Stoppuhr (läuft am Server, auch ohne offenen Browser), Nachtragen, Ändern, Verwerfen und Zuordnen zu einer
 /// DoubleOut-Rechnung. Eigene Rechnungen verrechnen Stunden über <see cref="RechnungDienst"/>. Verrechnete Einträge sind fest.
 /// </summary>
 public sealed class ArbeitszeitDienst(BuchhaltungDb db, TimeProvider zeit, EinstellungDienst einstellungen)
@@ -64,6 +64,59 @@ public sealed class ArbeitszeitDienst(BuchhaltungDb db, TimeProvider zeit, Einst
         await db.SaveChangesAsync(ct);
         return z.Id;
     }
+
+    /// <summary>
+    /// Ändert einen offenen Eintrag nachträglich: Kunde, Tätigkeit, Tag und Zeiten (österreichische Zeit). Die Minuten werden
+    /// neu auf den Abrechnungstakt gerundet; endet die Zeit vor dem Beginn, geht sie über Mitternacht. Bei laufender Stoppuhr
+    /// bleibt <paramref name="ende"/> leer, dann lassen sich nur Kunde, Tätigkeit und Beginn ändern. Verrechnete und verworfene
+    /// Einträge sind fest. Alte und neue Werte stehen im Protokoll. Liefert false, wenn sich nichts geändert hat.
+    /// </summary>
+    public async Task<bool> AendernAsync(int id, int? kundeId, string taetigkeit, DateOnly tag, TimeOnly beginn, TimeOnly? ende, string von,
+        CancellationToken ct = default)
+    {
+        var z = await db.Zeiteintraege.SingleAsync(x => x.Id == id, ct);
+        if (z.Verworfen) throw new InvalidOperationException("Verworfene Einträge lassen sich nicht mehr ändern.");
+        if (z.RechnungId is not null || z.DoubleOutRechnung is not null) throw new InvalidOperationException("Verrechnete Stunden bleiben unverändert.");
+        await KundePruefenAsync(kundeId, ct);
+        var text = Taetigkeit(taetigkeit);
+        var start = Ortszeit.NachUtc(tag, beginn);
+        DateTime? schluss = null;
+        int? minuten = null;
+        if (z.EndeUtc is null)
+        {
+            if (ende is not null) throw new InvalidOperationException("Die Stoppuhr läuft noch: zuerst stoppen, dann das Ende ändern.");
+            if (start > zeit.GetUtcNow().UtcDateTime) throw new InvalidOperationException("Der Beginn liegt in der Zukunft.");
+        }
+        else
+        {
+            if (ende is not { } e) throw new InvalidOperationException("Bitte das Ende angeben.");
+            schluss = Ortszeit.NachUtc(e <= beginn ? tag.AddDays(1) : tag, e);
+            minuten = Zeiterfassung.Runden(schluss.Value - start, await einstellungen.AbrechnungstaktAsync(ct));
+        }
+
+        var namen = await db.Kunden.AsNoTracking().Where(k => k.Id == z.KundeId || k.Id == kundeId).ToDictionaryAsync(k => k.Id, k => k.Name, ct);
+        string Name(int? k) => k is { } x ? namen.GetValueOrDefault(x, "?") : "Intern";
+        var alt = Zeitspanne(z.Datum, z.StartUtc, z.EndeUtc);
+        var neu = Zeitspanne(tag, start, schluss);
+        var aenderungen = new List<string>();
+        if (z.KundeId != kundeId) aenderungen.Add($"Kunde: {Name(z.KundeId)} → {Name(kundeId)}");
+        if (z.Taetigkeit != text) aenderungen.Add($"Tätigkeit: {z.Taetigkeit} → {text}");
+        if (alt != neu) aenderungen.Add($"Zeit: {alt} → {neu}");
+        if (z.Minuten != minuten) aenderungen.Add($"Dauer: {z.Minuten} → {minuten} Min.");
+        if (aenderungen.Count == 0) return false;
+
+        z.KundeId = kundeId;
+        z.Taetigkeit = text;
+        z.Datum = tag;
+        z.StartUtc = start;
+        if (schluss is not null) { z.EndeUtc = schluss; z.Minuten = minuten; }
+        Protokoll.Schreiben(db, zeit, von, "Zeiteintrag", id, "geändert", string.Join("; ", aenderungen));
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    private static string Zeitspanne(DateOnly tag, DateTime startUtc, DateTime? endeUtc) =>
+        $"{tag:dd.MM.yyyy} {Ortszeit.AusUtc(startUtc):HH\\:mm}–{(endeUtc is { } e ? Ortszeit.AusUtc(e).ToString("HH\\:mm") : "läuft")}";
 
     /// <summary>Verwirft einen offenen Eintrag (bleibt gespeichert, zählt nicht mehr). Verrechnete Einträge sind fest.</summary>
     public async Task VerwerfenAsync(int id, string von, CancellationToken ct = default)

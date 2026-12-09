@@ -8,6 +8,10 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Einstellungen, Karten „Firmenlogo“ und „App-Symbol“: Der Knopf „Datei wählen“ öffnete keinen Dateidialog (die Knopfreihe lag
   über dem unsichtbaren Datei-Feld). Klicks darauf gehen jetzt zum Datei-Feld durch, „Entfernen“ funktioniert weiter.
 ### Neu
+- Arbeitszeit: Offene Einträge lassen sich nachträglich ändern (✎ in der Liste): Kunde (auch auf „Intern“), Tätigkeit, Tag und
+  Zeiten. Die Dauer wird neu auf den Abrechnungstakt gerundet, über Mitternacht geht wie beim Nachtragen. Bei laufender Stoppuhr
+  nur Kunde, Tätigkeit und Beginn. Verrechnete (eigene oder DoubleOut-Rechnung) und verworfene Einträge bleiben fest. Jede
+  Änderung steht mit altem und neuem Wert im Protokoll (Aktion „geändert“).
 - Rechnungen per E-Mail: Bei einer ausgestellten Rechnung „Per E-Mail senden …“ mit Empfänger (E-Mail des Kunden), Betreff und Text
   aus einer Vorlage (Einstellungen, Platzhalter {Art}, {Nummer}, {Datum}, {Betrag}, {Faellig}, {Kunde}, {Firma}); Anhang ist das
   abgelegte PDF (Prüfsumme wird vorher kontrolliert). Jeder Versuch steht unter der Rechnung (Tabelle `Rechnungsversand`) und im
