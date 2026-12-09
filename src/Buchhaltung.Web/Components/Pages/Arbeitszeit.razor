@@ -35,7 +35,7 @@
 
 <div class="kacheln">
     <div class="karte kachel"><span class="gedimmt klein">Diese Woche</span><b>@Eingabe.Stunden(_kennzahlen.MinutenWoche)</b><span class="gedimmt klein">Mo @Zeiterfassung.Wochenbeginn(_heute).ToString("dd.MM.") bis heute</span></div>
-    <div class="karte kachel"><span class="gedimmt klein">@Monatsname(_heute)</span><b>@Eingabe.Stunden(_kennzahlen.MinutenMonat)</b><span class="gedimmt klein">davon @Eingabe.Stunden(_kennzahlen.MinutenMonatIntern) intern</span></div>
+    <div class="karte kachel"><span class="gedimmt klein">@Monatsname(_heute)</span><b>@Eingabe.Stunden(_kennzahlen.MinutenMonat)</b><span class="gedimmt klein">davon @Eingabe.Stunden(_kennzahlen.MinutenMonatIntern) intern@(_kennzahlen.MinutenMonatPauschal > 0 ? $" · {Eingabe.Stunden(_kennzahlen.MinutenMonatPauschal)} pauschal" : "")</span></div>
     <div class="karte kachel"><span class="gedimmt klein">Offen zu verrechnen</span><b>@Eingabe.Stunden(_kennzahlen.MinutenOffen)</b><span class="gedimmt klein">ca. @Eingabe.Betrag(_kennzahlen.BetragOffen) € bei den hinterlegten Stundensätzen</span></div>
 </div>
 
@@ -68,13 +68,21 @@
                         <td>@p.Taetigkeit</td>
                         <td class="gedimmt" style="white-space:nowrap">@z.Von.ToString("HH:mm") – @(z.Bis is { } b ? b.ToString("HH:mm") : "läuft")</td>
                         <td class="zahl">@(p.Minuten is { } m ? Eingabe.Stunden(m) : "—")</td>
-                        <td><span class="plakette @(p.Stand switch { Zeitstand.Laeuft => "info", Zeitstand.Offen => "warn", Zeitstand.Verrechnet => "ok", _ => "neutral" })">@Stundennachweis.Stand(p)</span></td>
+                        <td><span class="plakette @(p.Stand switch { Zeitstand.Laeuft => "info", Zeitstand.Offen => "warn", Zeitstand.Verrechnet => "ok", Zeitstand.Pauschal => "pauschal", _ => "neutral" })">@Stundennachweis.Stand(p)</span></td>
                         <td class="aktion" style="white-space:nowrap">
-                            @if (p.Verrechnet is null && p.Stand is Zeitstand.Offen or Zeitstand.Intern or Zeitstand.Laeuft)
+                            @if (p.Stand == Zeitstand.Offen)
+                            {
+                                <button class="link-knopf" type="button" title="Als pauschal markieren (Festpreis, nicht verrechnen)" aria-label="Als pauschal markieren" @onclick="() => PauschalEinzeln(p.Id, true)">P</button>
+                            }
+                            else if (p.Stand == Zeitstand.Pauschal)
+                            {
+                                <button class="link-knopf" type="button" title="Pauschal aufheben (wieder offen)" aria-label="Pauschal aufheben" @onclick="() => PauschalEinzeln(p.Id, false)">↺</button>
+                            }
+                            @if (p.Verrechnet is null && p.Stand is Zeitstand.Offen or Zeitstand.Intern or Zeitstand.Laeuft or Zeitstand.Pauschal)
                             {
                                 <button class="link-knopf" type="button" title="Eintrag bearbeiten" aria-label="Eintrag bearbeiten" @onclick="() => BearbeitenOeffnen(z)">✎</button>
                             }
-                            @if (p.Stand is Zeitstand.Offen or Zeitstand.Intern && p.Verrechnet is null) { <button class="link-knopf" type="button" title="Eintrag verwerfen" @onclick="() => Verwerfen(p.Id)">✕</button> }
+                            @if (p.Stand is Zeitstand.Offen or Zeitstand.Intern or Zeitstand.Pauschal && p.Verrechnet is null) { <button class="link-knopf" type="button" title="Eintrag verwerfen" @onclick="() => Verwerfen(p.Id)">✕</button> }
                         </td>
                     </tr>
                 }
@@ -92,6 +100,11 @@
                 <button class="knopf" type="button" disabled title="Zuerst oben einen Kunden wählen">Rechnung aus offenen Stunden</button>
             }
             <button class="knopf-rand" type="button" disabled="@(!_zeilen.Any(z => z.Posten.Stand == Zeitstand.Offen))" @onclick="ZuordnenOeffnen">Einer DoubleOut-Rechnung zuordnen …</button>
+            <button class="knopf-rand" type="button" disabled="@(!_zeilen.Any(z => z.Posten.Stand is Zeitstand.Offen or Zeitstand.Pauschal))" @onclick="() => PauschalOeffnen(true)">Als pauschal markieren …</button>
+            @if (_zeilen.Any(z => z.Posten.Stand == Zeitstand.Pauschal))
+            {
+                <button class="knopf-rand" type="button" @onclick="() => PauschalOeffnen(false)">Pauschal aufheben …</button>
+            }
             <a class="knopf-rand" href="@Exportlink("nachweis.pdf")" target="_blank" rel="noopener">Stundennachweis (PDF)</a>
             <a class="knopf-rand" href="@Exportlink("export.csv")">CSV exportieren</a>
         </div>
@@ -115,13 +128,46 @@
                 </div>
             </div>
         }
-        <p class="gedimmt klein" style="margin:0">Offene Stunden übernimmst du direkt in eine eigene Rechnung (Seite Rechnungen), sie werden dabei automatisch als verrechnet markiert. Für Leistungen, die über DoubleOut abgerechnet werden, wählst du beim Markieren die importierte DoubleOut-Rechnung. Offene Einträge änderst du mit ✎ (Kunde, Tätigkeit, Tag und Zeiten, jede Änderung steht im Protokoll); verrechnete Einträge werden nicht mehr geändert.</p>
+        @if (_pauschalModus is { } markieren)
+        {
+            var liste = _zeilen.Where(z => markieren ? z.Posten.Stand is Zeitstand.Offen or Zeitstand.Pauschal : z.Posten.Stand == Zeitstand.Pauschal).ToList();
+            <div class="karte" style="display:flex;flex-direction:column;gap:12px;background:#121318">
+                <h2>@(markieren ? "Als pauschal markieren (nicht verrechnen)" : "Pauschal aufheben")</h2>
+                <p class="gedimmt klein" style="margin:0">@(markieren
+                    ? "Für Arbeit, die als Festpreis-Paket verkauft wurde: Die Stunden bleiben beim Kunden (Übersicht und Nachweis), zählen aber nicht als offen und werden nicht für Stundenrechnungen angeboten. Schon pauschale Einträge bekommen so nachträglich die Rechnung."
+                    : "Die gewählten Stunden sind danach wieder offen und lassen sich nach Stunden verrechnen.")</p>
+                <div class="tabelle-box"><table>
+                    <tbody>
+                        @foreach (var z in liste)
+                        {
+                            <tr><td style="width:30px"><input type="checkbox" class="haken" aria-label="auswählen" checked="@_auswahl.Contains(z.Posten.Id)" @onchange="e => Auswaehlen(z.Posten.Id, e)" /></td>
+                                <td>@z.Posten.Datum.ToString("dd.MM.")</td><td>@z.Posten.Kunde</td><td>@z.Posten.Taetigkeit</td>
+                                <td>@if (z.Posten.Stand == Zeitstand.Pauschal) { <span class="plakette pauschal">@Stundennachweis.Stand(z.Posten)</span> }</td>
+                                <td class="zahl">@Eingabe.Stunden(z.Posten.Minuten ?? 0)</td></tr>
+                        }
+                    </tbody>
+                </table></div>
+                @if (markieren)
+                {
+                    <div class="feld" style="max-width:420px"><label for="pa-rechnung">Festpreis-Rechnung (optional, für den effektiven Stundensatz)</label>
+                        <select id="pa-rechnung" class="eingabe" @bind="_paRechnung">
+                            <option value="0">keine / noch nicht verrechnet</option>
+                            @foreach (var r in _paRechnungen) { <option value="@r.Id">@r.Nummer · @r.Kunde · @Eingabe.Betrag(r.Betrag) €</option> }
+                        </select></div>
+                }
+                <div class="knopfreihe">
+                    <button class="knopf" type="button" disabled="@(_auswahl.Count == 0)" @onclick="PauschalSpeichern">@(markieren ? $"{Anzahl(_auswahl.Count)} als pauschal markieren" : $"Bei {(_auswahl.Count == 1 ? "1 Eintrag" : $"{_auswahl.Count} Einträgen")} aufheben")</button>
+                    <button class="knopf-rand" type="button" @onclick="() => _pauschalModus = null">Abbrechen</button>
+                </div>
+            </div>
+        }
+        <p class="gedimmt klein" style="margin:0">Offene Stunden übernimmst du direkt in eine eigene Rechnung (Seite Rechnungen), sie werden dabei automatisch als verrechnet markiert. Für Leistungen, die über DoubleOut abgerechnet werden, wählst du beim Markieren die importierte DoubleOut-Rechnung. Offene Einträge änderst du mit ✎ (Kunde, Tätigkeit, Tag und Zeiten, jede Änderung steht im Protokoll); verrechnete Einträge werden nicht mehr geändert. Stunden aus einem Festpreis-Paket markierst du mit P als pauschal: Sie bleiben beim Kunden, zählen aber nicht als offen; ↺ hebt das wieder auf, solange nichts verrechnet ist.</p>
     </section>
 
     <aside class="seite karte" style="display:flex;flex-direction:column;gap:16px" aria-labelledby="kunden-titel">
         <div>
             <h2 id="kunden-titel">Je Kunde im @Monatsname(_heute)</h2>
-            <p class="unter klein">hell = verrechnet, kräftig = offen</p>
+            <p class="unter klein">hell = verrechnet, kräftig = offen, gestreift = pauschal</p>
         </div>
         <div class="kunden">
             @{ var max = Math.Max(1, _jeKunde.Select(k => k.MinutenGesamt).DefaultIfEmpty(0).Max()); }
@@ -136,14 +182,30 @@
                         }
                         else
                         {
-                            <span class="verr" style="width:@Prozent(k.MinutenVerrechnet, max)"></span><span class="off" style="width:@Prozent(k.MinutenOffen, max)"></span>
+                            <span class="verr" style="width:@Prozent(k.MinutenVerrechnet, max)"></span><span class="off" style="width:@Prozent(k.MinutenOffen, max)"></span><span class="pausch" style="width:@Prozent(k.MinutenPauschal, max)"></span>
                         }
                     </div>
-                    <span class="gedimmt klein">@(k.KundeId is null ? "nicht verrechenbar" : $"{Eingabe.Stunden(k.MinutenOffen)} offen{(k.Stundensatz is { } s ? $" · {Eingabe.Betrag(s)} €/h" : " · kein Stundensatz")}")</span>
+                    <span class="gedimmt klein">@(k.KundeId is null ? "nicht verrechenbar" : $"{Eingabe.Stunden(k.MinutenOffen)} offen{(k.MinutenPauschal > 0 ? $" · {Eingabe.Stunden(k.MinutenPauschal)} pauschal" : "")}{(k.Stundensatz is { } s ? $" · {Eingabe.Betrag(s)} €/h" : " · kein Stundensatz")}")</span>
                 </div>
             }
             @if (_jeKunde.Count == 0) { <span class="gedimmt klein">Noch keine Stunden in diesem Monat.</span> }
         </div>
+        @if (_auftraege.Count > 0)
+        {
+            <div>
+                <h2>Festpreis-Aufträge</h2>
+                <p class="unter klein">pauschale Stunden je Rechnung, alle Monate</p>
+            </div>
+            <div class="kunden">
+                @foreach (var a in _auftraege)
+                {
+                    <div class="kunde-zeile">
+                        <div class="kunde-kopf"><span>@a.Nummer · @a.Kunde</span><b class="zahl">@Eingabe.Stunden(a.Minuten)</b></div>
+                        <span class="gedimmt klein">@Eingabe.Betrag(a.Betrag) € Festpreis@(a.EffektiverStundensatz is { } eff ? $" · effektiv {Eingabe.Betrag(eff)} €/h" : "")</span>
+                    </div>
+                }
+            </div>
+        }
         <p class="gedimmt klein" style="margin:0">Ein Kundenstamm für Rechnungen und Arbeitszeit; Kunden aus dem DoubleOut-Import werden dort automatisch ergänzt. Stundensatz je Kunde ist hinterlegt und änderbar (Rechnungen → Kunden verwalten).</p>
     </aside>
 </div>
@@ -185,6 +247,10 @@
     private DateOnly _heute;
     private Zeitkennzahlen _kennzahlen = new(0, 0, 0, 0, 0);
     private IReadOnlyList<Kundenstunden> _jeKunde = [];
+    private IReadOnlyList<Pauschalauftrag> _auftraege = [];
+    private List<Pauschalrechnung> _paRechnungen = [];
+    private bool? _pauschalModus;
+    private int _paRechnung;
     private List<Zeitzeile> _zeilen = [];
     private string _filter = "", _zeitraum = "monat";
     private Timer? _takter;
@@ -233,6 +299,7 @@
         var saetze = await Mit<ArbeitszeitDienst, Dictionary<int, decimal>>(d => d.StundensaetzeAsync());
         _kennzahlen = Zeitauswertung.Kennzahlen(posten, _heute, saetze);
         _jeKunde = Zeitauswertung.JeKunde(posten, _heute, saetze);
+        _auftraege = await Mit<ArbeitszeitDienst, IReadOnlyList<Pauschalauftrag>>(d => d.PauschalauftraegeAsync(posten));
         var intern = _filter == "intern";
         _zeilen = await Mit<ArbeitszeitDienst, List<Zeitzeile>>(d => d.ZeilenAsync(Ab, FilterKunde, intern));
     }
@@ -252,7 +319,7 @@
         await Laden();
     }
 
-    private async Task FilterGewaehlt(ChangeEventArgs e) { _filter = e.Value?.ToString() ?? ""; _auswahl.Clear(); await Laden(); }
+    private async Task FilterGewaehlt(ChangeEventArgs e) { _filter = e.Value?.ToString() ?? ""; _auswahl.Clear(); _pauschalModus = null; _zuordnen = false; await Laden(); }
 
     private async Task ZeitraumGewaehlt(ChangeEventArgs e) { _zeitraum = e.Value?.ToString() ?? "monat"; _auswahl.Clear(); await Laden(); }
 
@@ -306,8 +373,46 @@
         }
     }
 
+    private static string Anzahl(int n) => n == 1 ? "1 Eintrag" : $"{n} Einträge";
+
+    private async Task PauschalEinzeln(int id, bool markieren)
+    {
+        var ok = markieren
+            ? await Versuchen(() => Mit<ArbeitszeitDienst>(d => d.PauschalMarkierenAsync([id], null, Benutzer)))
+            : await Versuchen(() => Mit<ArbeitszeitDienst>(d => d.PauschalAufhebenAsync([id], Benutzer)));
+        if (ok) await Laden();
+    }
+
+    private async Task PauschalOeffnen(bool markieren)
+    {
+        _zuordnen = false;
+        _auswahl.Clear();
+        // Beim Markieren mit gewähltem Kunden sind alle offenen Einträge vorausgewählt, beim Aufheben keiner.
+        if (markieren && FilterKunde is not null)
+            foreach (var z in _zeilen.Where(z => z.Posten.Stand == Zeitstand.Offen)) _auswahl.Add(z.Posten.Id);
+        _paRechnung = 0;
+        _paRechnungen = markieren ? await Mit<ArbeitszeitDienst, List<Pauschalrechnung>>(d => d.PauschalRechnungenAsync(FilterKunde)) : [];
+        _pauschalModus = markieren;
+    }
+
+    private async Task PauschalSpeichern()
+    {
+        var ids = _auswahl.ToList();
+        int? rechnung = _paRechnung == 0 ? null : _paRechnung;
+        var ok = _pauschalModus == true
+            ? await Versuchen(() => Mit<ArbeitszeitDienst>(d => d.PauschalMarkierenAsync(ids, rechnung, Benutzer)))
+            : await Versuchen(() => Mit<ArbeitszeitDienst>(d => d.PauschalAufhebenAsync(ids, Benutzer)));
+        if (ok)
+        {
+            _pauschalModus = null;
+            _auswahl.Clear();
+            await Laden();
+        }
+    }
+
     private void ZuordnenOeffnen()
     {
+        _pauschalModus = null;
         _auswahl.Clear();
         foreach (var z in _zeilen.Where(z => z.Posten.Stand == Zeitstand.Offen)) _auswahl.Add(z.Posten.Id);
         _doNummer = null;

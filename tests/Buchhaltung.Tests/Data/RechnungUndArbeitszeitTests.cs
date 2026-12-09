@@ -247,4 +247,128 @@ public sealed class RechnungUndArbeitszeitTests : IDisposable
         Assert.Equal("Offen", posten.Single(x => x.Id == offen).Taetigkeit);
         Assert.False(await _db.Protokoll.AnyAsync(x => x.Aktion == "geändert"));
     }
+
+    private async Task<int> FestpreisRechnungAsync(int kunde, decimal betrag)
+    {
+        var id = await _rechnungen.EntwurfSpeichernAsync(0, kunde, Inhalt(new Rechnungsposition("Website-Paket", 1, "Pauschale", betrag)), "Geri");
+        Assert.Empty(await _rechnungen.AusstellenAsync(id, "Geri"));
+        return id;
+    }
+
+    [Fact]
+    public async Task Pauschal_markieren_nimmt_Stunden_aus_dem_Offenen_und_steht_je_Eintrag_im_Protokoll()
+    {
+        var huber = await HuberAsync();
+        var a = await _zeit.NachtragenAsync(huber, "Vereinsseite gebaut", new DateOnly(2027, 9, 13), new TimeOnly(9, 0), new TimeOnly(12, 0), "Geri");
+        var b = await _zeit.NachtragenAsync(huber, "Einschulung Vorstand", new DateOnly(2027, 9, 14), new TimeOnly(18, 0), new TimeOnly(19, 0), "Geri");
+        var c = await _zeit.NachtragenAsync(huber, "Drucker", new DateOnly(2027, 9, 14), new TimeOnly(10, 0), new TimeOnly(10, 30), "Geri");
+
+        Assert.Equal(2, await _zeit.PauschalMarkierenAsync([a, b], null, "Geri"));
+        var posten = await _zeit.PostenAsync();
+        Assert.Equal(Zeitstand.Pauschal, posten.Single(p => p.Id == a).Stand);
+        Assert.Equal([c], posten.Where(p => p.Stand == Zeitstand.Offen).Select(p => p.Id));
+        Assert.Equal(30, Zeitauswertung.Kennzahlen(posten, new DateOnly(2027, 9, 15), new Dictionary<int, decimal>()).MinutenOffen);
+        Assert.Equal([c], Stundenuebernahme.AlsPositionen(posten, huber, 80m).SelectMany(p => p.ZeiteintragIds!));
+
+        var log = await _db.Protokoll.Where(x => x.Aktion == "als pauschal markiert").OrderBy(x => x.Id).ToListAsync();
+        Assert.Equal([a.ToString(), b.ToString()], log.Select(x => x.Schluessel));
+        Assert.Equal("Vereinsseite gebaut: Pauschal: nein → ja", log[0].Text);
+
+        // Nochmals markieren ändert nichts und schreibt nichts.
+        Assert.Equal(0, await _zeit.PauschalMarkierenAsync([a], null, "Geri"));
+        Assert.Equal(2, await _db.Protokoll.CountAsync(x => x.Bereich == "Zeiteintrag" && x.Aktion.Contains("auschal")));
+    }
+
+    [Fact]
+    public async Task Festpreis_Rechnung_nachtraeglich_zuordnen_ergibt_effektiven_Stundensatz()
+    {
+        var huber = await HuberAsync();
+        var a = await _zeit.NachtragenAsync(huber, "Vereinsseite gebaut", new DateOnly(2027, 9, 13), new TimeOnly(9, 0), new TimeOnly(12, 0), "Geri");
+        var b = await _zeit.NachtragenAsync(huber, "Einschulung Vorstand", new DateOnly(2027, 9, 14), new TimeOnly(18, 0), new TimeOnly(19, 0), "Geri");
+        await _zeit.PauschalMarkierenAsync([a], null, "Geri");
+        var rechnung = await FestpreisRechnungAsync(huber, 300m);
+
+        Assert.Contains(await _zeit.PauschalRechnungenAsync(huber), r => r.Id == rechnung && r.Nummer == "RE-2027-0001");
+        Assert.Equal(2, await _zeit.PauschalMarkierenAsync([a, b], rechnung, "Geri"));
+        Assert.Equal("Vereinsseite gebaut: Pauschal-Rechnung: keine → RE-2027-0001",
+            (await _db.Protokoll.SingleAsync(x => x.Aktion == "Pauschal geändert")).Text);
+        var posten = await _zeit.PostenAsync();
+        Assert.All(posten, p => Assert.Equal("RE-2027-0001", p.PauschalRechnung));
+
+        var auftrag = (await _zeit.PauschalauftraegeAsync(posten)).Single();
+        Assert.Equal(240, auftrag.Minuten);
+        Assert.Equal(75m, auftrag.EffektiverStundensatz);
+
+        // Storno der Festpreis-Rechnung löst den Bezug, die Stunden bleiben pauschal.
+        await _rechnungen.StornierenAsync(rechnung, new DateOnly(2027, 9, 15), "Geri");
+        posten = await _zeit.PostenAsync();
+        Assert.All(posten, p => Assert.Equal(Zeitstand.Pauschal, p.Stand));
+        Assert.All(posten, p => Assert.Null(p.PauschalRechnungId));
+        Assert.Equal(2, await _db.Protokoll.CountAsync(x => x.Aktion == "Pauschal-Rechnung gelöst"));
+        Assert.DoesNotContain(await _zeit.PauschalRechnungenAsync(huber), r => r.Id == rechnung);
+    }
+
+    [Fact]
+    public async Task Pauschal_aufheben_macht_Stunden_wieder_offen_und_verrechenbar()
+    {
+        var huber = await HuberAsync();
+        var a = await _zeit.NachtragenAsync(huber, "Vereinsseite gebaut", new DateOnly(2027, 9, 13), new TimeOnly(9, 0), new TimeOnly(12, 0), "Geri");
+        var rechnung = await FestpreisRechnungAsync(huber, 300m);
+        await _zeit.PauschalMarkierenAsync([a], rechnung, "Geri");
+
+        Assert.Equal(1, await _zeit.PauschalAufhebenAsync([a], "Geri"));
+        var p = (await _zeit.PostenAsync()).Single();
+        Assert.Equal(Zeitstand.Offen, p.Stand);
+        Assert.Null(p.PauschalRechnungId);
+        Assert.Equal("Vereinsseite gebaut: Pauschal: ja → nein; Pauschal-Rechnung: RE-2027-0001 → keine",
+            (await _db.Protokoll.SingleAsync(x => x.Aktion == "pauschal aufgehoben")).Text);
+
+        var id = await _rechnungen.EntwurfSpeichernAsync(0, huber, Inhalt([.. Stundenuebernahme.AlsPositionen(await _zeit.PostenAsync(), huber, 80m)]), "Geri");
+        Assert.Empty(await _rechnungen.AusstellenAsync(id, "Geri"));
+        Assert.Equal(Zeitstand.Verrechnet, (await _zeit.PostenAsync()).Single().Stand);
+    }
+
+    [Fact]
+    public async Task Pauschal_ist_nur_fuer_nicht_verrechnete_Kundenstunden_und_sperrt_Stundenverrechnung()
+    {
+        var huber = await HuberAsync();
+        var verband = await _kunden.SpeichernAsync(new Kunde { Name = "Landesdartverband Muster", Stundensatz = 75m }, "Geri");
+        var intern = await _zeit.NachtragenAsync(null, "Updates", new DateOnly(2027, 9, 13), new TimeOnly(8, 0), new TimeOnly(9, 0), "Geri");
+        var doubleOut = await _zeit.NachtragenAsync(huber, "Turnier", new DateOnly(2027, 9, 13), new TimeOnly(9, 0), new TimeOnly(10, 0), "Geri");
+        await _zeit.DoubleOutZuordnenAsync([doubleOut], "2027-0012", "Geri");
+        var laeuft = await _zeit.StartenAsync(verband, "läuft noch", "Geri");
+        var fremd = await _zeit.NachtragenAsync(verband, "Ligaplan", new DateOnly(2027, 9, 14), new TimeOnly(9, 0), new TimeOnly(10, 0), "Geri");
+        var offen = await _zeit.NachtragenAsync(huber, "Seite", new DateOnly(2027, 9, 14), new TimeOnly(11, 0), new TimeOnly(12, 0), "Geri");
+        var rechnung = await FestpreisRechnungAsync(huber, 300m);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _zeit.PauschalMarkierenAsync([intern], null, "Geri"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _zeit.PauschalMarkierenAsync([doubleOut], null, "Geri"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _zeit.PauschalMarkierenAsync([laeuft], null, "Geri"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _zeit.PauschalMarkierenAsync([fremd], rechnung, "Geri"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _zeit.PauschalMarkierenAsync([], null, "Geri"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _zeit.PauschalAufhebenAsync([doubleOut], "Geri"));
+
+        await _zeit.PauschalMarkierenAsync([offen], null, "Geri");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _zeit.DoubleOutZuordnenAsync([offen], "2027-0013", "Geri"));
+        var position = new Rechnungsposition("Seite (14.09.)", 1, "Std.", 80m) { ZeiteintragIds = [offen] };
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _rechnungen.EntwurfSpeichernAsync(0, huber, Inhalt(position), "Geri"));
+        Assert.False(await _db.Protokoll.AnyAsync(x => x.Aktion == "als pauschal markiert" && x.Schluessel != offen.ToString()));
+    }
+
+    [Fact]
+    public async Task Pauschaler_Eintrag_bleibt_aenderbar_und_verliert_bei_Kundenwechsel_die_Rechnung()
+    {
+        var huber = await HuberAsync();
+        var a = await _zeit.NachtragenAsync(huber, "Vereinsseite gebaut", new DateOnly(2027, 9, 13), new TimeOnly(9, 0), new TimeOnly(12, 0), "Geri");
+        var rechnung = await FestpreisRechnungAsync(huber, 300m);
+        await _zeit.PauschalMarkierenAsync([a], rechnung, "Geri");
+
+        Assert.True(await _zeit.AendernAsync(a, null, "Vereinsseite gebaut", new DateOnly(2027, 9, 13), new TimeOnly(9, 0), new TimeOnly(12, 0), "Geri"));
+        var p = (await _zeit.PostenAsync()).Single();
+        Assert.Equal(Zeitstand.Intern, p.Stand);
+        Assert.False(p.Pauschal);
+        Assert.Null(p.PauschalRechnungId);
+        Assert.Equal("Kunde: Huber Steuerberatung → Intern; Pauschal-Rechnung: RE-2027-0001 → keine; Pauschal: ja → nein",
+            (await _db.Protokoll.SingleAsync(x => x.Aktion == "geändert" && x.Bereich == "Zeiteintrag")).Text);
+    }
 }
