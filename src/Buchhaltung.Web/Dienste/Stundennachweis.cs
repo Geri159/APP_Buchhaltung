@@ -50,7 +50,8 @@ public static class Stundennachweis
                 if (kundeZeilen.Count > text.Count) text.AddRange(Enumerable.Repeat("", kundeZeilen.Count - text.Count));
             }
             for (var i = 0; i < text.Count; i++) satz.Schreiben(text[i], xTaet, y + i * 4.4f * Mm, 9.5f, Text);
-            satz.Schreiben(Stand(z.Posten), xStand, y, 8.5f, Grau);
+            // Im PDF nur „pauschal“ (die Rechnungsnummer steht unten bei der Summe, sonst reicht die Spalte nicht).
+            satz.Schreiben(z.Posten.Stand == Zeitstand.Pauschal ? "pauschal" : Stand(z.Posten), xStand, y, 8.5f, Grau);
             satz.Schreiben(Stunden(z.Posten.Minuten ?? 0), Rechts, y, 9.5f, Text, ausrichtung: SKTextAlign.Right);
             y += text.Count * 4.4f * Mm + 1.8f * Mm;
         }
@@ -58,6 +59,16 @@ public static class Stundennachweis
         y += 3 * Mm;
         satz.Schreiben("Summe", Rand, y, 10.5f, Text, true);
         satz.Schreiben($"{Stunden(zeilen.Sum(z => z.Posten.Minuten ?? 0))} h", Rechts, y, 10.5f, Text, true, SKTextAlign.Right);
+        // Pauschale Stunden (Festpreis) gesondert ausweisen, damit klar ist, dass sie nicht einzeln verrechnet werden.
+        var pauschal = zeilen.Where(z => z.Posten.Stand == Zeitstand.Pauschal).Sum(z => z.Posten.Minuten ?? 0);
+        if (pauschal > 0)
+        {
+            y += 5.5f * Mm;
+            var nummern = zeilen.Select(z => z.Posten.PauschalRechnung).Where(n => n is not null).Distinct().ToList();
+            var festpreis = nummern.Count > 0 ? $"im Festpreis {string.Join(", ", nummern)} enthalten" : "im Festpreis enthalten";
+            satz.Schreiben($"davon pauschal ({festpreis}, nicht nach Stunden verrechnet)", Rand, y, 9.5f, Grau);
+            satz.Schreiben($"{Stunden(pauschal)} h", Rechts, y, 9.5f, Grau, ausrichtung: SKTextAlign.Right);
+        }
         RechnungPdf.Fusszeile(satz, firma);
         return satz.Fertig();
     }
@@ -79,6 +90,7 @@ public static class Stundennachweis
         Zeitstand.Laeuft => "läuft",
         Zeitstand.Intern => "intern",
         Zeitstand.Verrechnet => p.Verrechnet!,
+        Zeitstand.Pauschal => p.PauschalRechnung is { } nr ? $"pauschal · {nr}" : "pauschal",
         _ => "offen",
     };
 

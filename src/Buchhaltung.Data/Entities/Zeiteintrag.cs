@@ -19,6 +19,13 @@ public sealed class Zeiteintrag
     public int? RechnungId { get; set; }
     /// <summary>Nummer einer DoubleOut-Rechnung, der die Stunden zugeordnet wurden.</summary>
     public string? DoubleOutRechnung { get; set; }
+    /// <summary>
+    /// „Pauschal / nicht verrechnen“: Stunden eines Festpreis-Auftrags. Bleiben beim Kunden für Übersicht und Nachweis, zählen aber
+    /// nicht als offen und werden nicht nach Stunden verrechnet. Solange nicht verrechnet, lässt sich das wieder aufheben.
+    /// </summary>
+    public bool Pauschal { get; set; }
+    /// <summary>Optional die eigene Rechnung, mit der der Festpreis verrechnet wurde (für den effektiven Stundensatz).</summary>
+    public int? PauschalRechnungId { get; set; }
     public bool Verworfen { get; set; }
     public DateTime AngelegtAmUtc { get; set; }
 }
