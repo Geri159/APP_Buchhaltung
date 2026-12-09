@@ -282,3 +282,27 @@ td.einzug{padding-left:28px}
 .pf-anhang .datei-symbol{width:32px;height:38px;font-size:10px}
 .eingabe-klein{min-height:34px;padding:4px 8px;font-size:13px;max-width:320px}
 .versand{display:flex;flex-direction:column;gap:4px;border-top:1px solid rgba(255,255,255,.08);padding-top:10px}
+/* Listen ohne Querbalken: kurze Plaketten mit Zusatz darunter, Nummern nicht umbrechen, am Handy Zeilen als Karten (table.stapel). */
+.einzeilig{white-space:nowrap}
+.unterzeile{display:block;font-size:12px;color:#8a8f99;margin-top:3px;white-space:nowrap;font-family:Inter,system-ui,sans-serif}
+.unterzeile.mehrzeilig{white-space:normal}
+.stand{display:inline-flex;flex-direction:column;align-items:flex-start}
+td{hyphens:auto;overflow-wrap:break-word}
+@media (max-width:760px){
+table.stapel,.stapel tbody,.stapel tfoot{display:block}
+.stapel thead{display:none}
+.stapel tr{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 14px;padding:12px 2px;border-bottom:1px solid rgba(255,255,255,.06)}
+.stapel tfoot tr{border-bottom:0;border-top:1px solid rgba(255,255,255,.18)}
+.stapel td{display:block;padding:0;border:0;order:4}
+.stapel td.s-kopf{order:1;flex:1 1 auto}
+.stapel td.s-betrag{order:2;margin-left:auto}
+.stapel td.s-voll{order:3;flex:1 1 100%}
+.stapel td.s-ende{order:5;margin-left:auto}
+.stapel td.gedimmt-mobil{color:#a7a7a7;font-size:13px}
+.stapel td.leer{flex:1 1 100%}
+.stapel td.aktion{order:6}
+.stapel td[data-label]::before{content:attr(data-label) " ";color:#8a8f99;font-size:12px}
+.stapel tr.gewaehlt{background:rgba(var(--tv-akzent-rgb),.10)}
+.stapel tr.gewaehlt td{background:none}
+}
+@media (max-width:760px){.stapel .stand{align-items:flex-end}.stapel td.zahl{text-align:left}.stapel td.s-betrag{text-align:right}}

@@ -45,16 +45,16 @@ else
 {
     <section class="karte" aria-labelledby="gw-titel">
         <h2 id="gw-titel" style="margin-bottom:8px">Werte @_jahr</h2>
-        <div class="tabelle-box"><table>
+        <div class="tabelle-box"><table class="stapel">
             <thead><tr><th>Wert</th><th class="zahl">@_jahr</th><th>Grundlage</th><th>Stand</th><th></th></tr></thead>
             <tbody>
                 @foreach (var e in _werte)
                 {
                     var art = e.Art;
                     <tr>
-                        <td>@Grenzwerttexte.Name(art)</td>
-                        <td class="zahl">@Anzeige(art, e.Wert)</td>
-                        <td class="klein gedimmt">@Grenzwerttexte.Grundlage(art)@if (!string.IsNullOrWhiteSpace(e.Quelle) && !e.Quelle.StartsWith("Vorlage", StringComparison.Ordinal)) { <br /><span title="Herkunft">@e.Quelle</span> }</td>
+                        <td class="s-kopf">@Grenzwerttexte.Name(art)</td>
+                        <td class="zahl s-betrag">@Anzeige(art, e.Wert)</td>
+                        <td class="klein gedimmt s-voll">@Grenzwerttexte.Grundlage(art)@if (!string.IsNullOrWhiteSpace(e.Quelle) && !e.Quelle.StartsWith("Vorlage", StringComparison.Ordinal)) { <br /><span title="Herkunft">@e.Quelle</span> }</td>
                         <td>
                             @if (Grenzwerttexte.IstEinstellung(art))
                             {
@@ -69,7 +69,7 @@ else
                                 <span class="plakette warn">Vorschlag</span> <span class="pruefen">[prüfen]</span>
                             }
                         </td>
-                        <td style="white-space:nowrap">
+                        <td class="s-ende" style="white-space:nowrap">
                             @if (_bearbeiten == art)
                             {
                                 <span></span>
@@ -106,16 +106,16 @@ else
 
     <section class="karte" aria-labelledby="prot-titel">
         <h2 id="prot-titel" style="margin-bottom:8px">Protokoll</h2>
-        <div class="tabelle-box"><table>
+        <div class="tabelle-box"><table class="stapel">
             <thead><tr><th>Zeitpunkt</th><th>Wert</th><th>Änderung</th><th>Von</th></tr></thead>
             <tbody>
                 @foreach (var p in _protokoll ?? [])
                 {
                     <tr>
-                        <td class="mono" style="white-space:nowrap">@Ortszeit.AusUtc(p.ZeitUtc).ToString("dd.MM.yyyy HH:mm")</td>
-                        <td>@Grenzwerttexte.Name(p.Art) @_jahr</td>
-                        <td>@Aenderung(p)</td>
-                        <td>@p.Von</td>
+                        <td class="mono s-kopf" style="white-space:nowrap">@Ortszeit.AusUtc(p.ZeitUtc).ToString("dd.MM.yyyy HH:mm")</td>
+                        <td class="s-voll">@Grenzwerttexte.Name(p.Art) @_jahr</td>
+                        <td class="s-voll gedimmt-mobil">@Aenderung(p)</td>
+                        <td class="s-betrag gedimmt-mobil">@p.Von</td>
                     </tr>
                 }
             </tbody>

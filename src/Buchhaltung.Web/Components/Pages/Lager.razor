@@ -59,7 +59,7 @@ else
                     }
                 </div>
             </div>
-            <div class="tabelle-box"><table>
+            <div class="tabelle-box"><table class="stapel">
                 <thead><tr><th>Artikel</th><th class="zahl">Verkauf</th><th class="zahl">Ø Einkauf</th><th class="zahl">Marge</th><th>Bestand</th></tr></thead>
                 <tbody>
                     @foreach (var z in Gefiltert(_filter))
@@ -67,11 +67,11 @@ else
                         var a = z.Artikel;
                         var marge = a.Verkaufspreis - z.Stand.Schnitt;
                         <tr class="klickbar @(a.Id == _bearbeitet?.Id ? "gewaehlt" : "")" @onclick="() => Waehlen(z)">
-                            <td><button class="zeilenknopf" type="button">@a.Name</button>@if (!a.Aktiv) { <span class="plakette neutral" style="margin-left:8px">inaktiv</span> }<div class="gedimmt klein mono">@a.Nummer · je @a.Einheit</div></td>
-                            <td class="zahl">@Eingabe.Betrag(a.Verkaufspreis) €</td>
-                            <td class="zahl gedimmt">@(z.Stand.Schnitt > 0 ? Eingabe.Betrag(z.Stand.Schnitt) + " €" : "—")</td>
-                            <td class="zahl">@(z.Stand.Schnitt > 0 ? $"{Eingabe.Betrag(marge)} €" + (a.Verkaufspreis > 0 ? $" · {Math.Round(marge / a.Verkaufspreis * 100):0} %" : "") : "—")</td>
-                            <td>
+                            <td class="s-kopf"><button class="zeilenknopf" type="button">@a.Name</button>@if (!a.Aktiv) { <span class="plakette neutral" style="margin-left:8px">inaktiv</span> }<div class="gedimmt klein mono">@a.Nummer · je @a.Einheit</div></td>
+                            <td class="zahl s-betrag">@Eingabe.Betrag(a.Verkaufspreis) €</td>
+                            <td class="zahl gedimmt" data-label="Ø Einkauf">@(z.Stand.Schnitt > 0 ? Eingabe.Betrag(z.Stand.Schnitt) + " €" : "—")</td>
+                            <td class="zahl" data-label="Marge">@(z.Stand.Schnitt > 0 ? $"{Eingabe.Betrag(marge)} €" + (a.Verkaufspreis > 0 ? $" · {Math.Round(marge / a.Verkaufspreis * 100):0} %" : "") : "—")</td>
+                            <td class="s-voll">
                                 <div class="bestand">
                                     <div style="display:flex;justify-content:space-between;gap:8px"><b>@Eingabe.Menge(z.Stand.Bestand) / min. @Eingabe.Menge(a.Mindestbestand)</b><span class="plakette @StufeKlasse(z.Stufe)">@Bestandsstand.Text(z.Stufe)</span></div>
                                     <div class="leiste"><span class="@z.Stufe.ToString().ToLowerInvariant()" style="width:@((int)Math.Round(Bestandsstand.Balken(z.Stand.Bestand, a.Mindestbestand) * 100))%"></span></div>
