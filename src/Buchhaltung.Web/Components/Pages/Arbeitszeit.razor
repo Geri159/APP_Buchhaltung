@@ -56,19 +56,19 @@
                 </select>
             </div>
         </div>
-        <div class="tabelle-box"><table>
+        <div class="tabelle-box"><table class="stapel">
             <thead><tr><th>Datum</th><th>Kunde</th><th>Tätigkeit</th><th>Zeit</th><th class="zahl">Dauer</th><th>Stand</th><th></th></tr></thead>
             <tbody>
                 @foreach (var z in _zeilen)
                 {
                     var p = z.Posten;
                     <tr>
-                        <td>@p.Datum.ToString("dd.MM.")</td>
-                        <td>@p.Kunde</td>
-                        <td>@p.Taetigkeit</td>
+                        <td class="s-kopf">@p.Datum.ToString("dd.MM.")</td>
+                        <td class="s-voll">@p.Kunde</td>
+                        <td class="s-voll gedimmt-mobil">@p.Taetigkeit</td>
                         <td class="gedimmt" style="white-space:nowrap">@z.Von.ToString("HH:mm") – @(z.Bis is { } b ? b.ToString("HH:mm") : "läuft")</td>
-                        <td class="zahl">@(p.Minuten is { } m ? Eingabe.Stunden(m) : "—")</td>
-                        <td><span class="plakette @(p.Stand switch { Zeitstand.Laeuft => "info", Zeitstand.Offen => "warn", Zeitstand.Verrechnet => "ok", _ => "neutral" })">@Stundennachweis.Stand(p)</span></td>
+                        <td class="zahl s-betrag">@(p.Minuten is { } m ? Eingabe.Stunden(m) : "—")</td>
+                        <td class="s-ende"><span class="plakette @(p.Stand switch { Zeitstand.Laeuft => "info", Zeitstand.Offen => "warn", Zeitstand.Verrechnet => "ok", _ => "neutral" })">@Stundennachweis.Stand(p)</span></td>
                         <td class="aktion" style="white-space:nowrap">
                             @if (p.Verrechnet is null && p.Stand is Zeitstand.Offen or Zeitstand.Intern or Zeitstand.Laeuft)
                             {
@@ -80,7 +80,7 @@
                 }
                 @if (_zeilen.Count == 0) { <tr><td colspan="7" class="leer">Keine Einträge im gewählten Zeitraum.</td></tr> }
             </tbody>
-            <tfoot><tr><td colspan="4">Summe</td><td class="zahl">@Eingabe.Stunden(_zeilen.Sum(z => z.Posten.Minuten ?? 0))</td><td colspan="2"></td></tr></tfoot>
+            <tfoot><tr><td colspan="4" class="s-kopf">Summe</td><td class="zahl s-betrag">@Eingabe.Stunden(_zeilen.Sum(z => z.Posten.Minuten ?? 0))</td><td colspan="2"></td></tr></tfoot>
         </table></div>
         <div style="display:flex;flex-wrap:wrap;gap:10px">
             @if (FilterKunde is { } fk)
