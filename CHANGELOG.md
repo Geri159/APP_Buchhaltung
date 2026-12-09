@@ -5,6 +5,10 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 
 ## [Unveröffentlicht]
 ### Behoben
+- Server: Die App blieb gestoppt (502), nachdem das automatische Ubuntu-Update MySQL neu gestartet hatte. Der Dienst hing mit
+  `Requires=mysql.service` an MySQL und wurde mitgestoppt, aber nicht wieder gestartet. Jetzt `Wants=` und `Restart=always`;
+  das Update aus der App startet die App außerdem in jedem Fall wieder (auch bei Abbruch). Bestehende Server nachrüsten:
+  docs/einrichtung-mini-pc.md, Abschnitt 7.
 - Einstellungen, Karten „Firmenlogo“ und „App-Symbol“: Der Knopf „Datei wählen“ öffnete keinen Dateidialog (die Knopfreihe lag
   über dem unsichtbaren Datei-Feld). Klicks darauf gehen jetzt zum Datei-Feld durch, „Entfernen“ funktioniert weiter.
 ### Neu
