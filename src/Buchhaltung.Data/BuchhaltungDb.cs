@@ -107,6 +107,7 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
             e.HasIndex(x => x.Datum);
             e.HasOne<Kunde>().WithMany().HasForeignKey(x => x.KundeId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Rechnung>().WithMany().HasForeignKey(x => x.RechnungId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Rechnung>().WithMany().HasForeignKey(x => x.PauschalRechnungId).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<Protokolleintrag>(e =>

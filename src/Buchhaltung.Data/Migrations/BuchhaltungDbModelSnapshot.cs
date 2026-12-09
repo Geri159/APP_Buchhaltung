@@ -1366,6 +1366,12 @@ namespace Buchhaltung.Data.Migrations
                     b.Property<int?>("Minuten")
                         .HasColumnType("int");
 
+                    b.Property<bool>("Pauschal")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int?>("PauschalRechnungId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("RechnungId")
                         .HasColumnType("int");
 
@@ -1385,6 +1391,8 @@ namespace Buchhaltung.Data.Migrations
                     b.HasIndex("Datum");
 
                     b.HasIndex("KundeId");
+
+                    b.HasIndex("PauschalRechnungId");
 
                     b.HasIndex("RechnungId");
 
@@ -1681,6 +1689,11 @@ namespace Buchhaltung.Data.Migrations
                     b.HasOne("Buchhaltung.Data.Entities.Kunde", null)
                         .WithMany()
                         .HasForeignKey("KundeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Buchhaltung.Data.Entities.Rechnung", null)
+                        .WithMany()
+                        .HasForeignKey("PauschalRechnungId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Buchhaltung.Data.Entities.Rechnung", null)

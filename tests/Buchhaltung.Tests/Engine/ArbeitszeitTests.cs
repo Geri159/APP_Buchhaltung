@@ -73,4 +73,52 @@ public sealed class ArbeitszeitTests
         Assert.Equal([3], pos[1].ZeiteintragIds!);
         Assert.Empty(Stundenuebernahme.AlsPositionen(Beispiel, 99, 80m));
     }
+
+    private static readonly Zeitposten[] MitPauschal =
+    [
+        new(1, 1, "DC Oche Innsbruck", "Turnierseite", new DateOnly(2027, 9, 14), 120, null, true, 50, "RE-2027-0005"),
+        new(2, 1, "DC Oche Innsbruck", "Einschulung", new DateOnly(2027, 8, 20), 240, null, true, 50, "RE-2027-0005"),
+        new(3, 1, "DC Oche Innsbruck", "Drucker", new DateOnly(2027, 9, 15), 60, null),
+        new(4, 2, "Landesdartverband Muster", "Ligaplan", new DateOnly(2027, 9, 10), 90, null, true),
+        new(5, 2, "Landesdartverband Muster", "Alt", new DateOnly(2027, 9, 9), 30, "RE-2027-0001", true),
+    ];
+
+    [Fact]
+    public void Pauschale_Stunden_zaehlen_nicht_als_offen_aber_beim_Kunden()
+    {
+        Assert.Equal(Zeitstand.Pauschal, MitPauschal[0].Stand);
+        Assert.Equal(Zeitstand.Verrechnet, MitPauschal[4].Stand);
+        var k = Zeitauswertung.Kennzahlen(MitPauschal, new DateOnly(2027, 9, 15), Saetze);
+        Assert.Equal(60, k.MinutenOffen);
+        Assert.Equal(75m, k.BetragOffen);
+        Assert.Equal(120 + 90, k.MinutenMonatPauschal);
+        Assert.Equal(120 + 60 + 90 + 30, k.MinutenMonat);
+
+        var liste = Zeitauswertung.JeKunde(MitPauschal, new DateOnly(2027, 9, 1), Saetze);
+        var oche = liste.Single(x => x.KundeId == 1);
+        Assert.Equal(60, oche.MinutenOffen);
+        Assert.Equal(120, oche.MinutenPauschal);
+        Assert.Equal(180, oche.MinutenGesamt);
+        Assert.Equal(75m, oche.BetragOffen);
+    }
+
+    [Fact]
+    public void Pauschale_Stunden_werden_nicht_in_Rechnungen_uebernommen()
+    {
+        var pos = Stundenuebernahme.AlsPositionen(MitPauschal, 1, 75m);
+        Assert.Equal([3], pos.Single().ZeiteintragIds!);
+        Assert.Empty(Stundenuebernahme.AlsPositionen(MitPauschal, 2, 75m));
+    }
+
+    [Fact]
+    public void Festpreis_Auftrag_zeigt_Stunden_aller_Monate_und_effektiven_Stundensatz()
+    {
+        var rechnungen = new Dictionary<int, (string, decimal)> { [50] = ("RE-2027-0005", 450m) };
+        var a = Zeitauswertung.Pauschalauftraege(MitPauschal, rechnungen).Single();
+        Assert.Equal("RE-2027-0005", a.Nummer);
+        Assert.Equal(360, a.Minuten);
+        Assert.Equal(75m, a.EffektiverStundensatz);
+        Assert.Equal(33.33m, new Pauschalauftrag(1, "x", "y", 100m, 180).EffektiverStundensatz);
+        Assert.Null(new Pauschalauftrag(1, "x", "y", 100m, 0).EffektiverStundensatz);
+    }
 }

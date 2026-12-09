@@ -147,6 +147,12 @@ public sealed class RechnungDienst(BuchhaltungDb db, TimeProvider zeit, Belegabl
         foreach (var z in freizugeben) z.RechnungId = null;
         var frei = freizugeben.Count;
         if (frei > 0) Protokoll.Schreiben(db, zeit, von, "Zeiteintrag", null, "wieder offen", $"{frei} Einträge durch Storno von {r.Nummer}");
+        // Pauschale Stunden bleiben pauschal, verlieren aber den Bezug zur stornierten Festpreis-Rechnung.
+        foreach (var z in await db.Zeiteintraege.Where(z => z.PauschalRechnungId == id).ToListAsync(ct))
+        {
+            z.PauschalRechnungId = null;
+            Protokoll.Schreiben(db, zeit, von, "Zeiteintrag", z.Id, "Pauschal-Rechnung gelöst", $"Pauschal-Rechnung: {r.Nummer} → keine (Storno)");
+        }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return neu.Id;
@@ -245,5 +251,7 @@ public sealed class RechnungDienst(BuchhaltungDb db, TimeProvider zeit, Belegabl
             throw new InvalidOperationException("Übernommene Stunden passen nicht zum Kunden oder gibt es nicht mehr.");
         if (eintraege.Any(z => z.DoubleOutRechnung is not null || (z.RechnungId is not null && z.RechnungId != rechnungId)))
             throw new InvalidOperationException("Übernommene Stunden sind schon verrechnet.");
+        if (eintraege.Any(z => z.Pauschal))
+            throw new InvalidOperationException("Pauschal markierte Stunden werden nicht nach Stunden verrechnet. Zuerst „pauschal“ aufheben.");
     }
 }

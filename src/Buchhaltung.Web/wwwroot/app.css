@@ -40,6 +40,7 @@ tr.gewaehlt td{background:rgba(var(--tv-akzent-rgb),.10)}
 .warn{background:rgba(240,173,33,.16);color:#ffcf4d}
 .info{background:rgba(47,125,225,.18);color:#a9cbf7}
 .neutral{background:rgba(255,255,255,.08);color:#cfcfcf}
+.pauschal{background:rgba(155,120,230,.18);color:#cdb8f6}
 .pruefen{color:#ffc107;background:rgba(255,193,7,.12);padding:1px 5px;border-radius:4px;font-size:12px;font-weight:700;white-space:nowrap}
 .minus{color:#ff9aa8}
 .protokoll{max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-word;background:rgba(0,0,0,.28);border-radius:8px;padding:10px 12px;margin:8px 0 0;font-size:12px}
@@ -81,6 +82,7 @@ tr.gewaehlt td{background:rgba(var(--tv-akzent-rgb),.10)}
 .leiste{height:10px;border-radius:5px;background:rgba(255,255,255,.08);overflow:hidden;display:flex}
 .leiste .verr{background:rgba(var(--tv-akzent-rgb),.45)}
 .leiste .off{background:var(--tv-akzent)}
+.leiste .pausch{background:repeating-linear-gradient(135deg,rgba(155,120,230,.75) 0 4px,rgba(155,120,230,.35) 4px 8px)}
 .filter{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .filter select{max-width:280px}
 tr.versteckt{display:none}
