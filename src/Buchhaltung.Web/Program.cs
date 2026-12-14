@@ -52,6 +52,7 @@ if (!string.IsNullOrWhiteSpace(verbindung))
     builder.Services.AddSingleton<MailZugang>();
     builder.Services.AddScoped<IMailVersand, MailVersand>();
     builder.Services.AddScoped<RechnungsversandDienst>();
+    builder.Services.AddScoped<MahnDienst>();
     builder.Services.AddScoped<PostfachDienst>();
     builder.Services.AddSingleton<PostfachAbruf>();
     builder.Services.AddHostedService(d => d.GetRequiredService<PostfachAbruf>());

@@ -85,10 +85,18 @@ public sealed class UebersichtDienst(BuchhaltungDb db, TimeProvider zeit, Einnah
         var anteile = await AnteileDienst.AnzahlFaelligAsync(db, heute, ct);
         if (anteile > 0) aufgaben.Add(new($"{anteile} {(anteile == 1 ? "wiederkehrender Anteil" : "wiederkehrende Anteile")} zu bestätigen", "Ausgaben", "ausgaben/anteile"));
         var zeilen = await einnahmen.ZeilenAsync(heute.Year, ct);
+        var mahnstand = (await MahnDienst.UeberfaelligAsync(db, heute, await new EinstellungDienst(db, zeit).MahnstufenAsync(ct), ct))
+            .ToDictionary(m => m.Nummer);
         foreach (var z in zeilen.Where(z => z.IstOffen && z.Faellig is { } f && f < heute).OrderBy(z => z.Faellig).Take(5))
         {
             var tage = heute.DayNumber - z.Faellig!.Value.DayNumber;
-            aufgaben.Add(new($"Rechnung {z.Nummer} ({z.Kunde}) seit {tage} {(tage == 1 ? "Tag" : "Tagen")} überfällig", "Einnahmen", "einnahmen", true));
+            var text = $"Rechnung {z.Nummer} ({z.Kunde}) seit {tage} {(tage == 1 ? "Tag" : "Tagen")} überfällig";
+            // Eigene Rechnungen: Mahnstufe nennen und zur Rechnung führen.
+            if (mahnstand.TryGetValue(z.Nummer, out var m))
+                aufgaben.Add(new(m.Naechste is { Faellig: true } n ? $"{text} · {n.Vorlage.Name} fällig" : m.Bisher is { } b ? $"{text} · {b.StufeName} am {b.Datum:dd.MM.}" : text,
+                    "Einnahmen", $"rechnungen?mahnen={m.RechnungId}", true));
+            else
+                aufgaben.Add(new(text, "Einnahmen", "einnahmen", true));
         }
         var offenGw = g.Unbestaetigt.Count(a => a is not (GrenzwertArt.AmpelGelbProzent or GrenzwertArt.AmpelRotProzent));
         if (offenGw > 0) aufgaben.Add(new($"{offenGw} Grenzwerte {jahr} noch nicht bestätigt", "Grenzwerte", $"grenzwerte?jahr={jahr}"));

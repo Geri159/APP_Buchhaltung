@@ -46,3 +46,30 @@ public sealed class Rechnungszahlung
     public DateTime AngelegtAmUtc { get; set; }
     public string AngelegtVon { get; set; } = "";
 }
+
+/// <summary>
+/// Eine Mahnung (oder Zahlungserinnerung) zu einer eigenen Rechnung: per E-Mail geschickt oder nur vermerkt (Brief, Telefon). Wird nur angehängt,
+/// nie geändert; auch ein fehlgeschlagener Versand bleibt stehen (zählt aber nicht als Mahnstufe).
+/// </summary>
+public sealed class Mahnung
+{
+    public int Id { get; set; }
+    public int RechnungId { get; set; }
+    /// <summary>1 = erste Stufe der Einstellung.</summary>
+    public int Stufe { get; set; }
+    /// <summary>Name der Stufe zum Zeitpunkt der Mahnung (die Einstellung kann sich später ändern).</summary>
+    public string StufeName { get; set; } = "";
+    public DateOnly Datum { get; set; }
+    public DateOnly NeueFrist { get; set; }
+    public decimal Offen { get; set; }
+    /// <summary>„E-Mail“ oder „vermerkt“.</summary>
+    public string Weg { get; set; } = "";
+    public string? An { get; set; }
+    public string? UmgeleitetAn { get; set; }
+    public string Betreff { get; set; } = "";
+    public string Text { get; set; } = "";
+    public bool Ok { get; set; }
+    public string? Fehler { get; set; }
+    public DateTime ZeitUtc { get; set; }
+    public string Von { get; set; } = "";
+}

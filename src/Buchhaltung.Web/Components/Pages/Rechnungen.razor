@@ -17,6 +17,35 @@
     </div>
 </div>
 
+@if (_mahnliste.Count > 0)
+{
+    var faellig = _mahnliste.Count(m => m.Naechste is { Faellig: true });
+    <section class="karte" style="display:flex;flex-direction:column;gap:12px" aria-labelledby="mahn-titel">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+            <h2 id="mahn-titel">@(faellig > 0 ? $"Mahnungen fällig ({faellig})" : $"Überfällige Rechnungen ({_mahnliste.Count})")</h2>
+            <span class="gedimmt klein">Stufen, Fristen und Texte unter <a href="einstellungen#mahn-titel">Einstellungen › Mahnwesen</a></span>
+        </div>
+        <div class="tabelle-box"><table class="stapel">
+            <thead><tr><th>Nummer</th><th>Kunde</th><th>Fällig</th><th class="zahl">Offen</th><th>Bisher</th><th>Jetzt</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var m in _mahnliste)
+                {
+                    var tage = m.TageUeberfaellig(Ortszeit.Heute(Zeit));
+                    <tr class="@(m.RechnungId == _id ? "gewaehlt" : "")">
+                        <td class="mono einzeilig s-kopf">@m.Nummer</td>
+                        <td class="s-voll">@m.Kunde</td>
+                        <td class="einzeilig" data-label="Fällig">@m.Faellig.ToString("dd.MM.yy")<span class="unterzeile">seit @tage @(tage == 1 ? "Tag" : "Tagen")</span></td>
+                        <td class="zahl s-betrag">@Eingabe.Betrag(m.Offen)</td>
+                        <td>@if (m.Bisher is { } b) { <span class="stand"><span class="plakette warn">@b.StufeName</span><span class="unterzeile">am @b.Datum.ToString("dd.MM.") · Frist @b.NeueFrist.ToString("dd.MM.")</span></span> } else { <span class="gedimmt">—</span> }</td>
+                        <td>@if (m.Naechste is { } n) { <span class="stand"><span class="plakette @(n.Faellig ? (n.Stufe == 1 ? "warn" : "rot") : "neutral")">@n.Vorlage.Name</span><span class="unterzeile">@(n.Faellig ? $"neue Frist {n.NeueFrist:dd.MM.}" : $"ab {n.AbDatum:dd.MM.}")</span></span> } else { <span class="gedimmt klein">alle Stufen geschickt</span> }</td>
+                        <td class="s-ende aktion">@if (m.Naechste is { Faellig: true } nf) { <button class="knopf-rand knopf-klein" type="button" @onclick="() => MahnungVorbereiten(m.RechnungId)">@(nf.Stufe == 1 ? "Erinnerung" : "Mahnung") vorbereiten</button> } else { <button class="link-knopf" type="button" @onclick="() => Oeffnen(m.RechnungId)">Öffnen</button> }</td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+    </section>
+}
+
 <section class="karte" style="display:flex;flex-direction:column;gap:14px" aria-labelledby="liste-titel">
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
         <h2 id="liste-titel">Alle Rechnungen @_jahr</h2>
@@ -151,6 +180,10 @@
                     <a class="knopf" href="rechnungen/@_id/pdf" target="_blank" rel="noopener">PDF öffnen</a>
                     <a class="knopf-rand" href="rechnungen/@_id/pdf?herunterladen=true" download>Herunterladen</a>
                     <button class="knopf-rand" type="button" @onclick="MailOeffnen">Per E-Mail senden …</button>
+                    @if (_mahnliste.Any(m => m.RechnungId == _id))
+                    {
+                        <button class="knopf-rand" type="button" @onclick="() => MahnungVorbereiten(_id)">Mahnen …</button>
+                    }
                     @if (_art == Rechnungsart.Rechnung && Aktuell?.StorniertDurch is null)
                     {
                         <button class="knopf-rand" type="button" @onclick="() => _dialog = Dialog.Zahlung">Zahlung erfassen</button>
@@ -167,7 +200,24 @@
                 <span class="gedimmt klein" style="margin-left:auto">Summe <b style="color:#fff;font-size:18px">@Eingabe.Betrag(Inhalt().Summe) €</b></span>
             </div>
             @if (_dialog == Dialog.Mail) { @MailInhalt }
+            else if (_dialog == Dialog.Mahnung) { @MahnInhalt }
             else if (_dialog != Dialog.Keiner) { @DialogInhalt }
+            @if (Gesperrt && _mahnungen.Count > 0)
+            {
+                <div class="versand" aria-label="Mahnungen">
+                    @foreach (var m in _mahnungen)
+                    {
+                        <div class="klein @(m.Ok ? "" : "minus")">
+                            @(m.Weg == MahnDienst.WegVermerkt ? "✎" : "✉") <b>@m.StufeName</b> @(m.Ok ? (m.Weg == MahnDienst.WegVermerkt ? " vermerkt " : " gesendet ") : " fehlgeschlagen ")@m.Datum.ToString("dd.MM.yyyy")
+                            @if (m.An is { } an) { <span> an <b>@an</b></span> }
+                            <span class="gedimmt">· offen @Eingabe.Betrag(m.Offen) € · Frist @m.NeueFrist.ToString("dd.MM.yyyy")</span>
+                            @if (m.UmgeleitetAn is { } u) { <span class="gedimmt">(Testbetrieb, ging an @u)</span> }
+                            @if (m.Fehler is { } f) { <span>: @f</span> }
+                            <span class="gedimmt"> · @m.Von</span>
+                        </div>
+                    }
+                </div>
+            }
             @if (Gesperrt && _versand.Count > 0)
             {
                 <div class="versand" aria-label="E-Mail-Versand">
@@ -217,7 +267,7 @@
 }
 
 @code {
-    private static readonly (string, string)[] Filter = [("alle", "Alle"), ("entwuerfe", "Entwürfe"), ("offen", "Offen"), ("bezahlt", "Bezahlt")];
+    private static readonly (string, string)[] Filter = [("alle", "Alle"), ("entwuerfe", "Entwürfe"), ("offen", "Offen"), ("ueberfaellig", "Überfällig"), ("bezahlt", "Bezahlt")];
 
     private sealed class PosZeile
     {
@@ -230,9 +280,17 @@
         public Rechnungsposition Position => new(Text, Eingabe.Zahl(Menge) ?? 0, Einheit, Eingabe.Zahl(Preis) ?? 0, Ids, ArtikelId);
     }
 
-    private enum Dialog { Keiner, Zahlung, Storno, Gutschrift, Mail }
+    private enum Dialog { Keiner, Zahlung, Storno, Gutschrift, Mail, Mahnung }
 
     [SupplyParameterFromQuery(Name = "stunden")] public int? StundenKunde { get; set; }
+    [SupplyParameterFromQuery(Name = "mahnen")] public int? MahnenId { get; set; }
+
+    // Mahnwesen
+    private List<Mahnzeile> _mahnliste = [];
+    private List<Mahnung> _mahnungen = [];
+    private int _mStufe;
+    private string? _mFrist, _mAn, _mBetreff, _mText, _mStufeName;
+    private decimal _mOffen;
 
     private int _jahr;
     private List<Rechnungszeile> _liste = [];
@@ -294,6 +352,11 @@
             await OffeneStundenLaden();
             StundenUebernehmen();
         }
+        else if (MahnenId is { } m && _mahnliste.Any(x => x.RechnungId == m))
+        {
+            if (_mahnliste.First(x => x.RechnungId == m).Naechste is { Faellig: true }) await MahnungVorbereiten(m);
+            else await Oeffnen(m);
+        }
     }
 
     private async Task Laden()
@@ -301,12 +364,14 @@
         _liste = await Mit<RechnungDienst, List<Rechnungszeile>>(d => d.ListeAsync(_jahr));
         _kunden = await Mit<KundenDienst, List<Kunde>>(d => d.ListeAsync());
         _artikel = await Mit<LagerDienst, List<Artikelzeile>>(d => d.AuswahlAsync());
+        _mahnliste = await Mit<MahnDienst, List<Mahnzeile>>(d => d.UeberfaelligAsync());
     }
 
     private IEnumerable<Rechnungszeile> Gefiltert(string f) => f switch
     {
         "entwuerfe" => _liste.Where(z => z.Stand == Rechnungsstand.Entwurf),
         "offen" => _liste.Where(z => z.IstOffen),
+        "ueberfaellig" => _liste.Where(z => z.IstOffen && z.Faellig < Ortszeit.Heute(Zeit)),
         "bezahlt" => _liste.Where(z => z.Art == Rechnungsart.Rechnung && z.Stand == Rechnungsstand.Ausgestellt && z.Bezahlt >= z.Betrag && z.Betrag > 0),
         _ => _liste,
     };
@@ -322,6 +387,7 @@
         if (z.Bezahlt >= z.Betrag) return ("bezahlt", $"am {z.BezahltAm:dd.MM.}");
         if (z.Bezahlt > 0) return ("teilweise bezahlt", $"offen {Eingabe.Betrag(z.Betrag - z.Bezahlt)}");
         var tage = heute.DayNumber - z.Faellig.DayNumber;
+        if (tage > 0 && _mahnliste.FirstOrDefault(m => m.RechnungId == z.Id)?.Bisher is { } b) return ("überfällig", $"{b.StufeName} {b.Datum:dd.MM.}");
         return tage > 0 ? ("überfällig", $"seit {tage} {(tage == 1 ? "Tag" : "Tagen")}") : ("offen", $"fällig {z.Faellig:dd.MM.}");
     }
 
@@ -378,6 +444,7 @@
         _pruefung = []; _meldung = null; Fehler = null; _dialog = Dialog.Keiner;
         _editorOffen = true;
         _versand = r.Stand == Rechnungsstand.Ausgestellt ? await Mit<RechnungsversandDienst, List<Rechnungsversand>>(d => d.VerlaufAsync(r.Id)) : [];
+        _mahnungen = r.Stand == Rechnungsstand.Ausgestellt ? await Mit<MahnDienst, List<Mahnung>>(d => d.VerlaufAsync(r.Id)) : [];
         await OffeneStundenLaden();
     }
 
@@ -612,6 +679,78 @@
             if (!ok) return;
             _dialog = Dialog.Keiner;
             _meldung = v?.UmgeleitetAn is { } u ? $"{_nummer} gesendet (Testbetrieb: an {u} statt an {an})." : $"{_nummer} an {an} gesendet.";
+        }
+        finally { _sendet = false; }
+    }
+
+    private async Task MahnungVorbereiten(int id)
+    {
+        if (_id != id || !_editorOffen) await Oeffnen(id);
+        await MahnEntwurf(null);
+    }
+
+    private async Task MahnEntwurf(int? stufe)
+    {
+        _meldung = null;
+        if (!await Versuchen(async () =>
+            {
+                var e = await Mit<MahnDienst, Mahnentwurf>(d => d.EntwurfAsync(_id, stufe));
+                var w = await Mit<EinstellungDienst, MailWerte>(d => MailZugang.LesenAsync(d));
+                (_mStufe, _mStufeName, _mFrist, _mAn, _mBetreff, _mText, _mOffen) = (e.Stufe, e.StufeName, e.NeueFrist.ToString("dd.MM.yyyy"), e.An, e.Betreff, e.Text, e.Offen);
+                (_mailBereit, _mailHinweis, _mailDatei) = (w.Bereit, w.Hinweis, e.Dateiname);
+                _mahnStufen = await Mit<EinstellungDienst, IReadOnlyList<Mahnstufe>>(d => d.MahnstufenAsync());
+            })) return;
+        _dialog = Dialog.Mahnung;
+    }
+
+    private IReadOnlyList<Mahnstufe> _mahnStufen = [];
+
+    private RenderFragment MahnInhalt => __builder =>
+    {
+        var zeile = _mahnliste.FirstOrDefault(m => m.RechnungId == _id);
+        <div class="karte" style="display:flex;flex-direction:column;gap:12px;background:#121318">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+                <h2>@_mStufeName zu @_nummer</h2>
+                @if (zeile is not null) { var t = zeile.TageUeberfaellig(Ortszeit.Heute(Zeit)); <span class="plakette rot">überfällig seit @t @(t == 1 ? "Tag" : "Tagen") · offen @Eingabe.Betrag(_mOffen) €</span> }
+            </div>
+            @if (_mailHinweis is { } h && !_mailBereit) { <div class="hinweis warn">@h E-Mail geht erst nach dem Einrichten; „Nur vermerken“ geht immer. <a href="einstellungen#mail-titel">Zu den Einstellungen</a></div> }
+            <div class="felder">
+                <div class="feld"><label for="mh-stufe">Stufe</label>
+                    <select id="mh-stufe" class="eingabe" value="@_mStufe" @onchange="e => MahnEntwurf(int.TryParse(e.Value?.ToString(), out var s) ? s : null)">
+                        @for (var i = 0; i < _mahnStufen.Count; i++) { var nr = i + 1; <option value="@nr">@_mahnStufen[i].Name</option> }
+                    </select></div>
+                <div class="feld"><label for="mh-frist">Neue Zahlungsfrist</label><input id="mh-frist" class="eingabe" placeholder="TT.MM.JJJJ" @bind="_mFrist" /></div>
+                <div class="feld" style="flex:2 1 260px"><label for="mh-an">An</label><input id="mh-an" class="eingabe" type="email" placeholder="E-Mail des Kunden" @bind="_mAn" /></div>
+            </div>
+            <div class="feld"><label for="mh-betreff">Betreff</label><input id="mh-betreff" class="eingabe" @bind="_mBetreff" /></div>
+            <div class="feld"><label for="mh-text">Text</label><textarea id="mh-text" class="eingabe" rows="9" @bind="_mText"></textarea></div>
+            <div class="gedimmt klein">Anhang: <span class="mono">📎 @_mailDatei</span> (Originalrechnung aus der Belegablage)</div>
+            <div class="knopfreihe">
+                <button class="knopf" type="button" disabled="@(!_mailBereit || _sendet)" @onclick="() => MahnungAusfuehren(true)">@(_sendet ? "Wird gesendet …" : "Per E-Mail senden")</button>
+                <button class="knopf-rand" type="button" disabled="@_sendet" @onclick="() => MahnungAusfuehren(false)">Nur vermerken (Brief/Telefon)</button>
+                <button class="knopf-rand" type="button" @onclick="() => _dialog = Dialog.Keiner">Abbrechen</button>
+            </div>
+            <p class="gedimmt klein" style="margin:0">Jede Mahnung steht unter der Rechnung und im Protokoll; die Rechnung selbst bleibt unverändert. Mahnspesen und Verzugszinsen rechnet die Buchhaltung nicht <span class="pruefen">[prüfen]</span>.</p>
+        </div>
+    };
+
+    private async Task MahnungAusfuehren(bool perMail)
+    {
+        if (Eingabe.Datum(_mFrist) is not { } frist) { Fehler = "Neue Frist bitte als TT.MM.JJJJ."; return; }
+        _sendet = true;
+        try
+        {
+            var (an, betreff, text, stufe) = (_mAn ?? "", _mBetreff ?? "", _mText ?? "", _mStufe);
+            Mahnung? m = null;
+            var ok = await Versuchen(async () => m = perMail
+                ? await Mit<MahnDienst, Mahnung>(d => d.SendenAsync(_id, stufe, frist, an, betreff, text, Benutzer))
+                : await Mit<MahnDienst, Mahnung>(d => d.VermerkenAsync(_id, stufe, frist, betreff, text, Benutzer)));
+            _mahnungen = await Mit<MahnDienst, List<Mahnung>>(d => d.VerlaufAsync(_id));
+            if (!ok) return;
+            _dialog = Dialog.Keiner;
+            await Laden();
+            _meldung = m!.Weg == MahnDienst.WegVermerkt ? $"{m.StufeName} zu {_nummer} vermerkt."
+                : m.UmgeleitetAn is { } u ? $"{m.StufeName} zu {_nummer} gesendet (Testbetrieb: an {u} statt an {an})." : $"{m.StufeName} zu {_nummer} an {an} gesendet.";
         }
         finally { _sendet = false; }
     }

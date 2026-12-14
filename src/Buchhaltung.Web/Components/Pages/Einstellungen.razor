@@ -273,6 +273,36 @@ else
             <p class="gedimmt klein" style="margin:0">Rechnungen gehen über dieses Postfach mit dem PDF im Anhang an die E-Mail des Kunden. Das Postfach wird nur gelesen (nichts gelöscht oder verschoben). PDFs und Bilder aus neuen Mails erscheinen unter Ausgaben zum Buchen; gebucht wird erst auf Knopfdruck. Das Passwort wird verschlüsselt gespeichert. Leere Felder nimmt die App aus der Umgebung (<span class="mono">Mail__Host</span> …). Aus der Test-Datenbank geht nie etwas an Kunden, nur mit „Umleiten an“.</p>
         </section>
 
+        <section class="karte" aria-labelledby="mahn-titel">
+            <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                <h2 id="mahn-titel">Mahnwesen</h2>
+                <span class="plakette neutral">@_stufen.Count @(_stufen.Count == 1 ? "Stufe" : "Stufen")</span>
+            </div>
+            @for (var i = 0; i < _stufen.Count; i++)
+            {
+                var st = _stufen[i];
+                var nr = i + 1;
+                <details>
+                    <summary class="klein"><b>@nr. @st.Name</b> <span class="gedimmt">· @(i == 0 ? $"{st.TageDanach} Tage nach Fälligkeit" : $"{st.TageDanach} Tage nach der vorigen") · neue Frist @st.FristTage Tage</span></summary>
+                    <div class="felder" style="margin-top:10px">
+                        <div class="feld"><label for="ms-name-@nr">Name</label><input id="ms-name-@nr" class="eingabe" @bind="st.Name" /></div>
+                        <div class="feld"><label for="ms-tage-@nr">@(i == 0 ? "Tage nach Fälligkeit" : "Tage nach der vorigen Mahnung")</label><input id="ms-tage-@nr" class="eingabe" inputmode="numeric" @bind="st.TageDanach" /></div>
+                        <div class="feld"><label for="ms-frist-@nr">Neue Frist (Tage)</label><input id="ms-frist-@nr" class="eingabe" inputmode="numeric" @bind="st.FristTage" /></div>
+                        <div class="feld breit"><label for="ms-betreff-@nr">Betreff</label><input id="ms-betreff-@nr" class="eingabe" @bind="st.Betreff" /></div>
+                        <div class="feld breit"><label for="ms-text-@nr">Text</label><textarea id="ms-text-@nr" class="eingabe" rows="8" @bind="st.Text"></textarea></div>
+                    </div>
+                    @if (_stufen.Count > 1) { <button class="link-knopf" type="button" @onclick="() => _stufen.Remove(st)">Stufe entfernen</button> }
+                </details>
+            }
+            <p class="gedimmt klein" style="margin:0">Platzhalter: @string.Join(", ", Buchhaltung.Engine.Rechnungen.Mahnwesen.Platzhalter.Select(x => $"{x.Name} = {x.Bedeutung}")). Eine Stufe wird frühestens nach Ablauf der Frist der vorigen vorgeschlagen. Geschickt wird nur auf Knopfdruck unter Rechnungen.</p>
+            <div class="knopfreihe">
+                <button class="knopf" type="button" @onclick="MahnstufenSpeichern">Mahnwesen speichern</button>
+                @if (_stufen.Count < 5) { <button class="knopf-rand" type="button" @onclick="StufeHinzufuegen">+ Stufe</button> }
+                <button class="knopf-rand" type="button" @onclick="MahnstufenVorschlag">Vorschlag laden</button>
+            </div>
+            @if (_mahnText is not null) { <div class="okbox" role="status">@_mahnText</div> }
+        </section>
+
         <section class="karte" aria-labelledby="sicher-titel">
             <h2 id="sicher-titel">Anmeldung und Sicherheit</h2>
             <div>
@@ -415,6 +445,7 @@ else
             _hatMailPasswort = !string.IsNullOrEmpty(await d.LesenAsync(EinstellungDienst.MailPasswort));
             _vorlage = await d.MailvorlageAsync();
             _mailWerte = await MailZugang.LesenAsync(d);
+            _stufen = (await d.MahnstufenAsync()).Select(StufenFeld.Aus).ToList();
         });
         _m = MailFelder.Aus(_mGespeichert);
         _mailPasswort = null;
@@ -526,6 +557,38 @@ else
             }))) return;
         await Laden();
         _ok = "Einstellungen gespeichert.";
+    }
+
+    // Mahnwesen
+    private sealed class StufenFeld
+    {
+        public string Name { get; set; } = "";
+        public int TageDanach { get; set; }
+        public int FristTage { get; set; }
+        public string Betreff { get; set; } = "";
+        public string Text { get; set; } = "";
+        public static StufenFeld Aus(Buchhaltung.Engine.Rechnungen.Mahnstufe m) => new() { Name = m.Name, TageDanach = m.TageDanach, FristTage = m.FristTage, Betreff = m.Betreff, Text = m.Text };
+        public Buchhaltung.Engine.Rechnungen.Mahnstufe Nach() => new(Name ?? "", TageDanach, FristTage, Betreff ?? "", Text ?? "");
+    }
+
+    private List<StufenFeld> _stufen = [];
+    private string? _mahnText;
+
+    private async Task MahnstufenSpeichern()
+    {
+        _mahnText = null;
+        var stufen = _stufen.Select(x => x.Nach()).ToList();
+        if (await Versuchen(() => Mit<EinstellungDienst>(d => d.MahnstufenSetzenAsync(stufen, Benutzer))))
+            _mahnText = "Mahnwesen gespeichert.";
+    }
+
+    private void StufeHinzufuegen() =>
+        _stufen.Add(new StufenFeld { Name = $"{_stufen.Count}. Mahnung", TageDanach = 14, FristTage = 7, Betreff = _stufen[^1].Betreff, Text = _stufen[^1].Text });
+
+    private void MahnstufenVorschlag()
+    {
+        _stufen = Buchhaltung.Engine.Rechnungen.Mahnwesen.Vorschlag.Select(StufenFeld.Aus).ToList();
+        _mahnText = "Vorschlag geladen, noch nicht gespeichert.";
     }
 
     private async Task Verwerfen()
