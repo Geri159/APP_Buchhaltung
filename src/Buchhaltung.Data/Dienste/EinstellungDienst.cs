@@ -23,6 +23,7 @@ public sealed class EinstellungDienst(BuchhaltungDb db, TimeProvider zeit)
     public const string Mail = "Mail.Verbindung";
     public const string MailPasswort = "Mail.Passwort";
     public const string MailVorlage = "Mail.Rechnungsvorlage";
+    public const string Mahnstufen = "Mahnwesen.Stufen";
 
     public const int StandardTakt = 15;
     public const int StandardZahlungsziel = 14;
@@ -162,6 +163,27 @@ public sealed class EinstellungDienst(BuchhaltungDb db, TimeProvider zeit)
         if (string.IsNullOrWhiteSpace(v.Betreff) || string.IsNullOrWhiteSpace(v.Text))
             throw new InvalidOperationException("Betreff und Text der E-Mail-Vorlage dürfen nicht leer sein.");
         return SetzenAsync(MailVorlage, JsonSerializer.Serialize(new Buchhaltung.Engine.Post.Mailvorlage(v.Betreff.Trim(), v.Text.Trim())), von, ct);
+    }
+
+    /// <summary>Mahnstufen aus den Einstellungen; ohne Einstellung der Vorschlag (Erinnerung, 1. und 2. Mahnung).</summary>
+    public async Task<IReadOnlyList<Buchhaltung.Engine.Rechnungen.Mahnstufe>> MahnstufenAsync(CancellationToken ct = default)
+    {
+        if (await LesenAsync(Mahnstufen, ct) is not { } json) return Buchhaltung.Engine.Rechnungen.Mahnwesen.Vorschlag;
+        try
+        {
+            var s = JsonSerializer.Deserialize<List<Buchhaltung.Engine.Rechnungen.Mahnstufe>>(json);
+            return s is { Count: > 0 } ? s : Buchhaltung.Engine.Rechnungen.Mahnwesen.Vorschlag;
+        }
+        catch (JsonException) { return Buchhaltung.Engine.Rechnungen.Mahnwesen.Vorschlag; }
+    }
+
+    public Task MahnstufenSetzenAsync(IReadOnlyList<Buchhaltung.Engine.Rechnungen.Mahnstufe> stufen, string von, CancellationToken ct = default)
+    {
+        var bereinigt = stufen.Select(x => x with { Name = x.Name.Trim(), Betreff = x.Betreff.Trim(), Text = x.Text.Replace("\r\n", "\n").Trim() }).ToList();
+        if (Buchhaltung.Engine.Rechnungen.Mahnwesen.Fehler(bereinigt) is { Count: > 0 } f) throw new InvalidOperationException(string.Join(" ", f));
+        var json = JsonSerializer.Serialize(bereinigt);
+        if (json.Length > 8000) throw new InvalidOperationException("Die Mahntexte sind zusammen zu lang (höchstens etwa 7.500 Zeichen).");
+        return SetzenAsync(Mahnstufen, json, von, ct);
     }
 }
 

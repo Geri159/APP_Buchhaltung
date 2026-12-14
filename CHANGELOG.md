@@ -18,6 +18,15 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Einstellungen, Karten „Firmenlogo“ und „App-Symbol“: Der Knopf „Datei wählen“ öffnete keinen Dateidialog (die Knopfreihe lag
   über dem unsichtbaren Datei-Feld). Klicks darauf gehen jetzt zum Datei-Feld durch, „Entfernen“ funktioniert weiter.
 ### Neu
+- Mahnwesen für eigene Rechnungen: Überfällige Rechnungen stehen unter Rechnungen oben in „Mahnungen fällig“ mit bisheriger
+  und nächster Stufe (Filter „Überfällig“ in der Liste). „Mahnung vorbereiten“ füllt Stufe, neue Frist, Empfänger, Betreff und
+  Text; gesendet wird per E-Mail mit der Originalrechnung im Anhang (Versand aus den E-Mail-Einstellungen) oder nur vermerkt
+  (Brief, Telefon). Stufen, Tage, Fristen und Texte unter Einstellungen › Mahnwesen (Vorschlag: Zahlungserinnerung 7 Tage nach
+  Fälligkeit, 1. und 2. Mahnung je 14 Tage danach, frühestens nach Ablauf der gesetzten Frist). Gutschriften und Teilzahlungen
+  mindern den offenen Betrag, stornierte und bezahlte Rechnungen werden nicht gemahnt. Jede Mahnung steht unter der Rechnung
+  und im Protokoll, auch ein fehlgeschlagener Versand (zählt nicht als Stufe); die Rechnung bleibt unverändert. Menükachel und
+  „Zu erledigen“ zeigen fällige Mahnungen. Mahnspesen und Verzugszinsen rechnet die Buchhaltung nicht [prüfen].
+  Neue Tabelle `Mahnungen`, Migration `Mahnwesen`.
 - Arbeitszeit: Stunden aus Festpreis-Paketen (z. B. Website für einen Verein) lassen sich als „pauschal / nicht verrechnen“
   markieren, einzeln (P in der Liste) oder gesammelt („Als pauschal markieren …“). Sie bleiben beim Kunden (Übersicht je Kunde,
   Monatskachel, Stundennachweis PDF/CSV), zählen aber nicht als offen und werden nicht für Stundenrechnungen oder die

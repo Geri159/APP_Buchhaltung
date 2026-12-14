@@ -32,9 +32,11 @@ public static class Menuestand
 
     /// <param name="offen">Offener Betrag der eigenen Rechnungen (ohne Storno).</param>
     /// <param name="bezahltAnteil">Bezahlter Anteil der im Jahr gestellten Rechnungen, null = keine gestellt.</param>
-    public static Menuekachel Rechnungen(decimal offen, int ueberfaellig, int entwuerfe, decimal? bezahltAnteil)
+    /// <param name="mahnungFaellig">Überfällige Rechnungen, bei denen heute eine Mahnstufe fällig ist.</param>
+    public static Menuekachel Rechnungen(decimal offen, int ueberfaellig, int entwuerfe, decimal? bezahltAnteil, int mahnungFaellig = 0)
     {
-        Menuepunkt? punkt = ueberfaellig > 0 ? new(ueberfaellig, Ampelfarbe.Rot, $"{ueberfaellig} überfällig")
+        Menuepunkt? punkt = ueberfaellig > 0
+            ? new(ueberfaellig, Ampelfarbe.Rot, $"{ueberfaellig} überfällig" + (mahnungFaellig > 0 ? $" · {(mahnungFaellig == 1 ? "1 Mahnung" : $"{mahnungFaellig} Mahnungen")} fällig" : ""))
             : entwuerfe > 0 ? new(entwuerfe, Ampelfarbe.Gelb, entwuerfe == 1 ? "1 Entwurf" : $"{entwuerfe} Entwürfe") : null;
         if (bezahltAnteil is null && offen == 0) return new(punkt);
         var farbe = ueberfaellig > 0 ? Ampelfarbe.Rot : offen > 0 ? Ampelfarbe.Gelb : Ampelfarbe.Gruen;

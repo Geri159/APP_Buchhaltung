@@ -37,8 +37,9 @@ public sealed class MenueDienst(BuchhaltungDb db, TimeProvider zeit, UebersichtD
         var gestellt = eigene.Where(z => z.Rechnungsdatum.Year == jahr && !z.IstStornoOderGutschrift).ToList();
         var summe = gestellt.Sum(z => z.Betrag);
         var entwuerfe = await db.Rechnungen.CountAsync(r => r.Stand == Rechnungsstand.Entwurf, ct);
+        var mahnungen = await MahnDienst.AnzahlFaelligAsync(db, heute, await einstellungen.MahnstufenAsync(ct), ct);
         k["rechnungen"] = Menuestand.Rechnungen(eigene.Sum(z => z.Offen), eigene.Count(Ueberfaellig), entwuerfe,
-            summe > 0 ? gestellt.Sum(z => Math.Min(z.Bezahlt, z.Betrag)) / summe : null);
+            summe > 0 ? gestellt.Sum(z => Math.Min(z.Bezahlt, z.Betrag)) / summe : null, mahnungen);
         k["einnahmen"] = Menuestand.Einnahmen(zeilen.Count(Ueberfaellig));
 
         // Ausgaben des Jahres mit Beleg (wie „Zu erledigen“: ohne Privat, Gegenbuchungen und Aufgehobenes).
