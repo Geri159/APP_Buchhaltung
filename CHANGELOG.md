@@ -18,6 +18,16 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Einstellungen, Karten „Firmenlogo“ und „App-Symbol“: Der Knopf „Datei wählen“ öffnete keinen Dateidialog (die Knopfreihe lag
   über dem unsichtbaren Datei-Feld). Klicks darauf gehen jetzt zum Datei-Feld durch, „Entfernen“ funktioniert weiter.
 ### Neu
+- Steuer-Vorschau (neue Seite und Menükachel): Hochrechnung von SVS-Nachzahlung und Einkommensteuer fürs Jahr aus dem
+  hochgerechneten Gewinn der Übersicht, mit Rücklage je Monat. SVS: Beitragsgrundlage = Gewinn + im Jahr bezahlte SVS-Beiträge,
+  Kranken-, Pensionsversicherung und Vorsorge über der Versicherungsgrenze, Unfallversicherung ab dem Monat des Beginns, Hinweis
+  und Zuschlag ohne Überschreitungserklärung. ESt: Grundfreibetrag des Gewinnfreibetrags, Veranlagungsfreibetrag neben der
+  Anstellung, Mehrsteuer = Tarif(Lohn + Gewinn) − Tarif(Lohn), minus Vorauszahlungen; Lohn (KZ 245) und Vorauszahlungen je Jahr
+  als eigene Angabe. Warnung vor der Kleinunternehmergrenze. Vereinfachungen und Schätzwerte sind mit [prüfen] markiert.
+- Grenzwerte je Jahr: neue Werte für ESt-Tarif (6 Grenzen, 7 Sätze), Gewinnfreibetrag, Veranlagungsfreibetrag, SVS-Sätze,
+  Unfallversicherung je Monat, Höchstbeitragsgrundlage und SVS-Zuschlag, Vorschläge aus den Werten 2026 (BMF/USP, WKO). Die Seite
+  zeigt die Werte jetzt in Abschnitten (Grenzen, SVS, Einkommensteuer, Pauschalierung, Ampel). Bestehende Jahre bekommen die neuen
+  Werte als Vorschlag beim nächsten Aufruf.
 - Mahnwesen für eigene Rechnungen: Überfällige Rechnungen stehen unter Rechnungen oben in „Mahnungen fällig“ mit bisheriger
   und nächster Stufe (Filter „Überfällig“ in der Liste). „Mahnung vorbereiten“ füllt Stufe, neue Frist, Empfänger, Betreff und
   Text; gesendet wird per E-Mail mit der Originalrechnung im Anhang (Versand aus den E-Mail-Einstellungen) oder nur vermerkt

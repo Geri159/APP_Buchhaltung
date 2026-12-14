@@ -14,12 +14,41 @@ public static class Grenzwerttexte
         GrenzwertArt.KleinunternehmerpauschalierungSonst => "Kleinunternehmerpauschalierung andere Betriebe",
         GrenzwertArt.AmpelGelbProzent => "Ampel gelb ab",
         GrenzwertArt.AmpelRotProzent => "Ampel rot ab",
+        >= GrenzwertArt.EstStufe1Bis and <= GrenzwertArt.EstStufe6Bis => $"ESt-Tarif: Stufe {art - GrenzwertArt.EstStufe1Bis + 1} bis",
+        >= GrenzwertArt.EstSatz1 and <= GrenzwertArt.EstSatz7 => art == GrenzwertArt.EstSatz7
+            ? "ESt-Tarif: Satz über Stufe 6" : $"ESt-Tarif: Satz in Stufe {art - GrenzwertArt.EstSatz1 + 1}",
+        GrenzwertArt.GewinnfreibetragGrenze => "Gewinnfreibetrag (Grundfreibetrag) bis Gewinn",
+        GrenzwertArt.GewinnfreibetragSatz => "Gewinnfreibetrag (Grundfreibetrag) Satz",
+        GrenzwertArt.Veranlagungsfreibetrag => "Veranlagungsfreibetrag neben Anstellung",
+        GrenzwertArt.SvsSatzKv => "SVS Krankenversicherung",
+        GrenzwertArt.SvsSatzPv => "SVS Pensionsversicherung",
+        GrenzwertArt.SvsSatzVorsorge => "Selbständigenvorsorge",
+        GrenzwertArt.SvsUnfallMonat => "SVS Unfallversicherung je Monat",
+        GrenzwertArt.SvsHoechstbeitragsgrundlage => "SVS Höchstbeitragsgrundlage (Jahr)",
+        GrenzwertArt.SvsZuschlagProzent => "SVS-Zuschlag ohne Überschreitungserklärung",
         _ => art.ToString(),
     };
 
+    /// <summary>Abschnitt auf der Seite „Grenzwerte je Jahr“.</summary>
+    public static string Gruppe(GrenzwertArt art) => art switch
+    {
+        GrenzwertArt.Kleinunternehmergrenze or GrenzwertArt.KleinunternehmerToleranz or GrenzwertArt.GwgGrenze => "Grenzen",
+        GrenzwertArt.Basispauschalierung or GrenzwertArt.KleinunternehmerpauschalierungDienstleistung or GrenzwertArt.KleinunternehmerpauschalierungSonst => "Pauschalierung",
+        GrenzwertArt.SvsVersicherungsgrenze or GrenzwertArt.SvsSatzKv or GrenzwertArt.SvsSatzPv or GrenzwertArt.SvsSatzVorsorge or GrenzwertArt.SvsUnfallMonat
+            or GrenzwertArt.SvsHoechstbeitragsgrundlage or GrenzwertArt.SvsZuschlagProzent => "Sozialversicherung (SVS)",
+        >= GrenzwertArt.EstStufe1Bis and <= GrenzwertArt.Veranlagungsfreibetrag => "Einkommensteuer",
+        GrenzwertArt.AmpelGelbProzent or GrenzwertArt.AmpelRotProzent => "Ampel",
+        _ => "Sonstige",
+    };
+
+    /// <summary>Reihenfolge der Abschnitte.</summary>
+    public static readonly IReadOnlyList<string> Gruppen = ["Grenzen", "Sozialversicherung (SVS)", "Einkommensteuer", "Pauschalierung", "Fahrten", "Ampel", "Sonstige"];
+
     public static bool IstProzent(GrenzwertArt art) => art is GrenzwertArt.Basispauschalierung
         or GrenzwertArt.KleinunternehmerpauschalierungDienstleistung or GrenzwertArt.KleinunternehmerpauschalierungSonst
-        or GrenzwertArt.AmpelGelbProzent or GrenzwertArt.AmpelRotProzent;
+        or GrenzwertArt.AmpelGelbProzent or GrenzwertArt.AmpelRotProzent
+        or (>= GrenzwertArt.EstSatz1 and <= GrenzwertArt.EstSatz7) or GrenzwertArt.GewinnfreibetragSatz
+        or GrenzwertArt.SvsSatzKv or GrenzwertArt.SvsSatzPv or GrenzwertArt.SvsSatzVorsorge or GrenzwertArt.SvsZuschlagProzent;
 
     /// <summary>Eigene Einstellung statt gesetzlicher Wert (kein „[prüfen]“, nicht in „Zu erledigen“).</summary>
     public static bool IstEinstellung(GrenzwertArt art) => art is GrenzwertArt.AmpelGelbProzent or GrenzwertArt.AmpelRotProzent;
@@ -31,6 +60,12 @@ public static class Grenzwerttexte
         GrenzwertArt.SvsVersicherungsgrenze => "GSVG · bei der SVS bestätigen",
         GrenzwertArt.Basispauschalierung => "EStG § 17 Abs. 1",
         GrenzwertArt.KleinunternehmerpauschalierungDienstleistung or GrenzwertArt.KleinunternehmerpauschalierungSonst => "EStG § 17 Abs. 3a",
+        >= GrenzwertArt.EstStufe1Bis and <= GrenzwertArt.EstSatz7 => "EStG § 33 Abs. 1 · Werte je Jahr (Inflationsanpassung)",
+        GrenzwertArt.GewinnfreibetragGrenze or GrenzwertArt.GewinnfreibetragSatz => "EStG § 10",
+        GrenzwertArt.Veranlagungsfreibetrag => "EStG § 41 Abs. 3",
+        GrenzwertArt.SvsSatzKv or GrenzwertArt.SvsSatzPv or GrenzwertArt.SvsSatzVorsorge or GrenzwertArt.SvsUnfallMonat or GrenzwertArt.SvsHoechstbeitragsgrundlage
+            => "GSVG · bei der SVS bestätigen",
+        GrenzwertArt.SvsZuschlagProzent => "GSVG § 35 Abs. 6 · bei der SVS bestätigen",
         _ => "eigene Einstellung",
     };
 

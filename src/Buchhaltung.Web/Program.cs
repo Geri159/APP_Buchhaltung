@@ -39,6 +39,7 @@ if (!string.IsNullOrWhiteSpace(verbindung))
     builder.Services.AddScoped<LagerDienst>();
     builder.Services.AddScoped<AuswertungDienst>();
     builder.Services.AddScoped<UebersichtDienst>();
+    builder.Services.AddScoped<SteuerDienst>();
     builder.Services.AddScoped<MenueDienst>();
     Anmeldung.Einrichten(builder.Services);
     builder.Services.AddScoped<Darstellung>();

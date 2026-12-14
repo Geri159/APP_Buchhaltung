@@ -24,6 +24,27 @@ public enum GrenzwertArt
     AmpelGelbProzent,
     /// <summary>Ampel wird rot ab diesem Prozentsatz der Grenze (Einstellung).</summary>
     AmpelRotProzent,
+    // Einkommensteuer-Tarif (§ 33 Abs. 1 EStG): Obergrenze jeder Stufe und Satz darin; über der letzten Grenze gilt EstSatz7.
+    EstStufe1Bis, EstStufe2Bis, EstStufe3Bis, EstStufe4Bis, EstStufe5Bis, EstStufe6Bis,
+    EstSatz1, EstSatz2, EstSatz3, EstSatz4, EstSatz5, EstSatz6, EstSatz7,
+    /// <summary>Grundfreibetrag des Gewinnfreibetrags: bis zu diesem Gewinn (Euro) [prüfen].</summary>
+    GewinnfreibetragGrenze,
+    /// <summary>Satz des Grundfreibetrags (Prozent) [prüfen].</summary>
+    GewinnfreibetragSatz,
+    /// <summary>Veranlagungsfreibetrag bei Einkünften neben einer Anstellung (Euro, § 41 Abs. 3 EStG) [prüfen].</summary>
+    Veranlagungsfreibetrag,
+    /// <summary>SVS Krankenversicherung (Prozent der Beitragsgrundlage) [prüfen].</summary>
+    SvsSatzKv,
+    /// <summary>SVS Pensionsversicherung (Prozent) [prüfen].</summary>
+    SvsSatzPv,
+    /// <summary>Selbständigenvorsorge (Prozent) [prüfen].</summary>
+    SvsSatzVorsorge,
+    /// <summary>SVS Unfallversicherung, fester Betrag je Monat (Euro) [prüfen].</summary>
+    SvsUnfallMonat,
+    /// <summary>Höchstbeitragsgrundlage im Jahr (Euro) [prüfen].</summary>
+    SvsHoechstbeitragsgrundlage,
+    /// <summary>Zuschlag auf die Nachzahlung ohne Überschreitungserklärung (Prozent) [prüfen].</summary>
+    SvsZuschlagProzent,
 }
 
 /// <summary>Ein Grenzwert eines Jahres. Nur bestätigte Werte gelten als geprüft; Vorschläge zeigt die App mit „[prüfen]“.</summary>

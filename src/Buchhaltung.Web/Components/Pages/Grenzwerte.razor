@@ -48,7 +48,10 @@ else
         <div class="tabelle-box"><table class="stapel">
             <thead><tr><th>Wert</th><th class="zahl">@_jahr</th><th>Grundlage</th><th>Stand</th><th></th></tr></thead>
             <tbody>
-                @foreach (var e in _werte)
+                @foreach (var gruppe in _werte.GroupBy(w => Grenzwerttexte.Gruppe(w.Art)).OrderBy(g => Grenzwerttexte.Gruppen.ToList().IndexOf(g.Key)))
+                {
+                <tr class="zwischen"><td colspan="5" class="s-voll">@gruppe.Key</td></tr>
+                @foreach (var e in gruppe)
                 {
                     var art = e.Art;
                     <tr>
@@ -99,6 +102,7 @@ else
                             </td>
                         </tr>
                     }
+                }
                 }
             </tbody>
         </table></div>

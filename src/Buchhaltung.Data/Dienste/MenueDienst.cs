@@ -18,7 +18,7 @@ public sealed record Menue(IReadOnlyDictionary<string, Menuekachel> Kacheln)
 /// auf die Vorschläge für fehlende Grenzwerte, die auch die Übersicht anlegt.
 /// </summary>
 public sealed class MenueDienst(BuchhaltungDb db, TimeProvider zeit, UebersichtDienst uebersicht, EinnahmenDienst einnahmen, ArbeitszeitDienst arbeitszeit,
-    GrenzwertDienst grenzwerte, EinstellungDienst einstellungen, IPostfachStand? postfach = null)
+    GrenzwertDienst grenzwerte, EinstellungDienst einstellungen, IPostfachStand? postfach = null, SteuerDienst? steuer = null)
 {
     public async Task<Menue> StandAsync(CancellationToken ct = default)
     {
@@ -29,6 +29,17 @@ public sealed class MenueDienst(BuchhaltungDb db, TimeProvider zeit, UebersichtD
         // Übersicht: Kleinunternehmer- und SVS-Ampel mit Hochrechnung, „Zu erledigen“.
         var u = await uebersicht.JahrAsync(jahr, "System", ct);
         k[""] = Menuestand.Uebersicht(u.Kleinunternehmer.Stand, u.Svs.Stand, u.Aufgaben.Count, u.Aufgaben.Any(a => a.Dringend));
+
+        // Steuer-Vorschau: Rücklage je Monat, Hinweis auf die Überschreitungserklärung.
+        if (steuer is not null)
+        {
+            try
+            {
+                var s = await steuer.AusUebersichtAsync(u, ct);
+                k["steuer"] = Menuestand.Steuer(s.Vorschau.Ruecklage, s.Vorschau.RuecklageJeMonat, s.UeberschreitungMelden);
+            }
+            catch (InvalidOperationException) { k["steuer"] = Menuestand.Steuer(0, null, false, "Tarif in den Grenzwerten prüfen"); }
+        }
 
         // Rechnungen (eigene) und Einnahmen (alle Quellen).
         var zeilen = await einnahmen.ZeilenAsync(jahr, ct);
