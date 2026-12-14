@@ -28,22 +28,21 @@
             }
         </div>
     </div>
-    <div class="tabelle-box"><table>
-        <thead><tr><th>Nummer</th><th>Kunde</th><th>Leistung</th><th>Quelle</th><th>Datum</th><th class="zahl">Betrag</th><th>Stand</th></tr></thead>
+    <div class="tabelle-box"><table class="stapel">
+        <thead><tr><th>Nummer</th><th>Kunde</th><th>Leistung</th><th>Datum</th><th class="zahl">Betrag</th><th>Stand</th></tr></thead>
         <tbody>
             @foreach (var z in Gefiltert(_filter))
             {
                 <tr class="klickbar @(z.Id == _id ? "gewaehlt" : "")" @onclick="() => Oeffnen(z.Id)">
-                    <td class="mono @(z.Nummer is null ? "gedimmt" : "")">@(z.Nummer ?? "Entwurf")</td>
-                    <td>@z.Kunde</td>
-                    <td>@z.Leistung</td>
-                    <td><span class="plakette info">eigene</span></td>
-                    <td>@(z.Stand == Rechnungsstand.Entwurf ? "—" : z.Rechnungsdatum.ToString("dd.MM."))</td>
-                    <td class="zahl">@Eingabe.Betrag(z.Betrag)</td>
-                    <td><span class="plakette @StandKlasse(z)">@StandText(z)</span></td>
+                    <td class="mono einzeilig s-kopf @(z.Nummer is null ? "gedimmt" : "")">@(z.Nummer ?? "Entwurf")</td>
+                    <td class="s-voll">@z.Kunde</td>
+                    <td class="s-voll gedimmt-mobil">@z.Leistung</td>
+                    <td class="einzeilig" data-label="Datum">@(z.Stand == Rechnungsstand.Entwurf ? "—" : z.Rechnungsdatum.ToString("dd.MM."))</td>
+                    <td class="zahl s-betrag">@Eingabe.Betrag(z.Betrag)</td>
+                    <td class="s-ende">@{ var (text, zusatz) = StandText(z); }<span class="stand"><span class="plakette @StandKlasse(z)">@text</span>@if (zusatz is not null) { <span class="unterzeile">@zusatz</span> }</span></td>
                 </tr>
             }
-            @if (!Gefiltert(_filter).Any()) { <tr><td colspan="7" class="leer">Keine Rechnungen.</td></tr> }
+            @if (!Gefiltert(_filter).Any()) { <tr><td colspan="6" class="leer">Keine Rechnungen.</td></tr> }
         </tbody>
     </table></div>
     <p class="gedimmt klein" style="margin:0">Eigene Rechnungen haben einen eigenen fortlaufenden Nummernkreis (RE-Jahr-Nummer), DoubleOut behält seinen. Zwei getrennte Kreise sind zulässig, solange jede Nummer nur einmal vorkommt <span class="pruefen">[prüfen]</span>.</p>
@@ -312,17 +311,18 @@
         _ => _liste,
     };
 
-    private string StandText(Rechnungszeile z)
+    /// <summary>Kurzer Stand für die Plakette, Einzelheiten (Bezug, Datum, Rest) klein darunter.</summary>
+    private (string Text, string? Zusatz) StandText(Rechnungszeile z)
     {
         var heute = Ortszeit.Heute(Zeit);
-        if (z.Stand == Rechnungsstand.Entwurf) return "Entwurf";
-        if (z.Art == Rechnungsart.Storno) return $"Storno zu {z.BezugNummer}";
-        if (z.Art == Rechnungsart.Gutschrift) return $"Gutschrift zu {z.BezugNummer}";
-        if (z.StorniertDurch is { } s) return $"storniert durch {s}";
-        if (z.Bezahlt >= z.Betrag) return $"bezahlt {z.BezahltAm:dd.MM.}";
-        if (z.Bezahlt > 0) return $"teilweise bezahlt · offen {Eingabe.Betrag(z.Betrag - z.Bezahlt)}";
+        if (z.Stand == Rechnungsstand.Entwurf) return ("Entwurf", null);
+        if (z.Art == Rechnungsart.Storno) return ("Storno", $"zu {z.BezugNummer}");
+        if (z.Art == Rechnungsart.Gutschrift) return ("Gutschrift", $"zu {z.BezugNummer}");
+        if (z.StorniertDurch is { } s) return ("storniert", $"durch {s}");
+        if (z.Bezahlt >= z.Betrag) return ("bezahlt", $"am {z.BezahltAm:dd.MM.}");
+        if (z.Bezahlt > 0) return ("teilweise bezahlt", $"offen {Eingabe.Betrag(z.Betrag - z.Bezahlt)}");
         var tage = heute.DayNumber - z.Faellig.DayNumber;
-        return tage > 0 ? $"überfällig {tage} {(tage == 1 ? "Tag" : "Tage")}" : $"offen · fällig {z.Faellig:dd.MM.}";
+        return tage > 0 ? ("überfällig", $"seit {tage} {(tage == 1 ? "Tag" : "Tagen")}") : ("offen", $"fällig {z.Faellig:dd.MM.}");
     }
 
     private string StandKlasse(Rechnungszeile z) =>

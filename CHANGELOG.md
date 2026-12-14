@@ -5,6 +5,12 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 
 ## [Unveröffentlicht]
 ### Behoben
+- Einnahmen und Rechnungen: Die Liste passt ohne Querbalken auf den Bildschirm (auch bei 1024 px und am Handy). Einnahmen:
+  Art und Quelle stehen klein unter der Nummer, Land und Steuerfall unter dem Kunden, die Karten „Letzter Import“ und
+  „Später: automatisch“ stehen unter der Liste statt daneben. Rechnungen: Spalte „Quelle“ entfällt (war immer „eigene“).
+  Der Stand ist eine kurze Plakette (offen, überfällig, bezahlt …) mit Fälligkeit, Datum oder Bezug klein darunter.
+- Am Handy werden die Listen bei Einnahmen, Rechnungen, Arbeitszeit, Artikel & Lager und Grenzwerte als Karten je Zeile
+  gezeigt statt als breite Tabelle. Lange Wörter in Tabellen werden getrennt (z. B. in „Vergleich Pauschalierung“).
 - Server: Die App blieb gestoppt (502), nachdem das automatische Ubuntu-Update MySQL neu gestartet hatte. Der Dienst hing mit
   `Requires=mysql.service` an MySQL und wurde mitgestoppt, aber nicht wieder gestartet. Jetzt `Wants=` und `Restart=always`;
   das Update aus der App startet die App außerdem in jedem Fall wieder (auch bei Abbruch). Bestehende Server nachrüsten:
