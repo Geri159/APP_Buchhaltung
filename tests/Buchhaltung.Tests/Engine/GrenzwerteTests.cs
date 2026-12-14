@@ -39,6 +39,17 @@ public class GrenzwerteTests
     }
 
     [Fact]
+    public void Bekannter_Wert_fuer_genau_ein_Jahr_geht_vor_Vorjahr_und_allgemeiner_Vorlage()
+    {
+        GrenzwertVorlage[] vorlage = [.. Vorlage, new(GrenzwertArt.EstStufe1Bis, 13539m), new(GrenzwertArt.EstStufe1Bis, 13846m, Jahr: 2027)];
+        var vorjahr = new Jahresgrenzwerte(2026, [new Grenzwert(2026, GrenzwertArt.EstStufe1Bis, 13539m, Bestaetigt: true)]);
+
+        Assert.Equal(13846m, GrenzwertVorschlag.Fuer(2027, vorjahr, vorlage).Single(w => w.Art == GrenzwertArt.EstStufe1Bis).Wert);
+        Assert.Equal(13539m, GrenzwertVorschlag.Fuer(2026, null, vorlage).Single(w => w.Art == GrenzwertArt.EstStufe1Bis).Wert);
+        Assert.False(GrenzwertVorschlag.Fuer(2027, vorjahr, vorlage).Single(w => w.Art == GrenzwertArt.EstStufe1Bis).Bestaetigt);
+    }
+
+    [Fact]
     public void Fehlende_Arten_werden_gemeldet()
     {
         var werte = GrenzwertVorschlag.Fuer(2027, null, Vorlage);

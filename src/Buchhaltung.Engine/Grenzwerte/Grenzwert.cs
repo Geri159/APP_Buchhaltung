@@ -14,12 +14,22 @@ public enum GrenzwertArt
     GwgGrenze,
     /// <summary>SVS-Versicherungsgrenze: Gewinn im Jahr, ab dem die Pflichtversicherung greift (Euro) [prüfen].</summary>
     SvsVersicherungsgrenze,
+    /// <summary>SVS-Ausnahme für Kleinunternehmer nur bis zu diesem Umsatz im Jahr (Euro brutto, keine Aliquotierung) [prüfen].</summary>
+    SvsAusnahmeUmsatzgrenze,
     /// <summary>Satz der Basispauschalierung (Prozent) [prüfen].</summary>
     Basispauschalierung,
     /// <summary>Satz der Kleinunternehmerpauschalierung für Dienstleistungsbetriebe (Prozent) [prüfen].</summary>
     KleinunternehmerpauschalierungDienstleistung,
     /// <summary>Satz der Kleinunternehmerpauschalierung für andere Betriebe (Prozent) [prüfen].</summary>
     KleinunternehmerpauschalierungSonst,
+    /// <summary>Höchstbetrag der Kleinunternehmerpauschale für Dienstleistungsbetriebe (Euro) [prüfen].</summary>
+    KleinunternehmerpauschalierungDienstleistungHoechst,
+    /// <summary>Höchstbetrag der Kleinunternehmerpauschale für andere Betriebe (Euro) [prüfen].</summary>
+    KleinunternehmerpauschalierungSonstHoechst,
+    /// <summary>Höchstbetrag der Basispauschale (Euro) [prüfen].</summary>
+    BasispauschalierungHoechst,
+    /// <summary>Basispauschalierung nur bis zu diesem Umsatz des Vorjahres (Euro) [prüfen].</summary>
+    BasispauschalierungUmsatzgrenze,
     /// <summary>Ampel wird gelb ab diesem Prozentsatz der Grenze (Einstellung).</summary>
     AmpelGelbProzent,
     /// <summary>Ampel wird rot ab diesem Prozentsatz der Grenze (Einstellung).</summary>
@@ -54,8 +64,11 @@ public enum GrenzwertArt
 /// <summary>Ein Grenzwert eines Jahres. Nur bestätigte Werte gelten als geprüft; Vorschläge zeigt die App mit „[prüfen]“.</summary>
 public sealed record Grenzwert(int Jahr, GrenzwertArt Art, decimal Wert, bool Bestaetigt);
 
-/// <summary>Ein Eintrag der Vorlage (Vorschlagswert für Jahre ohne Vorjahreswert).</summary>
-public sealed record GrenzwertVorlage(GrenzwertArt Art, decimal Wert);
+/// <summary>
+/// Ein Eintrag der Vorlage. Ohne <see cref="Jahr"/>: Vorschlagswert für Jahre ohne Vorjahreswert. Mit Jahr: schon bekannter Wert genau
+/// dieses Jahres (z. B. der neue ESt-Tarif), der beim Anlegen des Jahres statt des Vorjahreswerts vorgeschlagen wird.
+/// </summary>
+public sealed record GrenzwertVorlage(GrenzwertArt Art, decimal Wert, int? Jahr = null);
 
 /// <summary>Alle Grenzwerte eines Jahres.</summary>
 public sealed class Jahresgrenzwerte
@@ -94,7 +107,8 @@ public sealed class Jahresgrenzwerte
 public static class GrenzwertVorschlag
 {
     /// <summary>
-    /// Vorschläge für <paramref name="jahr"/>: je Art der Wert des Vorjahres, sonst der Wert der Vorlage. Alle Vorschläge sind
+    /// Vorschläge für <paramref name="jahr"/>: je Art der Vorlagewert genau dieses Jahres, sonst der Wert des Vorjahres, sonst der
+    /// allgemeine Wert der Vorlage. Alle Vorschläge sind
     /// unbestätigt, auch wenn der Vorjahreswert bestätigt war (Grenzen ändern sich jährlich, z. B. die SVS-Grenze).
     /// Arten ohne Vorjahreswert und ohne Vorlage fehlen; das meldet <see cref="Fehlend"/>.
     /// </summary>
@@ -103,12 +117,16 @@ public static class GrenzwertVorschlag
         if (vorjahr is not null && vorjahr.Jahr != jahr - 1)
             throw new ArgumentException($"Vorjahr muss {jahr - 1} sein, nicht {vorjahr.Jahr}.", nameof(vorjahr));
 
-        var ausVorlage = vorlage.ToDictionary(v => v.Art, v => v.Wert);
+        var liste = vorlage.ToList();
+        var ausVorlage = liste.Where(v => v.Jahr is null).ToDictionary(v => v.Art, v => v.Wert);
+        var fuerJahr = liste.Where(v => v.Jahr == jahr).ToDictionary(v => v.Art, v => v.Wert);
         var ergebnis = new List<Grenzwert>();
         foreach (var art in Enum.GetValues<GrenzwertArt>())
         {
             var vorjahresWert = vorjahr?.Alle.FirstOrDefault(w => w.Art == art);
-            if (vorjahresWert is not null)
+            if (fuerJahr.TryGetValue(art, out var bekannt))
+                ergebnis.Add(new Grenzwert(jahr, art, bekannt, Bestaetigt: false));
+            else if (vorjahresWert is not null)
                 ergebnis.Add(new Grenzwert(jahr, art, vorjahresWert.Wert, Bestaetigt: false));
             else if (ausVorlage.TryGetValue(art, out var wert))
                 ergebnis.Add(new Grenzwert(jahr, art, wert, Bestaetigt: false));

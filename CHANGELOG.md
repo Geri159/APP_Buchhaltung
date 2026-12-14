@@ -21,6 +21,17 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Einstellungen, Karten „Firmenlogo“ und „App-Symbol“: Der Knopf „Datei wählen“ öffnete keinen Dateidialog (die Knopfreihe lag
   über dem unsichtbaren Datei-Feld). Klicks darauf gehen jetzt zum Datei-Feld durch, „Entfernen“ funktioniert weiter.
 ### Neu
+- Steuer-Vorschau: Vergleich „Echte Ausgaben oder Pauschalierung?“. Rechnet Gewinn, SVS-Beiträge und Einkommensteuer mit den
+  echten Ausgaben (samt AfA und Kilometergeld), mit der Kleinunternehmerpauschalierung (§ 17 Abs. 3a EStG, 20 % für
+  Dienstleistungsbetriebe bzw. 45 %, mit Höchstbetrag) und mit der Basispauschalierung (§ 17 Abs. 1, Wareneinkauf zusätzlich),
+  zeigt die günstigste Variante, die Ersparnis und bis zu welchen echten Ausgaben sich die Pauschale lohnt. Die
+  Gewinnermittlung wird je Jahr gewählt und gespeichert; die Vorschau rechnet dann damit. Nur Vorschau, keine Buchung [prüfen].
+- Neue Grenzwerte je Jahr: Höchstbeträge der Kleinunternehmerpauschale (11.000 € / 24.750 €), Höchstbetrag (63.000 €) und
+  Umsatzgrenze (420.000 €) der Basispauschalierung, Umsatzgrenze der SVS-Ausnahme für Kleinunternehmer (55.000 € brutto).
+- Grenzwert-Vorlage kann Werte für ein bestimmtes Jahr enthalten; der ESt-Tarif 2027 (13.846 / 22.491 / 37.285 / 71.960 /
+  107.236 €, WKO-Gründerservice Dez. 2026) wird beim Anlegen von 2027 statt der Vorjahreswerte vorgeschlagen [prüfen].
+- Steuer-Vorschau warnt, wenn der hochgerechnete Gewinn die SVS-Grenze (6.613,20 €) erreicht oder der Umsatz über der
+  Umsatzgrenze der Ausnahme liegt: dann kommt die Vollversicherung. Kurz davor (ab „Ampel gelb“) ein Hinweis.
 - Fahrtenbuch: **Fahrt per Standort** am Handy (PWA). Bei Abfahrt und Ankunft einmal den Standort antippen; die App schlägt
   Anschriften (Reverse-Geocoding) und die Strecke über OpenRouteService (HeiGIT) vor. Die begonnene Fahrt liegt in der Datenbank
   (neue Tabelle `LaufendeFahrten`) und übersteht Neuladen und Schließen der App; „Ankunft neu bestimmen“ und „Fahrt abbrechen“ gehen

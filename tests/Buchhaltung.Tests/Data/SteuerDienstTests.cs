@@ -34,7 +34,7 @@ public sealed class SteuerDienstTests : IDisposable
         var einst = new EinstellungDienst(_db, uhr);
         var einnahmen = new EinnahmenDienst(_db, uhr, einst);
         var uebersicht = new UebersichtDienst(_db, uhr, einnahmen, new AnlagenDienst(_db, uhr, ablage, _ausgaben), _grenzwerte);
-        _steuer = new SteuerDienst(_db, uhr, uebersicht, _grenzwerte, einst);
+        _steuer = new SteuerDienst(_db, uhr, uebersicht, _grenzwerte, einst, einnahmen);
     }
 
     public void Dispose()
@@ -50,7 +50,7 @@ public sealed class SteuerDienstTests : IDisposable
         await _ausgaben.BuchenAsync(new NeueAusgabe("SVS Unfallversicherung Q1", "SVS", null, new DateOnly(2027, 2, 28), 38.85m, Zahlungsweg.Bank), "Geri");
         var l = await _steuer.JahrAsync(2027, "Geri");
         Assert.True(l.Laufend);
-        Assert.Equal(13539m, l.Saetze.Tarif[0].Bis);
+        Assert.Equal(13846m, l.Saetze.Tarif[0].Bis); // Steuertabelle 2027 aus der Vorlage
         Assert.Equal(38.85m, l.Vorschau.Svs.Bezahlt);
         Assert.Equal(-38.85m, l.Gewinn);
         Assert.False(l.Vorschau.Svs.Pflicht);
@@ -72,5 +72,22 @@ public sealed class SteuerDienstTests : IDisposable
         Assert.Equal(new Steuereingaben(), await _steuer.EingabenAsync(2026));
         await Assert.ThrowsAsync<InvalidOperationException>(() => _steuer.EingabenSetzenAsync(2027, new Steuereingaben(-1m), "Geri"));
         Assert.Contains(await _db.Protokoll.ToListAsync(), p => p.Schluessel == "Steuer.Eingaben.2027");
+    }
+
+    [Fact]
+    public async Task Gewaehlte_Gewinnermittlung_wird_je_Jahr_gespeichert_und_der_Vergleich_nimmt_Wareneinkauf_und_Fahrt()
+    {
+        await _ausgaben.BuchenAsync(new NeueAusgabe("Zubehör", "Wareneinkauf", null, new DateOnly(2027, 3, 1), 120m, Zahlungsweg.Bank), "Geri");
+        await _ausgaben.BuchenAsync(new NeueAusgabe("Kilometergeld März", "Fahrt", null, new DateOnly(2027, 3, 31), 45m, Zahlungsweg.Privat), "Geri");
+        await _steuer.EingabenSetzenAsync(2027, new Steuereingaben(Dienstleistungsbetrieb: false, Methode: Gewinnermittlung.Kleinunternehmerpauschalierung), "Geri");
+
+        var l = await _steuer.JahrAsync(2027, "Geri");
+        Assert.Equal(Gewinnermittlung.Kleinunternehmerpauschalierung, l.Gewaehlt.Art);
+        Assert.Same(l.Gewaehlt.Vorschau, l.Vorschau);
+        Assert.False(l.Vergleich.Dienstleistung);
+        Assert.Equal(120m, l.Vergleich.Basis.Wareneinkauf);
+        Assert.Equal(45m, l.Vergleich.Basis.Kilometergeld);
+        Assert.Equal(45m, l.Pauschalsaetze.KuSatzSonst);
+        Assert.Equal(Gewinnermittlung.EchteAusgaben, (await _steuer.EingabenAsync(2026)).Methode);
     }
 }

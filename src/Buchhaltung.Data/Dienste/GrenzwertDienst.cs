@@ -42,14 +42,16 @@ public sealed class GrenzwertDienst(BuchhaltungDb db, TimeProvider zeit)
         var vorhanden = await Gueltig(jahr).Select(e => e.Art).ToListAsync(ct);
         var vorjahr = await LadenAsync(jahr - 1, ct);
         var vorlage = Vorlage.Grenzwerte();
-        var quelleAusVorlage = vorlage.ToDictionary(v => v.Art, v => v.Quelle);
-        var vorschlaege = GrenzwertVorschlag.Fuer(jahr, vorjahr, vorlage.Select(v => new GrenzwertVorlage(v.Art, v.Wert)));
+        var quelleAusVorlage = vorlage.Where(v => v.Jahr is null || v.Jahr == jahr)
+            .GroupBy(v => v.Art).ToDictionary(g => g.Key, g => g.OrderBy(v => v.Jahr is null).First().Quelle);
+        var fuerJahr = vorlage.Where(v => v.Jahr == jahr).Select(v => v.Art).ToHashSet();
+        var vorschlaege = GrenzwertVorschlag.Fuer(jahr, vorjahr, vorlage.Select(v => new GrenzwertVorlage(v.Art, v.Wert, v.Jahr)));
 
         var jetzt = zeit.GetUtcNow().UtcDateTime;
         var neu = 0;
         foreach (var v in vorschlaege.Where(v => !vorhanden.Contains(v.Art)))
         {
-            var ausVorjahr = vorjahr?.Alle.Any(w => w.Art == v.Art) == true;
+            var ausVorjahr = !fuerJahr.Contains(v.Art) && vorjahr?.Alle.Any(w => w.Art == v.Art) == true;
             db.Grenzwerte.Add(new GrenzwertEintrag
             {
                 Jahr = jahr, Art = v.Art, Wert = v.Wert, Bestaetigt = false,
