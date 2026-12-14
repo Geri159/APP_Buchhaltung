@@ -34,6 +34,7 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
     public DbSet<Postfachanhang> Postfachanhaenge => Set<Postfachanhang>();
     public DbSet<Mahnung> Mahnungen => Set<Mahnung>();
     public DbSet<Fahrt> Fahrten => Set<Fahrt>();
+    public DbSet<LaufendeFahrt> LaufendeFahrten => Set<LaufendeFahrt>();
     public DbSet<Frist> Fristen => Set<Frist>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -315,10 +316,24 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
             e.Property(x => x.Nach).HasMaxLength(200);
             e.Property(x => x.Zweck).HasMaxLength(300);
             e.Property(x => x.Km).HasPrecision(8, 1);
+            e.Property(x => x.KmBerechnet).HasPrecision(8, 1);
             e.Property(x => x.AngelegtVon).HasMaxLength(100);
             e.HasIndex(x => x.Datum);
             e.HasOne<Kunde>().WithMany().HasForeignKey(x => x.KundeId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Ausgabebuchung>().WithMany().HasForeignKey(x => x.AusgabeId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<LaufendeFahrt>(e =>
+        {
+            e.ToTable("LaufendeFahrten");
+            e.Property(x => x.Benutzer).HasMaxLength(100);
+            e.Property(x => x.StartAnschrift).HasMaxLength(200);
+            e.Property(x => x.ZielAnschrift).HasMaxLength(200);
+            e.Property(x => x.KmBerechnet).HasPrecision(8, 1);
+            e.Property(x => x.Route).HasMaxLength(20);
+            e.Property(x => x.Hinweis).HasMaxLength(500);
+            e.HasIndex(x => x.Benutzer).IsUnique();
+            e.Ignore(x => x.Angekommen);
         });
 
         b.Entity<Frist>(e =>

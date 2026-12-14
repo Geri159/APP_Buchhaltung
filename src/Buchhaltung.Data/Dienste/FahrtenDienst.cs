@@ -7,8 +7,20 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Buchhaltung.Data.Dienste;
 
-/// <summary>Eingabe einer Fahrt. <see cref="KmEinfach"/> ist die einfache Strecke; bei <see cref="HinUndZurueck"/> zählt sie doppelt.</summary>
-public sealed record FahrtEingabe(DateOnly Datum, string Von, string Nach, string Zweck, decimal KmEinfach, bool HinUndZurueck, int? KundeId);
+/// <summary>
+/// Eingabe einer Fahrt. <see cref="KmEinfach"/> ist die einfache Strecke; bei <see cref="HinUndZurueck"/> zählt sie doppelt. Sind beide
+/// Kilometerstände da, gelten die Kilometer aus deren Differenz (dann nie verdoppelt, der Stand am Ende enthält schon den Rückweg).
+/// </summary>
+public sealed record FahrtEingabe(DateOnly Datum, string Von, string Nach, string Zweck, decimal KmEinfach, bool HinUndZurueck, int? KundeId,
+    int? StandBeginn = null, int? StandEnde = null)
+{
+    public bool AusStand => Kilometerstand.Km(StandBeginn, StandEnde) is not null;
+
+    /// <summary>Einfache Kilometer, wie sie geprüft und gespeichert werden.</summary>
+    public decimal KmWirksam => Kilometerstand.Km(StandBeginn, StandEnde) ?? KmEinfach;
+
+    public bool HinUndZurueckWirksam => !AusStand && HinUndZurueck;
+}
 
 /// <summary>Eine Zeile des Fahrtenbuchs mit Kundenname und der Kilometergeld-Ausgabe, wenn schon gebucht.</summary>
 public sealed record Fahrtzeile(Fahrt Fahrt, string? Kunde, string? Gebucht)
@@ -169,19 +181,32 @@ public sealed class FahrtenDienst(BuchhaltungDb db, TimeProvider zeit, AusgabenD
     {
         var zeilen = (await ZeilenAsync(db, jahr, ct)).OrderBy(z => z.Fahrt.Datum).ThenBy(z => z.Fahrt.Id).ToList();
         var de = System.Globalization.CultureInfo.GetCultureInfo("de-AT");
-        var liste = new List<IReadOnlyList<object?>> { new object?[] { "Datum", "Von", "Nach", "Zweck", "Kunde", "Hin und zurück", "Km", "Kilometergeld", "Stand" } };
+        var liste = new List<IReadOnlyList<object?>> { new object?[] { "Datum", "Von", "Nach", "Zweck", "Kunde", "Hin und zurück", "Km-Stand Beginn", "Km-Stand Ende", "Km", "Kilometergeld", "Stand" } };
         liste.AddRange(zeilen.Select(z => (IReadOnlyList<object?>)new object?[]
         {
-            z.Fahrt.Datum, z.Fahrt.Von, z.Fahrt.Nach, z.Fahrt.Zweck, z.Kunde, z.Fahrt.HinUndZurueck ? "ja" : "nein", z.Fahrt.Km.ToString("0.0", de),
+            z.Fahrt.Datum, z.Fahrt.Von, z.Fahrt.Nach, z.Fahrt.Zweck, z.Kunde, z.Fahrt.HinUndZurueck ? "ja" : "nein", z.Fahrt.StandBeginn, z.Fahrt.StandEnde, z.Fahrt.Km.ToString("0.0", de),
             Kilometergeld.Betrag(z.Fahrt.Km, satz), z.Gebucht ?? "offen",
         }));
-        if (zeilen.Count > 0) liste.Add(["Summe", null, null, null, null, null, zeilen.Sum(z => z.Fahrt.Km).ToString("0.0", de), null, null]);
+        if (zeilen.Count > 0) liste.Add(["Summe", null, null, null, null, null, null, null, zeilen.Sum(z => z.Fahrt.Km).ToString("0.0", de), null, null]);
         return CsvDatei.Erzeugen(liste);
+    }
+
+    /// <summary>
+    /// Endstand der Fahrt mit Kilometerstand, die zuletzt vor <paramref name="datum"/> (bzw. am selben Tag davor) lag; ohne Datum die
+    /// letzte überhaupt. Vorschlag für den Stand bei Beginn und Vergleich (Lücke = privat gefahren, Rückschritt = Tippfehler).
+    /// </summary>
+    public async Task<int?> VorigerEndstandAsync(DateOnly? datum = null, int? ohneId = null, CancellationToken ct = default)
+    {
+        var q = db.Fahrten.AsNoTracking().Where(f => !f.Verworfen && f.StandEnde != null);
+        if (ohneId is int id) q = q.Where(f => f.Id != id);
+        if (datum is DateOnly d) q = ohneId is int i ? q.Where(f => f.Datum < d || (f.Datum == d && f.Id < i)) : q.Where(f => f.Datum <= d);
+        return await q.OrderByDescending(f => f.Datum).ThenByDescending(f => f.Id).Select(f => f.StandEnde).FirstOrDefaultAsync(ct);
     }
 
     private async Task PruefenAsync(FahrtEingabe e, CancellationToken ct)
     {
-        var fehler = Kilometergeld.Fehler(e.Datum, e.Von, e.Nach, e.Zweck, e.KmEinfach, Ortszeit.Heute(zeit)).ToList();
+        var fehler = Kilometerstand.Fehler(e.StandBeginn, e.StandEnde).ToList();
+        fehler.AddRange(Kilometergeld.Fehler(e.Datum, e.Von, e.Nach, e.Zweck, e.KmWirksam, Ortszeit.Heute(zeit)));
         if (e.KundeId is { } k && !await db.Kunden.AnyAsync(x => x.Id == k, ct)) fehler.Add("Kunde nicht gefunden.");
         if (fehler.Count > 0) throw new InvalidOperationException(string.Join(" ", fehler));
     }
@@ -199,8 +224,10 @@ public sealed class FahrtenDienst(BuchhaltungDb db, TimeProvider zeit, AusgabenD
         f.Von = e.Von.Trim();
         f.Nach = e.Nach.Trim();
         f.Zweck = e.Zweck.Trim();
-        f.HinUndZurueck = e.HinUndZurueck;
-        f.Km = Kilometergeld.Gesamt(e.KmEinfach, e.HinUndZurueck);
+        f.HinUndZurueck = e.HinUndZurueckWirksam;
+        f.Km = Kilometergeld.Gesamt(e.KmWirksam, e.HinUndZurueckWirksam);
+        f.StandBeginn = e.StandBeginn;
+        f.StandEnde = e.StandEnde;
         f.KundeId = e.KundeId;
     }
 
@@ -208,6 +235,7 @@ public sealed class FahrtenDienst(BuchhaltungDb db, TimeProvider zeit, AusgabenD
     {
         var kunde = f.KundeId is { } k ? await db.Kunden.Where(x => x.Id == k).Select(x => x.Name).SingleOrDefaultAsync(ct) : null;
         return $"{f.Datum:dd.MM.yyyy} {f.Von} → {f.Nach}{(f.HinUndZurueck ? " und zurück" : "")}, {f.Km:0.0} km, {f.Zweck}"
+            + (f.StandBeginn is int b ? $", Kilometerstand {Kilometerstand.Zahl(b)}" + (f.StandEnde is int en ? $"–{Kilometerstand.Zahl(en)}" : "") : "")
             + (kunde is null ? "" : $", Kunde {kunde}");
     }
 

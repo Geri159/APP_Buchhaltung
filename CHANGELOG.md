@@ -18,6 +18,18 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Einstellungen, Karten „Firmenlogo“ und „App-Symbol“: Der Knopf „Datei wählen“ öffnete keinen Dateidialog (die Knopfreihe lag
   über dem unsichtbaren Datei-Feld). Klicks darauf gehen jetzt zum Datei-Feld durch, „Entfernen“ funktioniert weiter.
 ### Neu
+- Fahrtenbuch: **Fahrt per Standort** am Handy (PWA). Bei Abfahrt und Ankunft einmal den Standort antippen; die App schlägt
+  Anschriften (Reverse-Geocoding) und die Strecke über OpenRouteService (HeiGIT) vor. Die begonnene Fahrt liegt in der Datenbank
+  (neue Tabelle `LaufendeFahrten`) und übersteht Neuladen und Schließen der App; „Ankunft neu bestimmen“ und „Fahrt abbrechen“ gehen
+  jederzeit. Zweck und Kunde trägt man selbst ein, Kilometer bleiben vor dem Speichern änderbar. Die berechnete Strecke bleibt bei der
+  Fahrt als Nachweis (`KmBerechnet`), eine Abweichung steht im Protokoll. Hinweise bei ungenauem Standort, Start = Ziel oder Route
+  kürzer als die Luftlinie. Ohne Schlüssel merkt sich die App nur die Koordinaten.
+- Fahrtenbuch: **Kilometerstand bei Beginn und Ende** je Fahrt (optional, auch bei Fahrten von Hand). Sind beide da, gelten die
+  Kilometer aus der Differenz (maßgeblich, nie verdoppelt); die Route dient dann als Vergleich mit Hinweis bei großer Abweichung
+  (ab 15 % und 3 km). Vorschlag für den Beginn ist der Endstand der vorigen Fahrt; Lücken (privat gefahren) und Rückschritte
+  (Tippfehler) werden angezeigt. Kilometerstand in Liste, PDF-Eigenbeleg und CSV (auch im Jahrespaket).
+- Einstellungen, Karte **Fahrtenbuch: Routendienst**: eigener HeiGIT-Schlüssel (verschlüsselt per Data Protection, sonst
+  `Routen__OrsSchluessel` aus der Umgebung), Route schnellste/kürzeste [prüfen: welche fürs Kilometergeld zählt], „Verbindung prüfen“.
 - Fristenkalender (neuer Menüpunkt „Fristen“): je Jahr Vorschläge für SVS-Beiträge (28.2./31.5./31.8./30.11.),
   ESt-Vorauszahlungen (15.2./15.5./15.8./15.11.) und die Einkommensteuererklärung des Vorjahres (30.4. Papier, 30.6.
   FinanzOnline) aus der Vorlage `fristen.json`; Wochenende und österreichische Feiertage schieben auf den nächsten Werktag

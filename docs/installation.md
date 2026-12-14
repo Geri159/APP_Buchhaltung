@@ -210,6 +210,17 @@ einrichten). Danach beide Zeilen wieder löschen und neu starten, sonst wird bei
   Bilder daraus lassen sich als Ausgabe buchen oder als Beleg zu einer Ausgabe ohne Beleg nachreichen. Mails vom Postfach selbst (z. B.
   Test-Mails) stehen unter „Ignoriert“. Die Anhänge liegen in der Belegablage unter `postfach/`.
 
+- **Einstellungen → Fahrtenbuch: Routendienst:** eigenen, kostenlosen Schlüssel für die Buchhaltung bei HeiGIT anlegen (Login über
+  <https://openrouteservice.org> bzw. <https://routing.heigit.org>, Dashboard → API Key, Stufe „Standard“, Name z. B. „Buchhaltung“;
+  bewusst getrennt vom DoubleOut-Schlüssel: eigenes Kontingent, eigens sperrbar) und hier einfügen. Er wird verschlüsselt gespeichert.
+  Leer nimmt die App `Routen__OrsSchluessel` aus der Umgebungsdatei; die Adressen lassen sich wie bei DoubleOut über
+  `Routen__OrsBasisUrl` und `Routen__OrsOrtssucheUrl` umstellen. „Verbindung prüfen“ rechnet eine Probestrecke Klagenfurt → Villach.
+  Route: schnellste (Vorgabe) oder kürzeste [prüfen mit Steuerberatung, welche fürs Kilometergeld zählt].
+- **Fahrt per Standort:** Am Handy die installierte App (über `https://…ts.net`, der Browser gibt den Standort nur über HTTPS heraus)
+  öffnen, unter **Fahrtenbuch** den Kilometerstand prüfen und **Abfahrt** antippen; beim ersten Mal fragt das Handy, ob die App den
+  Standort verwenden darf. Am Ziel Kilometerstand eintragen und **Ankunft** antippen. Die begonnene Fahrt liegt in der Datenbank und
+  übersteht Neuladen und Schließen der App. Danach Zweck und Kunde eintragen und speichern. An HeiGIT gehen nur die Koordinaten.
+
 - Ausgestellte Rechnungen sind endgültig (Nummer, PDF in der Belegablage). Zum Testen also ruhig ausprobieren, aber auf dem
   Test-VPS keine echten Rechnungen ausstellen.
 
