@@ -4,6 +4,11 @@ Neueste Version oben. Format: [Keep a Changelog](https://keepachangelog.com/de/1
 Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 
 ## [Unveröffentlicht]
+### Geändert
+- Einstellungen übersichtlicher: vier Bereiche mit Überschrift und Sprungleiste oben (Firma und Auftritt, Steuer und
+  Rechnungen, E-Mail und Verbindungen, System), Karten paarweise gleich hoch. Der E-Mail-Betrieb geht über die ganze
+  Breite und ist zweispaltig (Versand | Zugang und Postfach), das Farbschema steht in einer Zeile. Am Handy einspaltig
+  ohne Querscrollen. Funktion unverändert.
 ### Behoben
 - Fahrtenbuch: Nach der Gegenbuchung einer Ausgabe „Kilometergeld …“ blieben deren Fahrten als „gebucht“ gesperrt, der Monat
   ließ sich nicht korrigiert neu buchen. Jetzt sind die Fahrten danach wieder offen (änderbar, neu buchbar zum Monatsende); je
