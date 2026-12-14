@@ -129,7 +129,23 @@ public sealed class FahrtenDienstTests : IDisposable
     {
         await _fahrten.AnlegenAsync(Graz(new(2026, 11, 18)), "Geri");
         var csv = System.Text.Encoding.UTF8.GetString(await _fahrten.CsvAsync(2026));
-        Assert.Contains("Datum;Von;Nach;Zweck;Kunde;Hin und zurück;Km;Kilometergeld;Stand", csv);
-        Assert.Contains("18.11.2026;Klagenfurt;Graz;Turnier Steiermark Cup;;ja;278,0;139,00;offen", csv);
+        Assert.Contains("Datum;Von;Nach;Zweck;Kunde;Hin und zurück;Km-Stand Beginn;Km-Stand Ende;Km;Kilometergeld;Stand", csv);
+        Assert.Contains("18.11.2026;Klagenfurt;Graz;Turnier Steiermark Cup;;ja;;;278,0;139,00;offen", csv);
+    }
+
+    [Fact]
+    public async Task Mit_Kilometerstand_gelten_die_Kilometer_aus_der_Differenz_und_nie_doppelt()
+    {
+        var id = await _fahrten.AnlegenAsync(new FahrtEingabe(new(2026, 11, 18), "Klagenfurt", "Graz", "Turnier", 139m, true, null, 45000, 45281), "Geri");
+        var f = (await _fahrten.ListeAsync(2026)).Single(z => z.Fahrt.Id == id).Fahrt;
+        Assert.Equal(281m, f.Km);
+        Assert.False(f.HinUndZurueck);
+        Assert.Equal(45000, f.StandBeginn);
+        Assert.Contains(await _db.Protokoll.ToListAsync(), p => p.Text!.Contains("Kilometerstand 45.000–45.281"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _fahrten.AnlegenAsync(new FahrtEingabe(new(2026, 11, 19), "A", "B", "C", 10m, false, null, 45300, 45290), "Geri"));
+        var csv = System.Text.Encoding.UTF8.GetString(await _fahrten.CsvAsync(2026));
+        Assert.Contains("Km-Stand Beginn", csv);
+        Assert.Contains("45000;45281", csv);
     }
 }

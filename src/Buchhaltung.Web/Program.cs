@@ -41,6 +41,11 @@ if (!string.IsNullOrWhiteSpace(verbindung))
     builder.Services.AddScoped<UebersichtDienst>();
     builder.Services.AddScoped<SteuerDienst>();
     builder.Services.AddScoped<FahrtenDienst>();
+    // Fahrten per Standort: Strecke und Anschrift über OpenRouteService (HeiGIT), Schlüssel unter Einstellungen › Fahrtenbuch.
+    builder.Services.AddSingleton<OrsZugang>();
+    builder.Services.AddHttpClient(OrsRoutendienst.HttpName, c => c.Timeout = TimeSpan.FromSeconds(20));
+    builder.Services.AddScoped<IRoutendienst, OrsRoutendienst>();
+    builder.Services.AddScoped<LaufendeFahrtDienst>();
     builder.Services.AddScoped<FristenDienst>();
     builder.Services.AddScoped<MenueDienst>();
     Anmeldung.Einrichten(builder.Services);

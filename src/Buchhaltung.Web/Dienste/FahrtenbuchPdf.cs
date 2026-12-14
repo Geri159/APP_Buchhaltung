@@ -37,6 +37,8 @@ public static class FahrtenbuchPdf
         {
             var f = z.Fahrt;
             var strecke = Umbrechen($"{f.Von} → {f.Nach}{(f.HinUndZurueck ? " und zurück" : "")}", xZweck - xVon - 3 * Mm, 9.5f);
+            if (f.StandBeginn is int sb)
+                strecke.Add($"Kilometerstand {Kilometerstand.Zahl(sb)}" + (f.StandEnde is int se ? $" – {Kilometerstand.Zahl(se)}" : ""));
             var zweck = Umbrechen(f.Zweck + (z.Kunde is null ? "" : $" · {z.Kunde}"), Rechts - 18 * Mm - xZweck, 9.5f);
             var zeilen = Math.Max(strecke.Count, zweck.Count);
             if (y + zeilen * 4.4f * Mm > Unten - 30 * Mm) { RechnungPdf.Fusszeile(satz, firma); satz.NeueSeite(); y = 25 * Mm; Kopf(); }

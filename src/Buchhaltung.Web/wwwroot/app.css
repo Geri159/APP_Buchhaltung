@@ -307,3 +307,14 @@ table.stapel,.stapel tbody,.stapel tfoot{display:block}
 }
 @media (max-width:760px){.stapel .stand{align-items:flex-end}.stapel td.zahl{text-align:left}.stapel td.s-betrag{text-align:right}}
 .gross-zahl{font-size:24px;font-weight:800;margin-top:6px;text-align:left}
+/* Fahrtenbuch: Fahrt per Standort (GPS) */
+.gps{display:flex;flex-direction:column;gap:10px;border:1px solid rgba(var(--tv-akzent-rgb),.45);background:rgba(var(--tv-akzent-rgb),.07);border-radius:10px;padding:14px}
+.gps-kopf{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.gps-knopf{justify-content:center;align-self:flex-start;min-width:260px}
+@media (max-width:760px){.gps-knopf{width:100%;align-self:stretch;min-width:0}}
+.gps-ort{display:flex;gap:8px;font-size:14px;line-height:1.4}
+.gps-ort i{font-style:normal;color:var(--tv-akzent-hell);flex:none;width:12px}
+.gps-ort small{display:block;color:#a7a7a7;font-size:12px}
+.gps-stand{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.gps-stand .feld{flex:0 1 240px}
+@media (max-width:760px){.gps-stand .feld{flex:1 1 160px}}

@@ -8,6 +8,7 @@
 @inject ProgrammUpdate Update
 @inject MailZugang MailZugang
 @inject PostfachAbruf Postfach
+@inject OrsZugang Ors
 @implements IDisposable
 
 <PageTitle>Einstellungen · Buchhaltung</PageTitle>
@@ -303,6 +304,32 @@ else
             @if (_mahnText is not null) { <div class="okbox" role="status">@_mahnText</div> }
         </section>
 
+        <section class="karte" aria-labelledby="fahrten-titel" id="fahrten">
+            <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                <h2 id="fahrten-titel">Fahrtenbuch: Routendienst</h2>
+                @if (_hatOrsSchluessel || Ors.UmgebungGesetzt) { <span class="plakette ok">eingerichtet</span> }
+                else { <span class="plakette neutral">nicht eingerichtet</span> }
+            </div>
+            <div class="felder">
+                <div class="feld"><label for="r-schluessel">HeiGIT-Schlüssel (OpenRouteService)</label><input id="r-schluessel" class="eingabe" type="password" autocomplete="new-password" placeholder="@(_hatOrsSchluessel ? "gespeichert · leer lassen = unverändert" : Ors.UmgebungGesetzt ? "aus der Umgebung" : "Schlüssel einfügen")" @bind="_orsSchluessel" /></div>
+                <div class="feld">
+                    <label for="r-wahl">Route</label>
+                    <select id="r-wahl" class="eingabe" @bind="_routenwahl">
+                        <option value="@Buchhaltung.Engine.Fahrten.Routenwahl.Schnellste">schnellste (Vorgabe)</option>
+                        <option value="@Buchhaltung.Engine.Fahrten.Routenwahl.Kuerzeste">kürzeste</option>
+                    </select>
+                </div>
+            </div>
+            <p class="gedimmt klein" style="margin:0">Welche Strecke fürs Kilometergeld zählt, mit der Steuerberatung klären <span class="pruefen">[prüfen]</span>. Maßgeblich ist der Kilometerstand, wenn du ihn einträgst; die Route dient dann als Vergleich. Die Kilometer bleiben vor dem Speichern änderbar.</p>
+            <div class="knopfreihe">
+                <button class="knopf" type="button" @onclick="RoutendienstSpeichern">Routendienst speichern</button>
+                <button class="knopf-rand" type="button" disabled="@(_routeTestet || !(_hatOrsSchluessel || Ors.UmgebungGesetzt) || !string.IsNullOrEmpty(_orsSchluessel))" title="@(!string.IsNullOrEmpty(_orsSchluessel) ? "Erst speichern" : null)" @onclick="RoutendienstPruefen">Verbindung prüfen</button>
+                @if (_hatOrsSchluessel) { <button class="link-knopf" type="button" @onclick="OrsSchluesselEntfernen">Schlüssel entfernen</button> }
+            </div>
+            @if (_routeText is not null) { <div class="@(_routeOk ? "okbox" : "fehlerbox")" role="status">@_routeText</div> }
+            <p class="gedimmt klein" style="margin:0">Schlüssel aus deinem HeiGIT-Konto, derselbe wie bei DoubleOut (HeiGIT erlaubt nur ein Konto je Person); Buchhaltung und DoubleOut teilen sich damit das Tageskontingent. Er wird verschlüsselt gespeichert; leer nimmt die App <span class="mono">Routen__OrsSchluessel</span> aus der Umgebung. An HeiGIT gehen nur die Koordinaten von Abfahrt und Ankunft. Ohne Schlüssel merkt sich die App nur die Koordinaten, Anschriften und Kilometer trägst du selbst ein.</p>
+        </section>
+
         <section class="karte" aria-labelledby="sicher-titel">
             <h2 id="sicher-titel">Anmeldung und Sicherheit</h2>
             <div>
@@ -447,6 +474,7 @@ else
             _mailWerte = await MailZugang.LesenAsync(d);
             _stufen = (await d.MahnstufenAsync()).Select(StufenFeld.Aus).ToList();
         });
+        await RoutendienstLaden();
         _m = MailFelder.Aus(_mGespeichert);
         _mailPasswort = null;
         _vorlageBetreff = _vorlage.Betreff;
@@ -569,6 +597,60 @@ else
         public string Text { get; set; } = "";
         public static StufenFeld Aus(Buchhaltung.Engine.Rechnungen.Mahnstufe m) => new() { Name = m.Name, TageDanach = m.TageDanach, FristTage = m.FristTage, Betreff = m.Betreff, Text = m.Text };
         public Buchhaltung.Engine.Rechnungen.Mahnstufe Nach() => new(Name ?? "", TageDanach, FristTage, Betreff ?? "", Text ?? "");
+    }
+
+    // Fahrtenbuch: Routendienst
+    private string? _orsSchluessel, _routeText;
+    private Buchhaltung.Engine.Fahrten.Routenwahl _routenwahl;
+    private bool _hatOrsSchluessel, _routeTestet, _routeOk;
+
+    private async Task RoutendienstLaden() => await Mit<EinstellungDienst>(async d =>
+    {
+        _routenwahl = (await d.RoutendienstAsync()).Wahl;
+        _hatOrsSchluessel = !string.IsNullOrEmpty(await d.LesenAsync(EinstellungDienst.OrsSchluessel));
+        _orsSchluessel = null;
+    });
+
+    private async Task RoutendienstSpeichern()
+    {
+        _routeText = null;
+        var neu = string.IsNullOrWhiteSpace(_orsSchluessel) ? null : Ors.Verschluesseln(_orsSchluessel);
+        if (!await Versuchen(() => Mit<EinstellungDienst>(async d =>
+            {
+                await d.RoutendienstSetzenAsync(new RoutendienstEinstellung(_routenwahl), Benutzer);
+                if (neu is not null) await d.SetzenAsync(EinstellungDienst.OrsSchluessel, neu, Benutzer, geheim: true);
+            }))) return;
+        await RoutendienstLaden();
+        _routeOk = true;
+        _routeText = "Routendienst gespeichert.";
+    }
+
+    private async Task OrsSchluesselEntfernen()
+    {
+        _routeText = null;
+        if (!await Versuchen(() => Mit<EinstellungDienst>(d => d.SetzenAsync(EinstellungDienst.OrsSchluessel, "", Benutzer, geheim: true)))) return;
+        await RoutendienstLaden();
+        _routeOk = true;
+        _routeText = Ors.UmgebungGesetzt ? "Schlüssel entfernt. Die App nimmt jetzt den aus der Umgebung." : "Schlüssel entfernt.";
+    }
+
+    /// <summary>Probestrecke Klagenfurt Hauptbahnhof → Villach Hauptbahnhof (eine Abfrage vom Tageskontingent).</summary>
+    private async Task RoutendienstPruefen()
+    {
+        _routeTestet = true;
+        _routeText = null;
+        try
+        {
+            var r = await Mit<IRoutendienst, Routenergebnis>(d => d.StreckeAsync(new(46.6157, 14.3122), new(46.6185, 13.8484)));
+            _routeOk = true;
+            _routeText = $"Verbindung in Ordnung: Klagenfurt Hbf → Villach Hbf {r.Km:0.0} km, etwa {r.Minuten:0} Minuten ({LaufendeFahrtDienst.Routentext(r.Wahl.ToString())}).";
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            _routeOk = false;
+            _routeText = $"Keine Verbindung: {e.Message}.";
+        }
+        finally { _routeTestet = false; }
     }
 
     private List<StufenFeld> _stufen = [];

@@ -24,6 +24,8 @@ public sealed class EinstellungDienst(BuchhaltungDb db, TimeProvider zeit)
     public const string MailPasswort = "Mail.Passwort";
     public const string MailVorlage = "Mail.Rechnungsvorlage";
     public const string Mahnstufen = "Mahnwesen.Stufen";
+    public const string Routendienst = "Fahrten.Routendienst";
+    public const string OrsSchluessel = "Fahrten.OrsSchluessel";
 
     public const int StandardTakt = 15;
     public const int StandardZahlungsziel = 14;
@@ -151,6 +153,17 @@ public sealed class EinstellungDienst(BuchhaltungDb db, TimeProvider zeit)
     public Task MailSetzenAsync(MailEinstellung m, string von, CancellationToken ct = default) =>
         SetzenAsync(Mail, JsonSerializer.Serialize(m), von, ct);
 
+    /// <summary>Routendienst fürs Fahrtenbuch (welche Route); der Schlüssel liegt verschlüsselt unter <see cref="OrsSchluessel"/>.</summary>
+    public async Task<RoutendienstEinstellung> RoutendienstAsync(CancellationToken ct = default)
+    {
+        if (await LesenAsync(Routendienst, ct) is not { } json) return new();
+        try { return JsonSerializer.Deserialize<RoutendienstEinstellung>(json) ?? new(); }
+        catch (JsonException) { return new(); }
+    }
+
+    public Task RoutendienstSetzenAsync(RoutendienstEinstellung r, string von, CancellationToken ct = default) =>
+        SetzenAsync(Routendienst, JsonSerializer.Serialize(r), von, ct);
+
     public async Task<Buchhaltung.Engine.Post.Mailvorlage> MailvorlageAsync(CancellationToken ct = default)
     {
         if (await LesenAsync(MailVorlage, ct) is not { } json) return Buchhaltung.Engine.Post.Rechnungsmail.Vorschlag;
@@ -197,6 +210,9 @@ public sealed record MailEinstellung(string? SmtpHost = null, int? SmtpPort = nu
     string? ImapOrdner = null);
 
 /// <summary>Was auf PDFs und Exporten oben steht.</summary>
+/// <summary>Routendienst fürs Fahrtenbuch: welche Route OpenRouteService rechnet (Vorgabe: schnellste) [prüfen: welche Strecke fürs Kilometergeld zählt].</summary>
+public sealed record RoutendienstEinstellung(Buchhaltung.Engine.Fahrten.Routenwahl Wahl = Buchhaltung.Engine.Fahrten.Routenwahl.Schnellste);
+
 public sealed record Briefkopf(Firmenangaben Firma, string Farbschema, byte[]? Logo);
 
 /// <summary>Keine Verbindung; anderer Server über HTTPS (nur abholen); gleicher Server über 127.0.0.1 (beide Richtungen);
