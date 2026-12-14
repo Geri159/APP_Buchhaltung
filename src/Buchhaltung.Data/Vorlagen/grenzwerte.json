@@ -31,6 +31,8 @@
     { "art": "SvsSatzVorsorge", "wert": 1.53, "quelle": "BMSVG, Wert 2026 (WKO) [prüfen]" },
     { "art": "SvsUnfallMonat", "wert": 12.95, "quelle": "ASVG, Wert 2026 (WKO) [prüfen]" },
     { "art": "SvsHoechstbeitragsgrundlage", "wert": 97020.00, "quelle": "GSVG, Wert 2026 (WKO) [prüfen]" },
-    { "art": "SvsZuschlagProzent", "wert": 9.3, "quelle": "GSVG § 35 Abs. 6 [prüfen]" }
+    { "art": "SvsZuschlagProzent", "wert": 9.3, "quelle": "GSVG § 35 Abs. 6 [prüfen]" },
+    { "art": "Kilometergeld", "wert": 0.50, "quelle": "EStG § 26 Z 4, PKW seit 2025 (oesterreich.gv.at) [prüfen]" },
+    { "art": "KilometergeldHoechstKm", "wert": 30000, "quelle": "EStG § 26 Z 4 [prüfen]" }
   ]
 }

@@ -86,6 +86,12 @@ public sealed class MenueDienst(BuchhaltungDb db, TimeProvider zeit, UebersichtD
             posten.Where(p => p.Stand == Zeitstand.Verrechnet && p.Datum.Year == jahr).Sum(p => p.Minuten ?? 0),
             posten.Any(p => p.Stand == Zeitstand.Laeuft));
 
+        // Fahrtenbuch: Monate mit offenem Kilometergeld, Kilometer des Jahres.
+        var kmJahr = await db.Fahrten.Where(f => !f.Verworfen && f.Datum.Year == jahr).SumAsync(f => (decimal?)f.Km, ct) ?? 0m;
+        var gw = await grenzwerte.LadenAsync(jahr, ct);
+        var hoechst = gw is not null && gw.Alle.Any(x => x.Art == GrenzwertArt.KilometergeldHoechstKm) ? gw[GrenzwertArt.KilometergeldHoechstKm] : 0m;
+        k["fahrten"] = Menuestand.Fahrten(await FahrtenDienst.AnzahlBuchbarAsync(db, heute, ct), kmJahr, hoechst);
+
         // Artikel & Lager: aktive Artikel unter dem Mindestbestand.
         var lager = await new LagerDienst(db, zeit).UebersichtAsync(jahr, ct);
         k["lager"] = Menuestand.Lager(lager.Nachbestellen, lager.Artikel.Count(a => a.Artikel.Aktiv));

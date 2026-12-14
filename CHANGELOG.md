@@ -18,6 +18,12 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Einstellungen, Karten „Firmenlogo“ und „App-Symbol“: Der Knopf „Datei wählen“ öffnete keinen Dateidialog (die Knopfreihe lag
   über dem unsichtbaren Datei-Feld). Klicks darauf gehen jetzt zum Datei-Feld durch, „Entfernen“ funktioniert weiter.
 ### Neu
+- Fahrtenbuch mit Kilometergeld (neuer Menüpunkt „Fahrtenbuch“): Fahrten mit Datum, Von, Nach, Zweck und Kilometern erfassen,
+  „hin und zurück“ zählt doppelt, optional einem Kunden zugeordnet (Kilometer je Kunde im Jahr). Je abgelaufenem Monat schlägt die
+  App das Kilometergeld vor und bucht es erst auf Bestätigung als Ausgabe „Fahrt“ (privat bezahlt, zum Monatsletzten, nie ein
+  Anlagegut) mit dem Fahrtenbuch des Monats als PDF-Eigenbeleg. Satz je km und Höchst-Kilometer im Jahr stehen als neue
+  Grenzwerte (Abschnitt „Fahrten“, Vorschlag 2026: 0,50 €/km, 30.000 km) [prüfen]. Offene Fahrten lassen sich ändern oder verwerfen
+  (Protokoll), gebuchte bleiben unverändert. CSV-Export des Fahrtenbuchs; „Zu erledigen“ erinnert an offene Monate.
 - Steuer-Vorschau (neue Seite und Menükachel): Hochrechnung von SVS-Nachzahlung und Einkommensteuer fürs Jahr aus dem
   hochgerechneten Gewinn der Übersicht, mit Rücklage je Monat. SVS: Beitragsgrundlage = Gewinn + im Jahr bezahlte SVS-Beiträge,
   Kranken-, Pensionsversicherung und Vorsorge über der Versicherungsgrenze, Unfallversicherung ab dem Monat des Beginns, Hinweis

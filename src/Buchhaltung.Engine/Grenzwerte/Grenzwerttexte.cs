@@ -26,6 +26,8 @@ public static class Grenzwerttexte
         GrenzwertArt.SvsUnfallMonat => "SVS Unfallversicherung je Monat",
         GrenzwertArt.SvsHoechstbeitragsgrundlage => "SVS Höchstbeitragsgrundlage (Jahr)",
         GrenzwertArt.SvsZuschlagProzent => "SVS-Zuschlag ohne Überschreitungserklärung",
+        GrenzwertArt.Kilometergeld => "Kilometergeld PKW je km",
+        GrenzwertArt.KilometergeldHoechstKm => "Kilometergeld höchstens (km im Jahr)",
         _ => art.ToString(),
     };
 
@@ -37,6 +39,7 @@ public static class Grenzwerttexte
         GrenzwertArt.SvsVersicherungsgrenze or GrenzwertArt.SvsSatzKv or GrenzwertArt.SvsSatzPv or GrenzwertArt.SvsSatzVorsorge or GrenzwertArt.SvsUnfallMonat
             or GrenzwertArt.SvsHoechstbeitragsgrundlage or GrenzwertArt.SvsZuschlagProzent => "Sozialversicherung (SVS)",
         >= GrenzwertArt.EstStufe1Bis and <= GrenzwertArt.Veranlagungsfreibetrag => "Einkommensteuer",
+        GrenzwertArt.Kilometergeld or GrenzwertArt.KilometergeldHoechstKm => "Fahrten",
         GrenzwertArt.AmpelGelbProzent or GrenzwertArt.AmpelRotProzent => "Ampel",
         _ => "Sonstige",
     };
@@ -49,6 +52,9 @@ public static class Grenzwerttexte
         or GrenzwertArt.AmpelGelbProzent or GrenzwertArt.AmpelRotProzent
         or (>= GrenzwertArt.EstSatz1 and <= GrenzwertArt.EstSatz7) or GrenzwertArt.GewinnfreibetragSatz
         or GrenzwertArt.SvsSatzKv or GrenzwertArt.SvsSatzPv or GrenzwertArt.SvsSatzVorsorge or GrenzwertArt.SvsZuschlagProzent;
+
+    /// <summary>Einheit des Werts für Anzeige und Eingabe: „%“, „km“ oder „€“.</summary>
+    public static string Einheit(GrenzwertArt art) => IstProzent(art) ? "%" : art == GrenzwertArt.KilometergeldHoechstKm ? "km" : "€";
 
     /// <summary>Eigene Einstellung statt gesetzlicher Wert (kein „[prüfen]“, nicht in „Zu erledigen“).</summary>
     public static bool IstEinstellung(GrenzwertArt art) => art is GrenzwertArt.AmpelGelbProzent or GrenzwertArt.AmpelRotProzent;
@@ -66,6 +72,7 @@ public static class Grenzwerttexte
         GrenzwertArt.SvsSatzKv or GrenzwertArt.SvsSatzPv or GrenzwertArt.SvsSatzVorsorge or GrenzwertArt.SvsUnfallMonat or GrenzwertArt.SvsHoechstbeitragsgrundlage
             => "GSVG · bei der SVS bestätigen",
         GrenzwertArt.SvsZuschlagProzent => "GSVG § 35 Abs. 6 · bei der SVS bestätigen",
+        GrenzwertArt.Kilometergeld or GrenzwertArt.KilometergeldHoechstKm => "EStG § 26 Z 4 · Kilometergeld-Verordnung",
         _ => "eigene Einstellung",
     };
 

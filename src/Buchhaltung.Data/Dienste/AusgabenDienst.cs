@@ -12,11 +12,12 @@ public sealed record NeuerBeleg(string Dateiname, byte[] Inhalt);
 
 /// <summary>
 /// Eingabe einer neuen Ausgabe. <see cref="NutzungsdauerJahre"/> nur über der GWG-Grenze (Anlage). <see cref="Waren"/> nur beim Wareneinkauf:
-/// die Stück gehen ins Lager, der Rest des Betrags ist Versand (auf Wunsch nach Betrag auf die Artikel aufgeteilt).
+/// die Stück gehen ins Lager, der Rest des Betrags ist Versand (auf Wunsch nach Betrag auf die Artikel aufgeteilt). <see cref="NieAnlage"/> für
+/// Aufwand, der nie ein Anlagegut ist, auch über der GWG-Grenze (z. B. Kilometergeld eines Monats).
 /// </summary>
 public sealed record NeueAusgabe(string Text, string Kategorie, DateOnly? Rechnungsdatum, DateOnly Bezahlt, decimal Betrag,
     Zahlungsweg Zahlungsweg, NeuerBeleg? Beleg = null, int? NutzungsdauerJahre = null, string? Notiz = null,
-    IReadOnlyList<Wareneinkaufzeile>? Waren = null, bool VersandAufteilen = true);
+    IReadOnlyList<Wareneinkaufzeile>? Waren = null, bool VersandAufteilen = true, bool NieAnlage = false);
 
 /// <summary>Eine Zeile der Ausgabenliste.</summary>
 public sealed record Ausgabezeile(Ausgabebuchung Buchung, Beleg? Beleg, string? Anlagenummer, bool Aufgehoben)
@@ -78,7 +79,7 @@ public sealed class AusgabenDienst(BuchhaltungDb db, TimeProvider zeit, Belegabl
         if (n.Waren is { Count: > 0 } w && Lagerbuchung.Fehler(w, n.Betrag) is { Count: > 0 } lf) throw new InvalidOperationException(string.Join(" ", lf));
         var grenze = await GwgGrenzeAsync(n.Bezahlt.Year, von, ct);
         // Waren zum Weiterverkaufen sind Umlaufvermögen, nie ein Anlagegut [prüfen].
-        var istAnlage = !wareneinkauf && !Gwg.IstSofortAusgabe(n.Betrag, grenze);
+        var istAnlage = !wareneinkauf && !n.NieAnlage && !Gwg.IstSofortAusgabe(n.Betrag, grenze);
         if (istAnlage && n.NutzungsdauerJahre is not (>= 1 and <= 50))
             throw new InvalidOperationException($"Über der GWG-Grenze von {grenze:#,##0.00} € wird ein Anlagegut angelegt. Bitte die Nutzungsdauer in Jahren angeben.");
 

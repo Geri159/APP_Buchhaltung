@@ -33,6 +33,7 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
     public DbSet<Postfachmail> Postfach => Set<Postfachmail>();
     public DbSet<Postfachanhang> Postfachanhaenge => Set<Postfachanhang>();
     public DbSet<Mahnung> Mahnungen => Set<Mahnung>();
+    public DbSet<Fahrt> Fahrten => Set<Fahrt>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -305,6 +306,19 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
             e.HasOne<Ausgabebuchung>().WithMany().HasForeignKey(x => x.AusgabeId).OnDelete(DeleteBehavior.Restrict);
         });
     
+
+        b.Entity<Fahrt>(e =>
+        {
+            e.ToTable("Fahrten");
+            e.Property(x => x.Von).HasMaxLength(200);
+            e.Property(x => x.Nach).HasMaxLength(200);
+            e.Property(x => x.Zweck).HasMaxLength(300);
+            e.Property(x => x.Km).HasPrecision(8, 1);
+            e.Property(x => x.AngelegtVon).HasMaxLength(100);
+            e.HasIndex(x => x.Datum);
+            e.HasOne<Kunde>().WithMany().HasForeignKey(x => x.KundeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Ausgabebuchung>().WithMany().HasForeignKey(x => x.AusgabeId).OnDelete(DeleteBehavior.Restrict);
+        });
 
         b.Entity<Mahnung>(e =>
         {

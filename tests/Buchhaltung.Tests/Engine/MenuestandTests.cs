@@ -72,4 +72,14 @@ public sealed class MenuestandTests
         Assert.Equal(Ampelfarbe.Rot, fehler.Balken!.Farbe);
         Assert.Equal("Abruf nicht eingerichtet", Menuestand.Postfach(0, 0, false, null).Balken!.Text);
     }
+
+    [Fact]
+    public void Fahrtenbuch_zeigt_offene_Monate_und_Kilometer_des_Jahres()
+    {
+        var k = Menuestand.Fahrten(2, 1500m, 30000m);
+        Assert.Equal((2, Ampelfarbe.Gelb), (k.Punkt!.Zahl, k.Punkt.Farbe));
+        Assert.Equal(1500m.ToString("#,##0", System.Globalization.CultureInfo.GetCultureInfo("de-AT")) + " km im Jahr", k.Balken!.Text);
+        Assert.Equal(0.05m, k.Balken.Anteil);
+        Assert.Null(Menuestand.Fahrten(0, 0m, 30000m).Punkt);
+    }
 }
