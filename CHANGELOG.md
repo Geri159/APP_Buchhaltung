@@ -28,7 +28,8 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
   Kilometer aus der Differenz (maßgeblich, nie verdoppelt); die Route dient dann als Vergleich mit Hinweis bei großer Abweichung
   (ab 15 % und 3 km). Vorschlag für den Beginn ist der Endstand der vorigen Fahrt; Lücken (privat gefahren) und Rückschritte
   (Tippfehler) werden angezeigt. Kilometerstand in Liste, PDF-Eigenbeleg und CSV (auch im Jahrespaket).
-- Einstellungen, Karte **Fahrtenbuch: Routendienst**: eigener HeiGIT-Schlüssel (verschlüsselt per Data Protection, sonst
+- Einstellungen, Karte **Fahrtenbuch: Routendienst**: HeiGIT-Schlüssel, derselbe wie bei DoubleOut (ein Konto je Person),
+  Host `api.heigit.org` (verschlüsselt per Data Protection, sonst
   `Routen__OrsSchluessel` aus der Umgebung), Route schnellste/kürzeste [prüfen: welche fürs Kilometergeld zählt], „Verbindung prüfen“.
 - Fristenkalender (neuer Menüpunkt „Fristen“): je Jahr Vorschläge für SVS-Beiträge (28.2./31.5./31.8./30.11.),
   ESt-Vorauszahlungen (15.2./15.5./15.8./15.11.) und die Einkommensteuererklärung des Vorjahres (30.4. Papier, 30.6.

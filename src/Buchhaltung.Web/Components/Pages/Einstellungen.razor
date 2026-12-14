@@ -327,7 +327,7 @@ else
                 @if (_hatOrsSchluessel) { <button class="link-knopf" type="button" @onclick="OrsSchluesselEntfernen">Schlüssel entfernen</button> }
             </div>
             @if (_routeText is not null) { <div class="@(_routeOk ? "okbox" : "fehlerbox")" role="status">@_routeText</div> }
-            <p class="gedimmt klein" style="margin:0">Eigener, kostenloser Schlüssel für die Buchhaltung bei HeiGIT (getrennt von DoubleOut: eigenes Kontingent, eigens sperrbar). Er wird verschlüsselt gespeichert; leer nimmt die App <span class="mono">Routen__OrsSchluessel</span> aus der Umgebung. An HeiGIT gehen nur die Koordinaten von Abfahrt und Ankunft. Ohne Schlüssel merkt sich die App nur die Koordinaten, Anschriften und Kilometer trägst du selbst ein.</p>
+            <p class="gedimmt klein" style="margin:0">Schlüssel aus deinem HeiGIT-Konto, derselbe wie bei DoubleOut (HeiGIT erlaubt nur ein Konto je Person); Buchhaltung und DoubleOut teilen sich damit das Tageskontingent. Er wird verschlüsselt gespeichert; leer nimmt die App <span class="mono">Routen__OrsSchluessel</span> aus der Umgebung. An HeiGIT gehen nur die Koordinaten von Abfahrt und Ankunft. Ohne Schlüssel merkt sich die App nur die Koordinaten, Anschriften und Kilometer trägst du selbst ein.</p>
         </section>
 
         <section class="karte" aria-labelledby="sicher-titel">
