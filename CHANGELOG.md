@@ -5,6 +5,9 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 
 ## [Unveröffentlicht]
 ### Behoben
+- Fahrtenbuch: Nach der Gegenbuchung einer Ausgabe „Kilometergeld …“ blieben deren Fahrten als „gebucht“ gesperrt, der Monat
+  ließ sich nicht korrigiert neu buchen. Jetzt sind die Fahrten danach wieder offen (änderbar, neu buchbar zum Monatsende); je
+  Fahrt und für den Monat steht im Protokoll, mit welcher Ausgabe sie gebucht waren.
 - Einnahmen und Rechnungen: Die Liste passt ohne Querbalken auf den Bildschirm (auch bei 1024 px und am Handy). Einnahmen:
   Art und Quelle stehen klein unter der Nummer, Land und Steuerfall unter dem Kunden, die Karten „Letzter Import“ und
   „Später: automatisch“ stehen unter der Liste statt daneben. Rechnungen: Spalte „Quelle“ entfällt (war immer „eigene“).
@@ -29,6 +32,19 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
   107.236 €, WKO-Gründerservice Dez. 2026) wird beim Anlegen von 2027 statt der Vorjahreswerte vorgeschlagen [prüfen].
 - Steuer-Vorschau warnt, wenn der hochgerechnete Gewinn die SVS-Grenze (6.613,20 €) erreicht oder der Umsatz über der
   Umsatzgrenze der Ausnahme liegt: dann kommt die Vollversicherung. Kurz davor (ab „Ampel gelb“) ein Hinweis.
+- Fahrtenbuch: **Fahrt per Standort** am Handy (PWA). Bei Abfahrt und Ankunft einmal den Standort antippen; die App schlägt
+  Anschriften (Reverse-Geocoding) und die Strecke über OpenRouteService (HeiGIT) vor. Die begonnene Fahrt liegt in der Datenbank
+  (neue Tabelle `LaufendeFahrten`) und übersteht Neuladen und Schließen der App; „Ankunft neu bestimmen“ und „Fahrt abbrechen“ gehen
+  jederzeit. Zweck und Kunde trägt man selbst ein, Kilometer bleiben vor dem Speichern änderbar. Die berechnete Strecke bleibt bei der
+  Fahrt als Nachweis (`KmBerechnet`), eine Abweichung steht im Protokoll. Hinweise bei ungenauem Standort, Start = Ziel oder Route
+  kürzer als die Luftlinie. Ohne Schlüssel merkt sich die App nur die Koordinaten.
+- Fahrtenbuch: **Kilometerstand bei Beginn und Ende** je Fahrt (optional, auch bei Fahrten von Hand). Sind beide da, gelten die
+  Kilometer aus der Differenz (maßgeblich, nie verdoppelt); die Route dient dann als Vergleich mit Hinweis bei großer Abweichung
+  (ab 15 % und 3 km). Vorschlag für den Beginn ist der Endstand der vorigen Fahrt; Lücken (privat gefahren) und Rückschritte
+  (Tippfehler) werden angezeigt. Kilometerstand in Liste, PDF-Eigenbeleg und CSV (auch im Jahrespaket).
+- Einstellungen, Karte **Fahrtenbuch: Routendienst**: HeiGIT-Schlüssel, derselbe wie bei DoubleOut (ein Konto je Person),
+  Host `api.heigit.org` (verschlüsselt per Data Protection, sonst
+  `Routen__OrsSchluessel` aus der Umgebung), Route schnellste/kürzeste [prüfen: welche fürs Kilometergeld zählt], „Verbindung prüfen“.
 - Fristenkalender (neuer Menüpunkt „Fristen“): je Jahr Vorschläge für SVS-Beiträge (28.2./31.5./31.8./30.11.),
   ESt-Vorauszahlungen (15.2./15.5./15.8./15.11.) und die Einkommensteuererklärung des Vorjahres (30.4. Papier, 30.6.
   FinanzOnline) aus der Vorlage `fristen.json`; Wochenende und österreichische Feiertage schieben auf den nächsten Werktag

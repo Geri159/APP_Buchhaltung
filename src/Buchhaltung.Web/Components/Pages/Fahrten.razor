@@ -3,6 +3,8 @@
 @using Buchhaltung.Data.Entities
 @using Buchhaltung.Engine.Fahrten
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
+@implements IAsyncDisposable
 
 <PageTitle>Fahrtenbuch · Buchhaltung</PageTitle>
 
@@ -32,12 +34,69 @@
 <div class="zweispaltig">
     <section class="haupt karte" style="display:flex;flex-direction:column;gap:14px" aria-labelledby="fahrt-titel">
         <h2 id="fahrt-titel">@(_id is null ? "Fahrt eintragen" : "Fahrt ändern")</h2>
+        @if (_id is null)
+        {
+            <div class="gps" aria-live="polite">
+                @if (_laufend is null)
+                {
+                    <div class="gps-kopf"><b>Fahrt per Standort</b><span class="plakette neutral">bereit</span></div>
+                    <div class="gps-stand">
+                        <div class="feld"><label for="g-beginn">Kilometerstand bei Abfahrt</label><input id="g-beginn" class="eingabe zahl" inputmode="numeric" placeholder="optional" @bind="_gpsBeginn" /></div>
+                    </div>
+                    <button class="knopf gps-knopf" type="button" disabled="@_sucht" @onclick="Abfahrt">@(_sucht ? "Standort wird gesucht …" : "▶ Abfahrt · Standort jetzt")</button>
+                    <p class="gedimmt klein" style="margin:0">Der Standort wird nur bei Abfahrt und Ankunft einmal abgefragt. @(_routeEingerichtet ? "An den Routendienst gehen nur die Koordinaten." : "")</p>
+                }
+                else if (!_laufend.Angekommen)
+                {
+                    <div class="gps-kopf"><b>Unterwegs seit @Uhrzeit(_laufend.AbfahrtUtc)</b><span class="plakette info">läuft</span></div>
+                    <div class="gps-ort"><i>●</i><div>@(_laufend.StartAnschrift ?? Standort.Koordinaten(LaufendeFahrtDienst.Start(_laufend)))<small>Abfahrt @Ortszeit.AusUtc(_laufend.AbfahrtUtc).ToString("dd.MM. HH:mm")@Genau(_laufend.StartGenauigkeit)@(_laufend.StandBeginn is int sb ? $" · Kilometerstand {Kilometerstand.Zahl(sb)}" : "")</small></div></div>
+                    <div class="gps-stand">
+                        <div class="feld"><label for="g-ende">Kilometerstand bei Ankunft</label><input id="g-ende" class="eingabe zahl" inputmode="numeric" placeholder="optional" @bind="_gpsEnde" /></div>
+                    </div>
+                    <button class="knopf gps-knopf" type="button" disabled="@_sucht" @onclick="Ankunft">@(_sucht ? "Standort wird gesucht …" : "■ Ankunft · Standort jetzt")</button>
+                    <button class="link-knopf" type="button" @onclick="Abbrechen">Fahrt abbrechen</button>
+                }
+                else
+                {
+                    <div class="gps-kopf"><b>Angekommen @Uhrzeit(_laufend.AnkunftUtc!.Value)</b>@if (KmVorschlag(_laufend) is decimal kv) { <span class="plakette ok">@Km(kv) km</span> }</div>
+                    <div class="gps-ort"><i>●</i><div>@(_laufend.StartAnschrift ?? Standort.Koordinaten(LaufendeFahrtDienst.Start(_laufend)))<small>@Uhrzeit(_laufend.AbfahrtUtc)@Genau(_laufend.StartGenauigkeit)</small></div></div>
+                    <div class="gps-ort"><i>■</i><div>@(_laufend.ZielAnschrift ?? (LaufendeFahrtDienst.Ziel(_laufend) is { } zp ? Standort.Koordinaten(zp) : ""))<small>@Uhrzeit(_laufend.AnkunftUtc!.Value)@Genau(_laufend.ZielGenauigkeit)</small></div></div>
+                    <p class="gedimmt klein" style="margin:0">@Vergleich(_laufend) Zweck und Kunde eintragen, Kilometer bei Bedarf ändern.</p>
+                    @if (_laufend.Hinweis is { } gh) { <div class="hinweis warn">@gh</div> }
+                    <button class="link-knopf" type="button" disabled="@_sucht" @onclick="Ankunft">@(_sucht ? "Standort wird gesucht …" : "Ankunft neu bestimmen")</button>
+                }
+                @if (_gpsFehler is not null) { <div class="hinweis warn" role="alert">@_gpsFehler</div> }
+                @if (!_routeEingerichtet)
+                {
+                    <p class="gedimmt klein" style="margin:0">Kein Routendienst eingerichtet: Die App merkt sich nur die Koordinaten, Anschriften und Kilometer trägst du selbst ein (oder über den Kilometerstand). <a href="einstellungen#fahrten">Einstellungen</a></p>
+                }
+            </div>
+        }
         <div class="felder">
-            <div class="feld"><label for="f-datum">Datum</label><input id="f-datum" class="eingabe" type="date" @bind="_datum" /></div>
+            <div class="feld"><label for="f-datum">Datum</label><input id="f-datum" class="eingabe" type="date" @bind="_datum" @bind:after="VorigenLaden" /></div>
             <div class="feld"><label for="f-von">Von</label><input id="f-von" class="eingabe" placeholder="z. B. Klagenfurt, Büro" @bind="_von" /></div>
             <div class="feld"><label for="f-nach">Nach</label><input id="f-nach" class="eingabe" placeholder="z. B. Wolfsberg, Vereinslokal" @bind="_nach" /></div>
-            <div class="feld"><label for="f-km">Kilometer (einfach)</label><input id="f-km" class="eingabe zahl" inputmode="decimal" @bind="_km" @bind:event="oninput" /></div>
         </div>
+        <div class="felder">
+            <div class="feld"><label for="f-beginn">Kilometerstand Beginn</label><input id="f-beginn" class="eingabe zahl" inputmode="numeric" placeholder="optional" @bind="_standBeginn" @bind:event="oninput" /></div>
+            <div class="feld"><label for="f-ende">Kilometerstand Ende</label><input id="f-ende" class="eingabe zahl" inputmode="numeric" placeholder="optional" @bind="_standEnde" @bind:event="oninput" /></div>
+            @if (StandKm is decimal skm)
+            {
+                <div class="feld"><label for="f-km">Kilometer (aus Kilometerstand)</label><input id="f-km" class="eingabe zahl" readonly value="@Km(skm)" /></div>
+            }
+            else
+            {
+                <div class="feld"><label for="f-km">Kilometer (einfach)</label><input id="f-km" class="eingabe zahl" inputmode="decimal" @bind="_km" @bind:event="oninput" /></div>
+            }
+        </div>
+        @if (string.IsNullOrWhiteSpace(_standBeginn) && _vorigerEnde is int vor && (_id is not null || _laufend is null))
+        {
+            <p class="gedimmt klein" style="margin:0">Endstand der vorigen Fahrt: @Kilometerstand.Zahl(vor) km. <button class="link-knopf" type="button" @onclick="() => _standBeginn = vor.ToString()">Als Beginn übernehmen</button></p>
+        }
+        @if (Kilometerstand.ZurVorigen(_vorigerEnde, Ganz(_standBeginn)) is { } zv)
+        {
+            <div class="hinweis @(zv.Art == Hinweisart.Warnung ? "warn" : "info")">@zv.Text</div>
+        }
         <div class="felder">
             <div class="feld" style="flex:2 1 260px"><label for="f-zweck">Zweck</label><input id="f-zweck" class="eingabe" placeholder="z. B. Einschulung Turniersoftware" @bind="_zweck" /></div>
             <div class="feld">
@@ -48,19 +107,23 @@
                 </select>
             </div>
             <div class="feld" style="flex:0 1 170px;justify-content:flex-end">
-                <label class="schalter"><input type="checkbox" @bind="_hinUndZurueck" /> hin und zurück</label>
+                <label class="schalter" title="@(StandKm is not null ? "Mit Kilometerstand zählt die Differenz, der Rückweg ist schon drin." : null)"><input type="checkbox" @bind="_hinUndZurueck" disabled="@(StandKm is not null)" /> hin und zurück</label>
             </div>
         </div>
         <div class="knopfreihe">
             <button class="knopf" type="button" @onclick="Speichern">@(_id is null ? "Fahrt speichern" : "Änderung speichern")</button>
+            @if (_id is null && _laufend is { Angekommen: true })
+            {
+                <button class="link-knopf" type="button" @onclick="Abbrechen">Verwerfen</button>
+            }
             @if (_id is not null)
             {
                 <button class="knopf-rand" type="button" @onclick="Verwerfen">Fahrt verwerfen</button>
                 <button class="link-knopf" type="button" @onclick="Neu">Abbrechen</button>
             }
-            @if (Eingabe.Zahl(_km) is decimal km && km > 0 && _satz is { } st)
+            @if ((StandKm ?? Eingabe.Zahl(_km)) is decimal km && km > 0 && _satz is { } st)
             {
-                var gesamt = Kilometergeld.Gesamt(km, _hinUndZurueck);
+                var gesamt = Kilometergeld.Gesamt(km, StandKm is null && _hinUndZurueck);
                 <span class="gedimmt klein">@Km(gesamt) km · @Eingabe.Betrag(Kilometergeld.Betrag(gesamt, st.Satz)) €</span>
             }
         </div>
@@ -83,7 +146,12 @@
                         var f = z.Fahrt;
                         <tr class="@(z.IstGebucht ? "" : "klickbar") @(f.Id == _id ? "gewaehlt" : "")" @onclick="() => Waehlen(z)">
                             <td class="s-kopf" data-label="Datum">@f.Datum.ToString("dd.MM.")</td>
-                            <td class="s-voll" data-label="Strecke">@f.Von @(f.HinUndZurueck ? "⇄" : "→") @f.Nach</td>
+                            <td class="s-voll" data-label="Strecke">@f.Von @(f.HinUndZurueck ? "⇄" : "→") @f.Nach
+                                @if (f.StandBeginn is not null || f.KmBerechnet is not null)
+                                {
+                                    <span class="unterzeile mehrzeilig">@Unterzeile(f)</span>
+                                }
+                            </td>
                             <td class="s-voll gedimmt-mobil" data-label="Zweck">@f.Zweck</td>
                             <td data-label="Kunde">@if (z.Kunde is null) { <span class="gedimmt">–</span> } else { @z.Kunde }</td>
                             <td class="zahl" data-label="km">@Km(f.Km)</td>
@@ -97,7 +165,7 @@
                 </tbody>
                 <tfoot><tr><td colspan="4">@_zeilen.Count @(_zeilen.Count == 1 ? "Fahrt" : "Fahrten") in @_jahr</td><td class="zahl">@Km(_zeilen.Sum(z => z.Fahrt.Km))</td><td></td><td></td></tr></tfoot>
             </table></div>
-            <p class="gedimmt klein" style="margin:0">Offene Fahrten lassen sich anklicken und ändern oder verwerfen (steht im Protokoll). Gebuchte bleiben, wie sie sind.</p>
+            <p class="gedimmt klein" style="margin:0">Offene Fahrten lassen sich anklicken und ändern oder verwerfen (steht im Protokoll). Gebuchte bleiben, wie sie sind. Zum Korrigieren die Ausgabe „Kilometergeld …“ unter Ausgaben gegenbuchen: Dann sind die Fahrten des Monats wieder offen und lassen sich neu buchen.</p>
         }
     </section>
 
@@ -177,6 +245,43 @@
     private DateOnly _datum;
     private string? _von, _nach, _zweck, _km, _ok;
     private string _kundeId = "";
+    // Kilometerstand und Fahrt per Standort
+    private string? _standBeginn, _standEnde, _gpsBeginn, _gpsEnde, _gpsFehler;
+    private int? _vorigerEnde, _letzterEndstand;
+    private LaufendeFahrt? _laufend;
+    private bool _routeEingerichtet, _sucht;
+    private IJSObjectReference? _modul;
+
+    private static int? Ganz(string? s) =>
+        int.TryParse((s ?? "").Replace(".", "").Replace(" ", "").Replace("\u00a0", "").Trim(), System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out var z) ? z : null;
+
+    /// <summary>Kilometer aus dem Kilometerstand, wenn Beginn und Ende sinnvoll eingetragen sind.</summary>
+    private decimal? StandKm => Kilometerstand.Km(Ganz(_standBeginn), Ganz(_standEnde)) is decimal k && k > 0 ? k : null;
+
+    private static string Uhrzeit(DateTime utc) => Ortszeit.AusUtc(utc).ToString("HH:mm");
+    private static string Genau(double? m) => m is double g ? $" · ±{g:0} m" : "";
+
+    /// <summary>Maßgeblich ist der Kilometerstand, sonst die Strecke des Routendienstes.</summary>
+    private static decimal? KmVorschlag(LaufendeFahrt l) => Kilometerstand.Km(l.StandBeginn, l.StandEnde) ?? l.KmBerechnet;
+
+    private static string Vergleich(LaufendeFahrt l)
+    {
+        var luft = LaufendeFahrtDienst.Ziel(l) is { } z ? Standort.LuftlinieKm(LaufendeFahrtDienst.Start(l), z) : (decimal?)null;
+        var teile = new List<string>();
+        if (Kilometerstand.Km(l.StandBeginn, l.StandEnde) is decimal t) teile.Add($"Laut Kilometerstand {Km(t)} km");
+        if (l.KmBerechnet is decimal r) teile.Add($"{(teile.Count == 0 ? "L" : "l")}aut OpenRouteService {Km(r)} km ({LaufendeFahrtDienst.Routentext(l.Route)})");
+        if (luft is decimal lu) teile.Add($"Luftlinie {Km(lu)} km");
+        return teile.Count == 0 ? "" : string.Join(" · ", teile) + ".";
+    }
+
+    private static string Unterzeile(Fahrt f)
+    {
+        var t = new List<string>();
+        if (f.StandBeginn is int b) t.Add($"Kilometerstand {Kilometerstand.Zahl(b)}" + (f.StandEnde is int e ? $"–{Kilometerstand.Zahl(e)}" : ""));
+        if (f.KmBerechnet is decimal r) t.Add($"per Standort, Route {Km(r)} km");
+        return string.Join(" · ", t);
+    }
 
     [SupplyParameterFromQuery(Name = "jahr")] public int? JahrAusAdresse { get; set; }
 
@@ -185,6 +290,7 @@
         _jahr = JahrAusAdresse ?? Ortszeit.Heute(Zeit).Year;
         _datum = Ortszeit.Heute(Zeit);
         await Laden();
+        AusLaufender();
     }
 
     private static string Km(decimal km) => Eingabe.Menge(Math.Round(km, 1));
@@ -203,7 +309,92 @@
             _satz = await d.SatzAsync(_jahr, Benutzer);
             _bestaetigt = await d.SatzBestaetigtAsync(_jahr);
             _kunden = await bereich.ServiceProvider.GetRequiredService<KundenDienst>().ListeAsync();
+            var lf = bereich.ServiceProvider.GetRequiredService<LaufendeFahrtDienst>();
+            _laufend = await lf.LesenAsync(Benutzer);
+            _routeEingerichtet = await lf.RoutendienstEingerichtetAsync();
+            _letzterEndstand = await lf.LetzterEndstandAsync();
+            // Vorschlag: Endstand der letzten Fahrt (änderbar, z. B. nach privaten Fahrten).
+            if (_laufend is null && string.IsNullOrWhiteSpace(_gpsBeginn) && _letzterEndstand is int le) _gpsBeginn = le.ToString();
+            _vorigerEnde = await d.VorigerEndstandAsync(_datum, _id);
         });
+    }
+
+    private async Task VorigenLaden() => _vorigerEnde = await Mit<FahrtenDienst, int?>(d => d.VorigerEndstandAsync(_datum, _id));
+
+    /// <summary>Nach der Ankunft das Formular mit dem Vorschlag füllen (auch nach Neuladen der Seite).</summary>
+    private void AusLaufender()
+    {
+        if (_laufend is not { Angekommen: true } l || _id is not null) return;
+        _datum = DateOnly.FromDateTime(Ortszeit.AusUtc(l.AbfahrtUtc));
+        _von = l.StartAnschrift ?? _von;
+        _nach = l.ZielAnschrift ?? _nach;
+        _standBeginn = l.StandBeginn is int b ? b.ToString() : null;
+        _standEnde = l.StandEnde is int e ? e.ToString() : null;
+        _km = l.KmBerechnet is decimal k ? Km(k) : _km;
+        _hinUndZurueck = false;
+    }
+
+    private async Task<Punkt?> StandortHolen()
+    {
+        _gpsFehler = null;
+        try
+        {
+            _modul ??= await JS.InvokeAsync<IJSObjectReference>("import", "./standort.js");
+            var o = await _modul.InvokeAsync<StandortAntwort>("standort");
+            if (o.Fehler is { } f) { _gpsFehler = f; return null; }
+            return new Punkt(o.Breite, o.Laenge, o.Genauigkeit);
+        }
+        catch (JSException e) { _gpsFehler = $"Standort nicht verfügbar ({e.Message})."; return null; }
+    }
+
+    private sealed record StandortAntwort(double Breite, double Laenge, double? Genauigkeit, string? Fehler);
+
+    private async Task Abfahrt()
+    {
+        _ok = null;
+        var beginn = Ganz(_gpsBeginn);
+        if (!string.IsNullOrWhiteSpace(_gpsBeginn) && beginn is null) { _gpsFehler = "Kilometerstand bitte als ganze Zahl, z. B. 45120."; return; }
+        _sucht = true;
+        try
+        {
+            if (await StandortHolen() is not { } p) return;
+            if (!await Versuchen(async () => _laufend = await Mit<LaufendeFahrtDienst, LaufendeFahrt>(d => d.AbfahrtAsync(Benutzer, p, beginn)))) return;
+            _gpsBeginn = null;
+        }
+        finally { _sucht = false; }
+    }
+
+    private async Task Ankunft()
+    {
+        _ok = null;
+        var ende = Ganz(_gpsEnde) ?? _laufend?.StandEnde;
+        if (!string.IsNullOrWhiteSpace(_gpsEnde) && Ganz(_gpsEnde) is null) { _gpsFehler = "Kilometerstand bitte als ganze Zahl, z. B. 45176."; return; }
+        _sucht = true;
+        try
+        {
+            if (await StandortHolen() is not { } p) return;
+            if (!await Versuchen(async () => _laufend = await Mit<LaufendeFahrtDienst, LaufendeFahrt>(d => d.AnkunftAsync(Benutzer, p, ende)))) return;
+            _gpsEnde = null;
+            AusLaufender();
+            await VorigenLaden();
+        }
+        finally { _sucht = false; }
+    }
+
+    private async Task Abbrechen()
+    {
+        if (!await Versuchen(() => Mit<LaufendeFahrtDienst>(d => d.AbbrechenAsync(Benutzer)))) return;
+        _laufend = null;
+        _gpsFehler = null;
+        Neu();
+        _ok = "Fahrt per Standort verworfen.";
+        await Laden();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { if (_modul is not null) await _modul.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
     }
 
     private async Task JahrGewaehlt(ChangeEventArgs e)
@@ -218,7 +409,7 @@
     private void Neu()
     {
         _id = null;
-        _von = _nach = _zweck = _km = null;
+        _von = _nach = _zweck = _km = _standBeginn = _standEnde = null;
         _kundeId = "";
         _hinUndZurueck = false;
         _datum = Ortszeit.Heute(Zeit);
@@ -236,17 +427,37 @@
         _zweck = f.Zweck;
         _hinUndZurueck = f.HinUndZurueck;
         _km = Km(f.HinUndZurueck ? f.Km / 2 : f.Km);
+        _standBeginn = f.StandBeginn?.ToString();
+        _standEnde = f.StandEnde?.ToString();
         _kundeId = f.KundeId?.ToString() ?? "";
         _ok = null;
         Fehler = null;
+        _ = VorigenLadenUndZeigen();
+    }
+
+    private async Task VorigenLadenUndZeigen()
+    {
+        await VorigenLaden();
+        StateHasChanged();
     }
 
     private async Task Speichern()
     {
         _ok = null;
+        if ((!string.IsNullOrWhiteSpace(_standBeginn) && Ganz(_standBeginn) is null) || (!string.IsNullOrWhiteSpace(_standEnde) && Ganz(_standEnde) is null))
+        {
+            Fehler = "Kilometerstand bitte als ganze Zahl, z. B. 45120.";
+            return;
+        }
         var e = new FahrtEingabe(_datum, _von ?? "", _nach ?? "", _zweck ?? "", Eingabe.Zahl(_km) ?? 0, _hinUndZurueck,
-            int.TryParse(_kundeId, out var k) ? k : null);
-        if (_id is { } id)
+            int.TryParse(_kundeId, out var k) ? k : null, Ganz(_standBeginn), Ganz(_standEnde));
+        if (_id is null && _laufend is { Angekommen: true })
+        {
+            if (!await Versuchen(() => Mit<LaufendeFahrtDienst, int>(d => d.SpeichernAsync(Benutzer, e)))) return;
+            _ok = $"Fahrt {e.Von.Trim()} → {e.Nach.Trim()} gespeichert.";
+            _laufend = null;
+        }
+        else if (_id is { } id)
         {
             if (!await Versuchen(() => Mit<FahrtenDienst>(d => d.AendernAsync(id, e, Benutzer)))) return;
             _ok = "Fahrt geändert.";

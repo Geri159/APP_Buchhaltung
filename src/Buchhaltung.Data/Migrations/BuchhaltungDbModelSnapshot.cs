@@ -806,6 +806,10 @@ namespace Buchhaltung.Data.Migrations
                         .HasPrecision(8, 1)
                         .HasColumnType("decimal(8,1)");
 
+                    b.Property<decimal?>("KmBerechnet")
+                        .HasPrecision(8, 1)
+                        .HasColumnType("decimal(8,1)");
+
                     b.Property<int?>("KundeId")
                         .HasColumnType("int");
 
@@ -813,6 +817,12 @@ namespace Buchhaltung.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
+
+                    b.Property<int?>("StandBeginn")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("StandEnde")
+                        .HasColumnType("int");
 
                     b.Property<bool>("Verworfen")
                         .HasColumnType("tinyint(1)");
@@ -1134,6 +1144,77 @@ namespace Buchhaltung.Data.Migrations
                     b.HasIndex("ArtikelId", "Id");
 
                     b.ToTable("Lagerbewegungen", (string)null);
+                });
+
+            modelBuilder.Entity("Buchhaltung.Data.Entities.LaufendeFahrt", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AbfahrtUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("AnkunftUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Benutzer")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Hinweis")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<decimal?>("KmBerechnet")
+                        .HasPrecision(8, 1)
+                        .HasColumnType("decimal(8,1)");
+
+                    b.Property<string>("Route")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int?>("StandBeginn")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("StandEnde")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StartAnschrift")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<double>("StartBreite")
+                        .HasColumnType("double");
+
+                    b.Property<double?>("StartGenauigkeit")
+                        .HasColumnType("double");
+
+                    b.Property<double>("StartLaenge")
+                        .HasColumnType("double");
+
+                    b.Property<string>("ZielAnschrift")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<double?>("ZielBreite")
+                        .HasColumnType("double");
+
+                    b.Property<double?>("ZielGenauigkeit")
+                        .HasColumnType("double");
+
+                    b.Property<double?>("ZielLaenge")
+                        .HasColumnType("double");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Benutzer")
+                        .IsUnique();
+
+                    b.ToTable("LaufendeFahrten", (string)null);
                 });
 
             modelBuilder.Entity("Buchhaltung.Data.Entities.Mahnung", b =>
