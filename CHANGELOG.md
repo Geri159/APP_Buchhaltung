@@ -18,6 +18,12 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Einstellungen, Karten „Firmenlogo“ und „App-Symbol“: Der Knopf „Datei wählen“ öffnete keinen Dateidialog (die Knopfreihe lag
   über dem unsichtbaren Datei-Feld). Klicks darauf gehen jetzt zum Datei-Feld durch, „Entfernen“ funktioniert weiter.
 ### Neu
+- Fristenkalender (neuer Menüpunkt „Fristen“): je Jahr Vorschläge für SVS-Beiträge (28.2./31.5./31.8./30.11.),
+  ESt-Vorauszahlungen (15.2./15.5./15.8./15.11.) und die Einkommensteuererklärung des Vorjahres (30.4. Papier, 30.6.
+  FinanzOnline) aus der Vorlage `fristen.json`; Wochenende und österreichische Feiertage schieben auf den nächsten Werktag
+  [prüfen bei der SVS]. Datum, Betrag und Notiz je Frist änderbar, erledigt markieren, eigene Fristen anlegen, nicht passende
+  verwerfen (alles im Protokoll). „Demnächst“ mit einstellbarem Vorlauf, Menükachel und „Zu erledigen“, Kalender-Export (.ics)
+  und auf Wunsch eine Erinnerungs-Mail je Frist. Termine, die beim Anlegen des Jahres schon vorbei waren, werden nicht angemahnt.
 - Jahrespaket für die Steuerberatung (Auswertungen): eigene Karte mit Prüfung vor dem Erstellen (Bank zugeordnet, Ausgaben
   mit Beleg, Grenzwerte bestätigt, Kilometergeld gebucht, Rechnungsentwürfe, E1a-Zuordnung, Jahr abgeschlossen) und einem Knopf.
   Das ZIP enthält zusätzlich Liesmich.txt (Ergebnis, E1a-Kennzahlen, offene Forderungen, was noch offen ist), E1a.csv,

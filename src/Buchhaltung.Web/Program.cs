@@ -41,6 +41,7 @@ if (!string.IsNullOrWhiteSpace(verbindung))
     builder.Services.AddScoped<UebersichtDienst>();
     builder.Services.AddScoped<SteuerDienst>();
     builder.Services.AddScoped<FahrtenDienst>();
+    builder.Services.AddScoped<FristenDienst>();
     builder.Services.AddScoped<MenueDienst>();
     Anmeldung.Einrichten(builder.Services);
     builder.Services.AddScoped<Darstellung>();
@@ -59,6 +60,7 @@ if (!string.IsNullOrWhiteSpace(verbindung))
     builder.Services.AddSingleton<PostfachAbruf>();
     builder.Services.AddHostedService(d => d.GetRequiredService<PostfachAbruf>());
     builder.Services.AddSingleton<IPostfachStand>(d => d.GetRequiredService<PostfachAbruf>());
+    builder.Services.AddHostedService<FristenErinnerer>();
 }
 else
 {

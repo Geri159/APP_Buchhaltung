@@ -34,6 +34,7 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
     public DbSet<Postfachanhang> Postfachanhaenge => Set<Postfachanhang>();
     public DbSet<Mahnung> Mahnungen => Set<Mahnung>();
     public DbSet<Fahrt> Fahrten => Set<Fahrt>();
+    public DbSet<Frist> Fristen => Set<Frist>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -318,6 +319,19 @@ public sealed class BuchhaltungDb(DbContextOptions<BuchhaltungDb> options) : Ide
             e.HasIndex(x => x.Datum);
             e.HasOne<Kunde>().WithMany().HasForeignKey(x => x.KundeId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Ausgabebuchung>().WithMany().HasForeignKey(x => x.AusgabeId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Frist>(e =>
+        {
+            e.ToTable("Fristen");
+            e.Property(x => x.Art).HasMaxLength(40);
+            e.Property(x => x.Bezeichnung).HasMaxLength(200);
+            e.Property(x => x.Betrag).HasPrecision(18, 2);
+            e.Property(x => x.Notiz).HasMaxLength(500);
+            e.Property(x => x.ErledigtVon).HasMaxLength(100);
+            e.Property(x => x.AngelegtVon).HasMaxLength(100);
+            e.HasIndex(x => x.Faellig);
+            e.HasIndex(x => new { x.Jahr, x.Art });
         });
 
         b.Entity<Mahnung>(e =>

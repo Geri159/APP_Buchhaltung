@@ -1,0 +1,15 @@
+{
+  "hinweis": "Vorschläge für den Fristenkalender. Fällt ein Tag auf Wochenende oder Feiertag, gilt der nächste Werktag (BAO § 108 Abs. 3; bei der SVS [prüfen]). Alle Termine je Jahr in der App änderbar. Keine Steuerberatung.",
+  "fristen": [
+    { "art": "SvsQ1", "bezeichnung": "SVS-Beiträge 1. Quartal {Jahr}", "monat": 2, "tag": 28, "quelle": "GSVG § 35: Ende des zweiten Monats im Quartal [prüfen]" },
+    { "art": "SvsQ2", "bezeichnung": "SVS-Beiträge 2. Quartal {Jahr}", "monat": 5, "tag": 31, "quelle": "GSVG § 35 [prüfen]" },
+    { "art": "SvsQ3", "bezeichnung": "SVS-Beiträge 3. Quartal {Jahr}", "monat": 8, "tag": 31, "quelle": "GSVG § 35 [prüfen]" },
+    { "art": "SvsQ4", "bezeichnung": "SVS-Beiträge 4. Quartal {Jahr}", "monat": 11, "tag": 30, "quelle": "GSVG § 35 [prüfen]" },
+    { "art": "EstVz1", "bezeichnung": "ESt-Vorauszahlung 1. Quartal {Jahr}", "monat": 2, "tag": 15, "quelle": "EStG § 45 Abs. 2 (nur wenn vorgeschrieben)" },
+    { "art": "EstVz2", "bezeichnung": "ESt-Vorauszahlung 2. Quartal {Jahr}", "monat": 5, "tag": 15, "quelle": "EStG § 45 Abs. 2 (nur wenn vorgeschrieben)" },
+    { "art": "EstVz3", "bezeichnung": "ESt-Vorauszahlung 3. Quartal {Jahr}", "monat": 8, "tag": 15, "quelle": "EStG § 45 Abs. 2 (nur wenn vorgeschrieben)" },
+    { "art": "EstVz4", "bezeichnung": "ESt-Vorauszahlung 4. Quartal {Jahr}", "monat": 11, "tag": 15, "quelle": "EStG § 45 Abs. 2 (nur wenn vorgeschrieben)" },
+    { "art": "EstErklaerungPapier", "bezeichnung": "Einkommensteuererklärung {Vorjahr} auf Papier", "monat": 4, "tag": 30, "quelle": "BAO § 134 Abs. 1 (mit Steuerberatung später, Quotenregelung)" },
+    { "art": "EstErklaerung", "bezeichnung": "Einkommensteuererklärung {Vorjahr} über FinanzOnline", "monat": 6, "tag": 30, "quelle": "BAO § 134 Abs. 1 (mit Steuerberatung später, Quotenregelung)" }
+  ]
+}
