@@ -4,10 +4,15 @@
     { "art": "Kleinunternehmergrenze", "wert": 55000.00, "quelle": "UStG § 6 Abs. 1 Z 27, seit 2025" },
     { "art": "KleinunternehmerToleranz", "wert": 60500.00, "quelle": "UStG § 6 Abs. 1 Z 27 [prüfen]" },
     { "art": "GwgGrenze", "wert": 1000.00, "quelle": "EStG § 13, seit 2023" },
-    { "art": "SvsVersicherungsgrenze", "wert": 6613.20, "quelle": "GSVG, Wert 2025 [prüfen: Wert je Jahr bei der SVS bestätigen]" },
+    { "art": "SvsVersicherungsgrenze", "wert": 6613.20, "quelle": "GSVG, Kleinunternehmer-Ausnahme, Jahresgrenze ohne Aliquotierung (WKO-Gründerservice Dez. 2026) [prüfen]" },
+    { "art": "SvsAusnahmeUmsatzgrenze", "wert": 55000.00, "quelle": "GSVG, Kleinunternehmer-Ausnahme, Umsatz brutto im Jahr ohne Aliquotierung (WKO-Gründerservice Dez. 2026) [prüfen]" },
     { "art": "Basispauschalierung", "wert": 15, "quelle": "EStG § 17 Abs. 1 [prüfen: Satz je Jahr]" },
     { "art": "KleinunternehmerpauschalierungDienstleistung", "wert": 20, "quelle": "EStG § 17 Abs. 3a [prüfen]" },
     { "art": "KleinunternehmerpauschalierungSonst", "wert": 45, "quelle": "EStG § 17 Abs. 3a [prüfen]" },
+    { "art": "KleinunternehmerpauschalierungDienstleistungHoechst", "wert": 11000.00, "quelle": "EStG § 17 Abs. 3a, seit 2025 (USP) [prüfen]" },
+    { "art": "KleinunternehmerpauschalierungSonstHoechst", "wert": 24750.00, "quelle": "EStG § 17 Abs. 3a, seit 2025 (USP) [prüfen]" },
+    { "art": "BasispauschalierungHoechst", "wert": 63000.00, "quelle": "EStG § 17 Abs. 1, ab 2026 (USP) [prüfen]" },
+    { "art": "BasispauschalierungUmsatzgrenze", "wert": 420000.00, "quelle": "EStG § 17 Abs. 2, ab 2026 (USP) [prüfen]" },
     { "art": "AmpelGelbProzent", "wert": 75, "quelle": "Einstellung" },
     { "art": "AmpelRotProzent", "wert": 90, "quelle": "Einstellung" },
     { "art": "EstStufe1Bis", "wert": 13539.00, "quelle": "EStG § 33, Tarif 2026 (BMF/USP)" },
@@ -33,6 +38,11 @@
     { "art": "SvsHoechstbeitragsgrundlage", "wert": 97020.00, "quelle": "GSVG, Wert 2026 (WKO) [prüfen]" },
     { "art": "SvsZuschlagProzent", "wert": 9.3, "quelle": "GSVG § 35 Abs. 6 [prüfen]" },
     { "art": "Kilometergeld", "wert": 0.50, "quelle": "EStG § 26 Z 4, PKW seit 2025 (oesterreich.gv.at) [prüfen]" },
-    { "art": "KilometergeldHoechstKm", "wert": 30000, "quelle": "EStG § 26 Z 4 [prüfen]" }
+    { "art": "KilometergeldHoechstKm", "wert": 30000, "quelle": "EStG § 26 Z 4 [prüfen]" },
+    { "art": "EstStufe1Bis", "jahr": 2027, "wert": 13846.00, "quelle": "EStG § 33, Steuertabelle 2027 (WKO-Gründerservice Dez. 2026) [prüfen]" },
+    { "art": "EstStufe2Bis", "jahr": 2027, "wert": 22491.00, "quelle": "EStG § 33, Steuertabelle 2027 (WKO-Gründerservice Dez. 2026) [prüfen]" },
+    { "art": "EstStufe3Bis", "jahr": 2027, "wert": 37285.00, "quelle": "EStG § 33, Steuertabelle 2027 (WKO-Gründerservice Dez. 2026) [prüfen]" },
+    { "art": "EstStufe4Bis", "jahr": 2027, "wert": 71960.00, "quelle": "EStG § 33, Steuertabelle 2027 (WKO-Gründerservice Dez. 2026) [prüfen]" },
+    { "art": "EstStufe5Bis", "jahr": 2027, "wert": 107236.00, "quelle": "EStG § 33, Steuertabelle 2027 (WKO-Gründerservice Dez. 2026) [prüfen]" }
   ]
 }

@@ -45,6 +45,18 @@ public sealed class SteuervorschauTests
         Assert.Equal(gfb, Steuervorschau.Gewinnfreibetrag(gewinn, 33000m, 15m));
 
     [Fact]
+    public void Svs_Pflicht_auch_bei_kleinem_Gewinn_wenn_der_Umsatz_ueber_der_Ausnahmegrenze_liegt()
+    {
+        var mitGrenze = Saetze with { SvsAusnahmeUmsatzgrenze = 55000m };
+        var s = Steuervorschau.Svs(3000m, 0m, 12, mitGrenze, true, umsatz: 56000m);
+        Assert.True(s.Pflicht);
+        Assert.True(s.UeberUmsatzgrenze);
+        Assert.False(Steuervorschau.Svs(3000m, 0m, 12, mitGrenze, true, umsatz: 55000m).Pflicht);
+        // Ohne gesetzte Umsatzgrenze zählt nur der Gewinn.
+        Assert.False(Steuervorschau.Svs(3000m, 0m, 12, Saetze, true, umsatz: 56000m).Pflicht);
+    }
+
+    [Fact]
     public void Svs_ueber_der_Grenze_mit_Hinzurechnung_und_Zuschlag()
     {
         var s = Steuervorschau.Svs(9850m, 155.40m, 12, Saetze, ueberschreitungserklaerung: false);

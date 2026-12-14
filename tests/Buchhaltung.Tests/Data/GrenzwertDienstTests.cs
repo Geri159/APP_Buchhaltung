@@ -31,7 +31,25 @@ public sealed class GrenzwertDienstTests : IDisposable
     public void Vorlage_enthaelt_jede_Art_genau_einmal()
     {
         var vorlage = Vorlage.Grenzwerte();
-        Assert.Equal(Enum.GetValues<GrenzwertArt>().Order(), vorlage.Select(v => v.Art).Order());
+        Assert.Equal(Enum.GetValues<GrenzwertArt>().Order(), vorlage.Where(v => v.Jahr is null).Select(v => v.Art).Order());
+        // Werte für ein bestimmtes Jahr höchstens einmal je Art und Jahr.
+        Assert.DoesNotContain(vorlage.Where(v => v.Jahr is not null).GroupBy(v => (v.Art, v.Jahr)), g => g.Count() > 1);
+    }
+
+    [Fact]
+    public async Task Bekannter_Wert_eines_Jahres_aus_der_Vorlage_gilt_statt_des_Vorjahreswerts()
+    {
+        await _dienst.JahrAnlegenAsync(2026, "Geri");
+        await _dienst.JahrAnlegenAsync(2027, "Geri");
+        var j2026 = await _dienst.LadenAsync(2026);
+        var j2027 = await _dienst.LadenAsync(2027);
+        Assert.Equal(13539m, j2026![GrenzwertArt.EstStufe1Bis]);
+        Assert.Equal(13846m, j2027![GrenzwertArt.EstStufe1Bis]);
+        Assert.False(j2027.IstBestaetigt(GrenzwertArt.EstStufe1Bis));
+        var eintrag = (await _dienst.GueltigeAsync(2027)).Single(e => e.Art == GrenzwertArt.EstStufe1Bis);
+        Assert.StartsWith("Vorlage:", eintrag.Quelle);
+        // Ohne eigenen Jahreswert bleibt es beim Vorjahr.
+        Assert.Equal("Vorjahr 2026", (await _dienst.GueltigeAsync(2027)).Single(e => e.Art == GrenzwertArt.GwgGrenze).Quelle);
     }
 
     [Fact]

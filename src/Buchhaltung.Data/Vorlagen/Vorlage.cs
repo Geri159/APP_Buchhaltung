@@ -8,7 +8,8 @@ namespace Buchhaltung.Data.Vorlagen;
 /// <summary>Liest die mitgelieferten Vorlagen (eingebettete Dateien Vorlagen/grenzwerte.json und Vorlagen/fristen.json).</summary>
 public static class Vorlage
 {
-    public sealed record Eintrag(GrenzwertArt Art, decimal Wert, string? Quelle);
+    /// <param name="Jahr">Nur für dieses Jahr (schon bekannter neuer Wert); null = allgemeiner Vorschlag.</param>
+    public sealed record Eintrag(GrenzwertArt Art, decimal Wert, string? Quelle, int? Jahr = null);
 
     private sealed record Datei(string? Hinweis, List<Eintrag> Werte);
 

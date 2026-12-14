@@ -26,12 +26,20 @@
 {
     var v = l.Vorschau;
     <div class="raster4">
-        <div class="karte"><div class="gedimmt klein">Gewinn @(l.Laufend ? "hochgerechnet" : l.Jahr.ToString())</div><div class="zahl gross-zahl">@Eingabe.Betrag(l.Gewinn)</div><div class="gedimmt klein">@(l.Laufend ? $"bisher {Eingabe.Betrag(l.GewinnBisher)}" : "Einnahmen − Ausgaben − AfA")</div></div>
+        <div class="karte"><div class="gedimmt klein">Gewinn @(l.Laufend ? "hochgerechnet" : l.Jahr.ToString())</div><div class="zahl gross-zahl">@Eingabe.Betrag(l.Gewaehlt.Gewinn)</div><div class="gedimmt klein">@(l.Eingaben.Methode != Gewinnermittlung.EchteAusgaben ? $"mit {Name(l.Eingaben.Methode)}" : l.Laufend ? $"bisher {Eingabe.Betrag(l.GewinnBisher)}" : "Einnahmen − Ausgaben − AfA")</div></div>
         <div class="karte"><div class="gedimmt klein">SVS-Nachzahlung</div><div class="zahl gross-zahl @(v.Svs.Nachzahlung > 0 ? "minus" : "")">@Eingabe.Betrag(v.Svs.Nachzahlung)</div><div class="gedimmt klein">@(v.Svs.Pflicht ? "über der Versicherungsgrenze" : "unter der Versicherungsgrenze")</div></div>
         <div class="karte"><div class="gedimmt klein">Einkommensteuer @(v.Est.Lohn > 0 ? "zusätzlich" : "")</div><div class="zahl gross-zahl @(v.Est.Nachzahlung > 0 ? "minus" : "")">@Eingabe.Betrag(v.Est.Nachzahlung)</div><div class="gedimmt klein">Grenzsteuersatz @Eingabe.Menge(v.Est.Grenzsteuersatz) %</div></div>
         <div class="karte"><div class="gedimmt klein">@(v.RuecklageJeMonat is null ? "Rücklage gesamt" : "Zurücklegen je Monat")</div><div class="zahl gross-zahl">@Eingabe.Betrag(v.RuecklageJeMonat ?? v.Ruecklage)</div><div class="gedimmt klein">@(v.RuecklageJeMonat is null ? "SVS und ESt bis zum Bescheid" : $"für {Eingabe.Betrag(v.Ruecklage)} bis Jahresende")</div></div>
     </div>
 
+    @if (v.Svs.Pflicht)
+    {
+        <div class="hinweis fehlerbox" role="alert">SVS: @(v.Svs.UeberUmsatzgrenze ? $"Der Umsatz {(l.Laufend ? "liegt hochgerechnet" : "liegt")} mit {Eingabe.Betrag(l.Vergleich.Basis.Umsatz)} € über {Eingabe.Betrag(l.Saetze.SvsAusnahmeUmsatzgrenze)} €" : $"Der Gewinn {(l.Laufend ? "erreicht hochgerechnet" : "erreicht")} {Eingabe.Betrag(v.Svs.Beitragsgrundlage)} € und liegt über der Grenze von {Eingabe.Betrag(l.Saetze.SvsVersicherungsgrenze)} €"). Damit fällt die Ausnahme für Kleinunternehmer weg und es kommt die <strong>Vollversicherung</strong> (Kranken- und Pensionsversicherung, Vorsorge: hier @Eingabe.Betrag(v.Svs.Kv + v.Svs.Pv + v.Svs.Vorsorge) € im Jahr). Es gelten Jahresgrenzen ohne Aliquotierung; die SVS prüft anhand des Steuerbescheids <span class="pruefen">[prüfen]</span>.</div>
+    }
+    else if (l.Saetze.SvsVersicherungsgrenze > 0 && v.Svs.Beitragsgrundlage * 100m >= l.Saetze.SvsVersicherungsgrenze * l.GelbAb)
+    {
+        <div class="hinweis warn">SVS: Der Gewinn liegt @(l.Laufend ? "hochgerechnet " : "")bei @Eingabe.Betrag(v.Svs.Beitragsgrundlage) €, nur noch @Eingabe.Betrag(l.Saetze.SvsVersicherungsgrenze - v.Svs.Beitragsgrundlage) € unter der Grenze von @Eingabe.Betrag(l.Saetze.SvsVersicherungsgrenze) €. Darüber kommt die Vollversicherung <span class="pruefen">[prüfen]</span>.</div>
+    }
     @if (l.UeberschreitungMelden)
     {
         <div class="hinweis warn">Die Hochrechnung liegt über der SVS-Versicherungsgrenze (@Eingabe.Betrag(l.Saetze.SvsVersicherungsgrenze) €). Mit einer Überschreitungserklärung an die SVS vermeidest du den Zuschlag von @Eingabe.Menge(l.Saetze.SvsZuschlagProzent) % auf die Nachzahlung (hier etwa @Eingabe.Betrag(v.Svs.Zuschlag) €) <span class="pruefen">[prüfen]</span>. Abgegeben? Unten den Haken setzen.</div>
@@ -49,7 +57,7 @@
         <section class="karte" aria-labelledby="svs-titel">
             <h2 id="svs-titel">SVS (GSVG)</h2>
             <div class="rechnung">
-                <span class="gedimmt">Gewinn @(l.Laufend ? "hochgerechnet" : "")</span><span class="zahl">@Eingabe.Betrag(l.Gewinn)</span>
+                <span class="gedimmt">Gewinn @(l.Laufend ? "hochgerechnet" : "")</span><span class="zahl">@Eingabe.Betrag(v.Est.Gewinn)</span>
                 <span class="gedimmt">+ SVS-Beiträge im Jahr bezahlt</span><span class="zahl">@Eingabe.Betrag(v.Svs.Bezahlt)</span>
                 <span class="summe">Beitragsgrundlage</span><span class="zahl summe">@Eingabe.Betrag(v.Svs.Beitragsgrundlage)</span>
                 @if (v.Svs.Pflicht)
@@ -117,6 +125,80 @@
         </section>
     </div>
 
+    <section class="karte pvergleich" aria-labelledby="pv-titel">
+        @{ var vg = l.Vergleich; var bs = vg.Basis; var echt = vg[Gewinnermittlung.EchteAusgaben]; var beste = vg[vg.Guenstigste]; }
+        <div class="titelzeile" style="margin:0">
+            <div>
+                <h2 id="pv-titel" style="margin:0;font-size:17px">Echte Ausgaben oder Pauschalierung?</h2>
+                <p class="gedimmt klein" style="margin:4px 0 0">Vergleich für @l.Jahr mit Umsatz @Eingabe.Betrag(bs.Umsatz) € @(l.Laufend ? "(hochgerechnet)" : "") · nur Vorschau, ändert keine Buchung <span class="pruefen">[prüfen]</span></p>
+            </div>
+        </div>
+        @if (vg.Guenstigste == Gewinnermittlung.EchteAusgaben)
+        {
+            <div class="hinweis ok-rand">Mit den echten Ausgaben zahlst du voraussichtlich am wenigsten SVS und Einkommensteuer.</div>
+        }
+        else
+        {
+            <div class="hinweis ok-rand">Mit der <strong>@Name(vg.Guenstigste)</strong> zahlst du voraussichtlich <strong>@Eingabe.Betrag(vg.Ersparnis) €</strong> weniger SVS und Einkommensteuer als mit den echten Ausgaben.</div>
+        }
+        <div class="raster3">
+            @foreach (var va in vg.Varianten)
+            {
+                <div class="variante @(va.Art == vg.Guenstigste ? "beste" : "") @(va.Moeglich ? "" : "gesperrt")">
+                    <div class="variante-kopf">
+                        <strong>@Name(va.Art)</strong>
+                        @if (va.Art == vg.Guenstigste) { <span class="plakette ok">günstigste</span> }
+                        @if (va.Art == l.Eingaben.Methode) { <span class="plakette info">gewählt</span> }
+                        @if (!va.Moeglich) { <span class="plakette warn">nicht möglich</span> }
+                    </div>
+                    <div class="gedimmt klein">@Grundlage(va.Art)</div>
+                    <div class="rechnung">
+                        <span class="gedimmt">Umsatz</span><span class="zahl">@Eingabe.Betrag(bs.Umsatz)</span>
+                        @if (va.Art == Gewinnermittlung.EchteAusgaben)
+                        {
+                            <span class="gedimmt">− Ausgaben samt AfA</span><span class="zahl">@Eingabe.Betrag(bs.Ausgaben)</span>
+                        }
+                        else
+                        {
+                            <span class="gedimmt">− Pauschale @Eingabe.Menge(va.Satz) %@(va.Gedeckelt ? " (Höchstbetrag)" : "")</span><span class="zahl">@Eingabe.Betrag(va.Pauschale)</span>
+                            <span class="gedimmt">− @(va.Art == Gewinnermittlung.Basispauschalierung && bs.Wareneinkauf != 0 ? "SVS und Wareneinkauf" : "SVS-Beiträge")</span><span class="zahl">@Eingabe.Betrag(va.Zusaetzlich)</span>
+                        }
+                        <span class="summe">Gewinn</span><span class="zahl summe">@Eingabe.Betrag(va.Gewinn)</span>
+                        <span class="gedimmt">SVS-Beiträge @l.Jahr@(va.Vorschau.Svs.Zuschlag > 0 ? " samt Zuschlag" : "")</span><span class="zahl">@Eingabe.Betrag(va.Vorschau.Svs.Summe + va.Vorschau.Svs.Zuschlag)</span>
+                        <span class="gedimmt">Einkommensteuer @(va.Vorschau.Est.Lohn > 0 ? "zusätzlich" : "")</span><span class="zahl">@Eingabe.Betrag(va.Vorschau.Est.Zusatz)</span>
+                        <span class="summe">SVS + ESt</span><span class="zahl summe">@Eingabe.Betrag(va.Belastung)</span>
+                        @if (va.Art != Gewinnermittlung.EchteAusgaben)
+                        {
+                            var diff = va.Belastung - echt.Belastung;
+                            <span class="gedimmt">gegenüber echten Ausgaben</span><span class="zahl @(diff < 0 ? "plus" : diff > 0 ? "minus" : "")">@(diff > 0 ? "+" : diff < 0 ? "−" : "")@Eingabe.Betrag(Math.Abs(diff))</span>
+                        }
+                    </div>
+                    @if (va.AusgabenGrenze is { } grenze && va.Moeglich)
+                    {
+                        <p class="klein" style="margin:0">Günstiger, solange deine echten Ausgaben ohne SVS unter <strong>@Eingabe.Betrag(grenze) €</strong> bleiben (jetzt @Eingabe.Betrag(bs.AusgabenOhneSvs) €).</p>
+                    }
+                    @if (va.Hinweis is { } h) { <p class="klein gedimmt" style="margin:0">@h</p> }
+                </div>
+            }
+        </div>
+        <div class="felder" style="align-items:flex-end">
+            <div class="feld">
+                <label for="pv-methode">Gewinnermittlung @l.Jahr</label>
+                <select id="pv-methode" class="eingabe" @bind="_methode">
+                    @foreach (var art in Enum.GetValues<Gewinnermittlung>())
+                    {
+                        <option value="@art" disabled="@(!vg[art].Moeglich && art != l.Eingaben.Methode)">@Name(art)</option>
+                    }
+                </select>
+            </div>
+            <div class="feld" style="display:flex;align-items:center;min-height:44px">
+                <label class="schalter"><input type="checkbox" @bind="_dienstleistung" /> Dienstleistungsbetrieb (@Eingabe.Menge(l.Pauschalsaetze.KuSatzDienstleistung) % statt @Eingabe.Menge(l.Pauschalsaetze.KuSatzSonst) %) <span class="pruefen">[prüfen]</span></label>
+            </div>
+        </div>
+        <div class="knopfreihe"><button class="knopf-rand knopf-klein" type="button" @onclick="Speichern">Auswahl speichern und neu rechnen</button></div>
+        <p class="gedimmt klein" style="margin:0">Echte Ausgaben enthalten @Eingabe.Betrag(bs.SvsBezahlt) € SVS@(bs.Kilometergeld != 0 ? $", {Eingabe.Betrag(bs.Kilometergeld)} € Kilometergeld" : "")@(bs.Wareneinkauf != 0 ? $" und {Eingabe.Betrag(bs.Wareneinkauf)} € Wareneinkauf" : ""). Mit jeder Pauschale sind Ausgaben, AfA und Kilometergeld abgegolten; SVS-Beiträge und der Grundfreibetrag zählen zusätzlich, bei der Basispauschalierung auch der Wareneinkauf. Arbeitsplatzpauschale, Öffi-Ticket, Fremdleistungen und Reisekosten sind nicht gerechnet. IT-Dienstleistung gilt laut Dienstleistungsbetriebe-Verordnung als Dienstleistungsbetrieb; bei Mischbetrieben zählt der überwiegende Umsatz. Sätze und Grenzen aus „<a href="grenzwerte?jahr=@l.Jahr">Grenzwerte je Jahr</a>“ <span class="pruefen">[prüfen]</span>.</p>
+    </section>
+
     <section class="karte" aria-labelledby="ku-titel" style="display:flex;flex-direction:column;gap:10px">
         <h2 id="ku-titel">Kleinunternehmergrenze</h2>
         @{ var ku = l.Kleinunternehmer; var anteil = Math.Min(100m, ku.Stand.Prozent); }
@@ -133,7 +215,22 @@ else if (Fehler is null)
     private int _jahr;
     private Steuerlage? _l;
     private string? _lohn, _vz, _ok;
-    private bool _svsAbziehen, _erklaerung;
+    private bool _svsAbziehen, _erklaerung, _dienstleistung = true;
+    private Gewinnermittlung _methode;
+
+    private static string Name(Gewinnermittlung art) => art switch
+    {
+        Gewinnermittlung.Kleinunternehmerpauschalierung => "Kleinunternehmerpauschalierung",
+        Gewinnermittlung.Basispauschalierung => "Basispauschalierung",
+        _ => "echte Ausgaben",
+    };
+
+    private static string Grundlage(Gewinnermittlung art) => art switch
+    {
+        Gewinnermittlung.Kleinunternehmerpauschalierung => "EStG § 17 Abs. 3a",
+        Gewinnermittlung.Basispauschalierung => "EStG § 17 Abs. 1",
+        _ => "Einnahmen-Ausgaben-Rechnung, wie gebucht",
+    };
 
     [SupplyParameterFromQuery(Name = "jahr")] public int? JahrAusAdresse { get; set; }
 
@@ -161,6 +258,8 @@ else if (Fehler is null)
         _vz = l.Eingaben.EstVorauszahlungen == 0 ? null : Eingabe.Betrag(l.Eingaben.EstVorauszahlungen);
         _svsAbziehen = l.Eingaben.SvsNachzahlungAbziehen;
         _erklaerung = l.Eingaben.Ueberschreitungserklaerung;
+        _dienstleistung = l.Eingaben.Dienstleistungsbetrieb;
+        _methode = l.Eingaben.Methode;
     }
 
     private async Task JahrGewaehlt(ChangeEventArgs e)
@@ -178,7 +277,7 @@ else if (Fehler is null)
         var lohn = string.IsNullOrWhiteSpace(_lohn) ? 0m : Eingabe.Zahl(_lohn);
         var vz = string.IsNullOrWhiteSpace(_vz) ? 0m : Eingabe.Zahl(_vz);
         if (lohn is null || vz is null) { Fehler = "Lohn und Vorauszahlungen bitte als Zahl, z. B. 34.000,00."; return; }
-        var e = new Steuereingaben(lohn.Value, vz.Value, _svsAbziehen, _erklaerung);
+        var e = new Steuereingaben(lohn.Value, vz.Value, _svsAbziehen, _erklaerung, _dienstleistung, _methode);
         if (!await Versuchen(() => Mit<SteuerDienst>(d => d.EingabenSetzenAsync(_jahr, e, Benutzer)))) return;
         await Laden();
         _ok = "Angaben gespeichert.";

@@ -9,7 +9,7 @@ public sealed record Tarifstufe(decimal? Bis, decimal Satz);
 public sealed record Steuersaetze(
     IReadOnlyList<Tarifstufe> Tarif, decimal GewinnfreibetragGrenze, decimal GewinnfreibetragSatz, decimal Veranlagungsfreibetrag,
     decimal SvsVersicherungsgrenze, decimal SvsSatzKv, decimal SvsSatzPv, decimal SvsSatzVorsorge, decimal SvsUnfallMonat,
-    decimal SvsHoechstbeitragsgrundlage, decimal SvsZuschlagProzent)
+    decimal SvsHoechstbeitragsgrundlage, decimal SvsZuschlagProzent, decimal SvsAusnahmeUmsatzgrenze = 0)
 {
     /// <summary>Liest die Sätze aus den Grenzwerten des Jahres.</summary>
     public static Steuersaetze Aus(Jahresgrenzwerte g)
@@ -21,7 +21,8 @@ public sealed record Steuersaetze(
         var tarif = grenzen.Select((a, i) => new Tarifstufe(g[a], g[saetze[i]])).Append(new Tarifstufe(null, g[saetze[6]])).ToList();
         return new Steuersaetze(tarif, g[GrenzwertArt.GewinnfreibetragGrenze], g[GrenzwertArt.GewinnfreibetragSatz], g[GrenzwertArt.Veranlagungsfreibetrag],
             g[GrenzwertArt.SvsVersicherungsgrenze], g[GrenzwertArt.SvsSatzKv], g[GrenzwertArt.SvsSatzPv], g[GrenzwertArt.SvsSatzVorsorge],
-            g[GrenzwertArt.SvsUnfallMonat], g[GrenzwertArt.SvsHoechstbeitragsgrundlage], g[GrenzwertArt.SvsZuschlagProzent]);
+            g[GrenzwertArt.SvsUnfallMonat], g[GrenzwertArt.SvsHoechstbeitragsgrundlage], g[GrenzwertArt.SvsZuschlagProzent],
+            g[GrenzwertArt.SvsAusnahmeUmsatzgrenze]);
     }
 }
 
@@ -30,13 +31,17 @@ public sealed record Steuersaetze(
 /// <param name="EstVorauszahlungen">Für das Jahr vorgeschriebene ESt-Vorauszahlungen.</param>
 /// <param name="SvsNachzahlungAbziehen">Die voraussichtliche SVS-Nachzahlung schon im Jahr als Ausgabe ansetzen [prüfen].</param>
 /// <param name="Ueberschreitungserklaerung">Die Überschreitungserklärung an die SVS ist abgegeben.</param>
-public sealed record Steuereingaben(decimal Lohn = 0, decimal EstVorauszahlungen = 0, bool SvsNachzahlungAbziehen = false, bool Ueberschreitungserklaerung = false);
+/// <param name="Dienstleistungsbetrieb">Der Betrieb zählt als Dienstleistungsbetrieb (Kleinunternehmerpauschale mit dem niedrigeren Satz) [prüfen].</param>
+/// <param name="Methode">Für das Jahr gewählte Gewinnermittlung; die Vorschau rechnet damit.</param>
+public sealed record Steuereingaben(decimal Lohn = 0, decimal EstVorauszahlungen = 0, bool SvsNachzahlungAbziehen = false, bool Ueberschreitungserklaerung = false,
+    bool Dienstleistungsbetrieb = true, Gewinnermittlung Methode = Gewinnermittlung.EchteAusgaben);
 
 /// <summary>SVS-Beiträge des Jahres nach GSVG.</summary>
 /// <param name="Pflicht">Beitragsgrundlage über der Versicherungsgrenze: Kranken- und Pensionsversicherung und Vorsorge sind zu zahlen.</param>
 /// <param name="Zuschlag">Zuschlag auf die Nachzahlung, wenn keine Überschreitungserklärung abgegeben wurde.</param>
+/// <param name="UeberUmsatzgrenze">Pflicht, weil der Umsatz über der Umsatzgrenze der Kleinunternehmer-Ausnahme liegt.</param>
 public sealed record SvsVorschau(bool Pflicht, decimal Beitragsgrundlage, decimal Kv, decimal Pv, decimal Vorsorge, decimal Unfall, int UnfallMonate,
-    decimal Bezahlt, decimal Zuschlag)
+    decimal Bezahlt, decimal Zuschlag, bool UeberUmsatzgrenze = false)
 {
     public decimal Summe => Kv + Pv + Vorsorge + Unfall;
     public decimal Nachzahlung => Math.Max(0m, Geld.Runden(Summe - Bezahlt));
@@ -105,14 +110,16 @@ public static class Steuervorschau
 
     /// <param name="svsBezahlt">Im Jahr bezahlte SVS-Beiträge (Ausgaben der Kategorie SVS); sind im Gewinn schon abgezogen.</param>
     /// <param name="unfallMonate">Monate mit Gewerbeberechtigung im Jahr (Unfallversicherung).</param>
-    public static SvsVorschau Svs(decimal gewinn, decimal svsBezahlt, int unfallMonate, Steuersaetze s, bool ueberschreitungserklaerung)
+    /// <param name="umsatz">Umsatz im Jahr; über der Umsatzgrenze der Kleinunternehmer-Ausnahme (wenn gesetzt) gilt die Pflicht auch bei kleinem Gewinn.</param>
+    public static SvsVorschau Svs(decimal gewinn, decimal svsBezahlt, int unfallMonate, Steuersaetze s, bool ueberschreitungserklaerung, decimal umsatz = 0)
     {
         var grundlage = Geld.Runden(Math.Min(Math.Max(0m, gewinn + svsBezahlt), s.SvsHoechstbeitragsgrundlage));
-        var pflicht = grundlage > s.SvsVersicherungsgrenze;
+        var umsatzZuHoch = s.SvsAusnahmeUmsatzgrenze > 0 && umsatz > s.SvsAusnahmeUmsatzgrenze;
+        var pflicht = grundlage > s.SvsVersicherungsgrenze || umsatzZuHoch;
         decimal Teil(decimal satz) => pflicht ? Geld.Runden(grundlage * satz / 100m) : 0m;
         var monate = Math.Clamp(unfallMonate, 0, 12);
         var v = new SvsVorschau(pflicht, grundlage, Teil(s.SvsSatzKv), Teil(s.SvsSatzPv), Teil(s.SvsSatzVorsorge), Geld.Runden(monate * s.SvsUnfallMonat), monate,
-            Geld.Runden(svsBezahlt), 0m);
+            Geld.Runden(svsBezahlt), 0m, umsatzZuHoch && grundlage <= s.SvsVersicherungsgrenze);
         return pflicht && !ueberschreitungserklaerung ? v with { Zuschlag = Geld.Runden(v.Nachzahlung * s.SvsZuschlagProzent / 100m) } : v;
     }
 
@@ -130,9 +137,10 @@ public static class Steuervorschau
     }
 
     /// <param name="restMonate">Monate bis Jahresende einschließlich des laufenden; 0 = Jahr vorbei.</param>
-    public static Vorschau Rechnen(decimal gewinn, decimal svsBezahlt, int unfallMonate, Steuereingaben e, Steuersaetze s, int restMonate)
+    /// <param name="umsatz">Umsatz im Jahr (für die Umsatzgrenze der SVS-Ausnahme).</param>
+    public static Vorschau Rechnen(decimal gewinn, decimal svsBezahlt, int unfallMonate, Steuereingaben e, Steuersaetze s, int restMonate, decimal umsatz = 0)
     {
-        var svs = Svs(gewinn, svsBezahlt, unfallMonate, s, e.Ueberschreitungserklaerung);
+        var svs = Svs(gewinn, svsBezahlt, unfallMonate, s, e.Ueberschreitungserklaerung, umsatz);
         var est = Est(gewinn, e.SvsNachzahlungAbziehen ? svs.Nachzahlung : 0m, e, s);
         var ruecklage = Geld.Runden(svs.Nachzahlung + svs.Zuschlag + Math.Max(0m, est.Nachzahlung));
         return new Vorschau(svs, est, ruecklage, restMonate > 0 ? Geld.Runden(ruecklage / restMonate) : null);

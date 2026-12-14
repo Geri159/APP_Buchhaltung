@@ -9,9 +9,14 @@ public static class Grenzwerttexte
         GrenzwertArt.KleinunternehmerToleranz => "Toleranzgrenze Kleinunternehmer",
         GrenzwertArt.GwgGrenze => "GWG-Grenze",
         GrenzwertArt.SvsVersicherungsgrenze => "SVS-Versicherungsgrenze (Gewinn im Jahr)",
+        GrenzwertArt.SvsAusnahmeUmsatzgrenze => "SVS-Ausnahme Kleinunternehmer bis Umsatz (brutto, Jahr)",
         GrenzwertArt.Basispauschalierung => "Basispauschalierung (Satz)",
         GrenzwertArt.KleinunternehmerpauschalierungDienstleistung => "Kleinunternehmerpauschalierung Dienstleistung",
         GrenzwertArt.KleinunternehmerpauschalierungSonst => "Kleinunternehmerpauschalierung andere Betriebe",
+        GrenzwertArt.KleinunternehmerpauschalierungDienstleistungHoechst => "Kleinunternehmerpauschale Dienstleistung höchstens",
+        GrenzwertArt.KleinunternehmerpauschalierungSonstHoechst => "Kleinunternehmerpauschale andere Betriebe höchstens",
+        GrenzwertArt.BasispauschalierungHoechst => "Basispauschale höchstens",
+        GrenzwertArt.BasispauschalierungUmsatzgrenze => "Basispauschalierung bis Vorjahresumsatz",
         GrenzwertArt.AmpelGelbProzent => "Ampel gelb ab",
         GrenzwertArt.AmpelRotProzent => "Ampel rot ab",
         >= GrenzwertArt.EstStufe1Bis and <= GrenzwertArt.EstStufe6Bis => $"ESt-Tarif: Stufe {art - GrenzwertArt.EstStufe1Bis + 1} bis",
@@ -35,8 +40,10 @@ public static class Grenzwerttexte
     public static string Gruppe(GrenzwertArt art) => art switch
     {
         GrenzwertArt.Kleinunternehmergrenze or GrenzwertArt.KleinunternehmerToleranz or GrenzwertArt.GwgGrenze => "Grenzen",
-        GrenzwertArt.Basispauschalierung or GrenzwertArt.KleinunternehmerpauschalierungDienstleistung or GrenzwertArt.KleinunternehmerpauschalierungSonst => "Pauschalierung",
-        GrenzwertArt.SvsVersicherungsgrenze or GrenzwertArt.SvsSatzKv or GrenzwertArt.SvsSatzPv or GrenzwertArt.SvsSatzVorsorge or GrenzwertArt.SvsUnfallMonat
+        GrenzwertArt.Basispauschalierung or GrenzwertArt.KleinunternehmerpauschalierungDienstleistung or GrenzwertArt.KleinunternehmerpauschalierungSonst
+            or GrenzwertArt.KleinunternehmerpauschalierungDienstleistungHoechst or GrenzwertArt.KleinunternehmerpauschalierungSonstHoechst
+            or GrenzwertArt.BasispauschalierungHoechst or GrenzwertArt.BasispauschalierungUmsatzgrenze => "Pauschalierung",
+        GrenzwertArt.SvsVersicherungsgrenze or GrenzwertArt.SvsAusnahmeUmsatzgrenze or GrenzwertArt.SvsSatzKv or GrenzwertArt.SvsSatzPv or GrenzwertArt.SvsSatzVorsorge or GrenzwertArt.SvsUnfallMonat
             or GrenzwertArt.SvsHoechstbeitragsgrundlage or GrenzwertArt.SvsZuschlagProzent => "Sozialversicherung (SVS)",
         >= GrenzwertArt.EstStufe1Bis and <= GrenzwertArt.Veranlagungsfreibetrag => "Einkommensteuer",
         GrenzwertArt.Kilometergeld or GrenzwertArt.KilometergeldHoechstKm => "Fahrten",
@@ -64,8 +71,11 @@ public static class Grenzwerttexte
         GrenzwertArt.Kleinunternehmergrenze or GrenzwertArt.KleinunternehmerToleranz => "UStG § 6 Abs. 1 Z 27",
         GrenzwertArt.GwgGrenze => "EStG § 13 · Kleinunternehmer: brutto [prüfen]",
         GrenzwertArt.SvsVersicherungsgrenze => "GSVG · bei der SVS bestätigen",
-        GrenzwertArt.Basispauschalierung => "EStG § 17 Abs. 1",
-        GrenzwertArt.KleinunternehmerpauschalierungDienstleistung or GrenzwertArt.KleinunternehmerpauschalierungSonst => "EStG § 17 Abs. 3a",
+        GrenzwertArt.SvsAusnahmeUmsatzgrenze => "GSVG, Kleinunternehmer-Ausnahme · bei der SVS bestätigen",
+        GrenzwertArt.Basispauschalierung or GrenzwertArt.BasispauschalierungHoechst or GrenzwertArt.BasispauschalierungUmsatzgrenze => "EStG § 17 Abs. 1",
+        GrenzwertArt.KleinunternehmerpauschalierungDienstleistung or GrenzwertArt.KleinunternehmerpauschalierungSonst
+            or GrenzwertArt.KleinunternehmerpauschalierungDienstleistungHoechst or GrenzwertArt.KleinunternehmerpauschalierungSonstHoechst
+            => "EStG § 17 Abs. 3a · Dienstleistungsbetriebe-VO BGBl. II 615/2020",
         >= GrenzwertArt.EstStufe1Bis and <= GrenzwertArt.EstSatz7 => "EStG § 33 Abs. 1 · Werte je Jahr (Inflationsanpassung)",
         GrenzwertArt.GewinnfreibetragGrenze or GrenzwertArt.GewinnfreibetragSatz => "EStG § 10",
         GrenzwertArt.Veranlagungsfreibetrag => "EStG § 41 Abs. 3",

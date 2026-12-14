@@ -307,3 +307,11 @@ table.stapel,.stapel tbody,.stapel tfoot{display:block}
 }
 @media (max-width:760px){.stapel .stand{align-items:flex-end}.stapel td.zahl{text-align:left}.stapel td.s-betrag{text-align:right}}
 .gross-zahl{font-size:24px;font-weight:800;margin-top:6px;text-align:left}
+.pvergleich{display:flex;flex-direction:column;gap:14px}
+.raster3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:stretch}
+.variante{border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.variante.beste{border-color:var(--tv-akzent);box-shadow:0 0 0 1px var(--tv-akzent) inset}
+.variante.gesperrt{opacity:.6}
+.variante-kopf{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.variante-kopf strong{margin-right:auto}
+.hinweis.ok-rand{border-left:3px solid #2fb36b}
