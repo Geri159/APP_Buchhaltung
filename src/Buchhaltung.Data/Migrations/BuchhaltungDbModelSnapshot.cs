@@ -777,6 +777,67 @@ namespace Buchhaltung.Data.Migrations
                     b.ToTable("Einstellungen", (string)null);
                 });
 
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Fahrt", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AngelegtAmUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("AngelegtVon")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<int?>("AusgabeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("Datum")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("HinUndZurueck")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<decimal>("Km")
+                        .HasPrecision(8, 1)
+                        .HasColumnType("decimal(8,1)");
+
+                    b.Property<int?>("KundeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Nach")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<bool>("Verworfen")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Von")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("Zweck")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AusgabeId");
+
+                    b.HasIndex("Datum");
+
+                    b.HasIndex("KundeId");
+
+                    b.ToTable("Fahrten", (string)null);
+                });
+
             modelBuilder.Entity("Buchhaltung.Data.Entities.GrenzwertEintrag", b =>
                 {
                     b.Property<int>("Id")
@@ -1669,6 +1730,19 @@ namespace Buchhaltung.Data.Migrations
                     b.HasOne("Buchhaltung.Data.Entities.Beleg", null)
                         .WithMany()
                         .HasForeignKey("InhaltBelegId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Buchhaltung.Data.Entities.Kunde", null)
+                        .WithMany()
+                        .HasForeignKey("KundeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Fahrt", b =>
+                {
+                    b.HasOne("Buchhaltung.Data.Entities.Ausgabebuchung", null)
+                        .WithMany()
+                        .HasForeignKey("AusgabeId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Buchhaltung.Data.Entities.Kunde", null)

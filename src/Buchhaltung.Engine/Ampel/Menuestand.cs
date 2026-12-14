@@ -120,6 +120,20 @@ public static class Menuestand
             jeMonat is { } m ? $"{Betrag(m)} je Monat zurücklegen" : $"{Betrag(ruecklage)} Nachzahlung"));
     }
 
+    /// <summary>
+    /// Fahrtenbuch: gelber Kreis mit der Zahl abgelaufener Monate, deren Kilometergeld noch nicht gebucht ist; Balken mit den Kilometern des
+    /// Jahres (Anteil an der Höchstgrenze).
+    /// </summary>
+    public static Menuekachel Fahrten(int monateBuchbar, decimal kmJahr, decimal hoechstKm)
+    {
+        var punkt = monateBuchbar > 0
+            ? new Menuepunkt(monateBuchbar, Ampelfarbe.Gelb, monateBuchbar == 1 ? "Kilometergeld für 1 Monat buchen" : $"Kilometergeld für {monateBuchbar} Monate buchen")
+            : null;
+        if (kmJahr <= 0) return new(punkt);
+        var anteil = hoechstKm > 0 ? Kappen(kmJahr / hoechstKm) : 0m;
+        return new(punkt, new Menuebalken(anteil, monateBuchbar > 0 ? Ampelfarbe.Gelb : Ampelfarbe.Gruen, $"{kmJahr.ToString("#,##0", De)} km im Jahr"));
+    }
+
     public static Menuekachel Grenzwerte(int unbestaetigt) =>
         new(unbestaetigt > 0 ? new Menuepunkt(unbestaetigt, Ampelfarbe.Gelb, $"{unbestaetigt} nicht bestätigt") : null);
 

@@ -84,6 +84,8 @@ public sealed class UebersichtDienst(BuchhaltungDb db, TimeProvider zeit, Einnah
         if (ohneBeleg > 0) aufgaben.Add(new($"{ohneBeleg} {(ohneBeleg == 1 ? "Ausgabe" : "Ausgaben")} ohne Beleg", "Ausgaben", $"ausgaben?jahr={jahr}"));
         var anteile = await AnteileDienst.AnzahlFaelligAsync(db, heute, ct);
         if (anteile > 0) aufgaben.Add(new($"{anteile} {(anteile == 1 ? "wiederkehrender Anteil" : "wiederkehrende Anteile")} zu bestätigen", "Ausgaben", "ausgaben/anteile"));
+        var fahrtmonate = await FahrtenDienst.AnzahlBuchbarAsync(db, heute, ct);
+        if (fahrtmonate > 0) aufgaben.Add(new($"Kilometergeld für {fahrtmonate} {(fahrtmonate == 1 ? "Monat" : "Monate")} buchen", "Fahrtenbuch", "fahrten"));
         var zeilen = await einnahmen.ZeilenAsync(heute.Year, ct);
         var mahnstand = (await MahnDienst.UeberfaelligAsync(db, heute, await new EinstellungDienst(db, zeit).MahnstufenAsync(ct), ct))
             .ToDictionary(m => m.Nummer);

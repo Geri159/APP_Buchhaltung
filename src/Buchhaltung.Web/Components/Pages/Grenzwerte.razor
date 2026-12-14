@@ -92,7 +92,7 @@ else
                         <tr class="gewaehlt">
                             <td colspan="5">
                                 <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
-                                    <div class="feld" style="min-width:160px"><label for="gw-wert">Neuer Wert (@(Grenzwerttexte.IstProzent(art) ? "%" : "€"))</label><input id="gw-wert" class="eingabe" inputmode="decimal" @bind="_wert" @bind:event="oninput" /></div>
+                                    <div class="feld" style="min-width:160px"><label for="gw-wert">Neuer Wert (@Grenzwerttexte.Einheit(art))</label><input id="gw-wert" class="eingabe" inputmode="decimal" @bind="_wert" @bind:event="oninput" /></div>
                                     <div class="feld" style="flex:1;min-width:220px"><label for="gw-quelle">Grundlage / Notiz (optional)</label><input id="gw-quelle" class="eingabe" placeholder="z. B. SVS-Schreiben vom 10.01." @bind="_quelle" /></div>
                                     <div class="knopfreihe">
                                         <button class="knopf" type="button" disabled="@_arbeitet" @onclick="Speichern">Speichern und bestätigen</button>
@@ -164,7 +164,7 @@ else
     }
 
     private static string Anzeige(GrenzwertArt art, decimal wert) =>
-        Grenzwerttexte.IstProzent(art) ? $"{Eingabe.Menge(wert)} %" : $"{Eingabe.Betrag(wert)} €";
+        Grenzwerttexte.Einheit(art) switch { "%" => $"{Eingabe.Menge(wert)} %", "km" => $"{Eingabe.Menge(wert)} km", _ => $"{Eingabe.Betrag(wert)} €" };
 
     private static string Aenderung(Grenzwertaenderung p) => p.Aenderung switch
     {
@@ -203,7 +203,7 @@ else
     private void Bearbeiten(Buchhaltung.Data.Entities.GrenzwertEintrag e)
     {
         _bearbeiten = e.Art;
-        _wert = Grenzwerttexte.IstProzent(e.Art) ? Eingabe.Menge(e.Wert) : Eingabe.Betrag(e.Wert);
+        _wert = Grenzwerttexte.Einheit(e.Art) != "€" ? Eingabe.Menge(e.Wert) : Eingabe.Betrag(e.Wert);
         _quelle = null;
         _ok = null;
         Fehler = null;

@@ -45,6 +45,10 @@ public enum GrenzwertArt
     SvsHoechstbeitragsgrundlage,
     /// <summary>Zuschlag auf die Nachzahlung ohne Überschreitungserklärung (Prozent) [prüfen].</summary>
     SvsZuschlagProzent,
+    /// <summary>Amtliches Kilometergeld für den eigenen PKW je Kilometer (EStG § 26 Z 4) [prüfen].</summary>
+    Kilometergeld,
+    /// <summary>Höchstens so viele Kilometer im Jahr mit Kilometergeld (EStG § 26 Z 4) [prüfen].</summary>
+    KilometergeldHoechstKm,
 }
 
 /// <summary>Ein Grenzwert eines Jahres. Nur bestätigte Werte gelten als geprüft; Vorschläge zeigt die App mit „[prüfen]“.</summary>

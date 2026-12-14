@@ -90,6 +90,19 @@ public static class Endpunkte
             var (zeilen, name, von) = await Auswahl(ab, kunde, zeit, kunden, uhr, ct);
             return Results.File(Stundennachweis.Csv(zeilen), "text/csv; charset=utf-8", $"Arbeitszeit {name} ab {von:yyyy-MM-dd}.csv");
         });
+        app.MapGet("/fahrten/{jahr:int}.csv", async (int jahr, FahrtenDienst fahrten, CancellationToken ct) =>
+            Results.File(await fahrten.CsvAsync(jahr, ct), "text/csv; charset=utf-8", $"Fahrtenbuch {jahr}.csv"));
+
+        // Vorschau des Eigenbelegs für einen Monat mit offenen Fahrten (beim Buchen wird derselbe Beleg angehängt).
+        app.MapGet("/fahrten/{jahr:int}/{monat:int}/eigenbeleg.pdf", async (int jahr, int monat, FahrtenDienst fahrten, EinstellungDienst einstellungen,
+            HttpContext http, CancellationToken ct) =>
+        {
+            var v = (await fahrten.VorschlaegeAsync(Anmeldung.Name(http.User), ct)).SingleOrDefault(x => x.Jahr == jahr && x.Monat == monat);
+            if (v is null) return Results.NotFound();
+            var pdf = FahrtenbuchPdf.Pdf(await fahrten.MonatAsync(jahr, monat, ct), v, await einstellungen.BriefkopfAsync(ct));
+            return Pdf(http, pdf, FahrtenbuchPdf.Dateiname(v), false);
+        });
+
         app.MapGet("/auswertungen/{jahr:int}.csv", async (int jahr, AuswertungDienst dienst, HttpContext http, CancellationToken ct) =>
             Results.File(await dienst.CsvAsync(jahr, Anmeldung.Name(http.User), ct), "text/csv; charset=utf-8", $"E-A-Rechnung {jahr}.csv"));
 

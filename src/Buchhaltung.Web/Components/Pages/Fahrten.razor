@@ -1,0 +1,295 @@
+@page "/fahrten"
+@inherits Seite
+@using Buchhaltung.Data.Entities
+@using Buchhaltung.Engine.Fahrten
+@inject NavigationManager Navigation
+
+<PageTitle>Fahrtenbuch · Buchhaltung</PageTitle>
+
+<div class="titelzeile">
+    <div>
+        <h1>Fahrtenbuch</h1>
+        <p class="unter">
+            Betriebliche Fahrten mit dem Privatauto ·
+            @if (_satz is { } s)
+            {
+                <span>Kilometergeld @_jahr: @Eingabe.Betrag(s.Satz) €/km</span>
+                @if (!_bestaetigt) { <span> <span class="pruefen">[prüfen]</span></span> }
+            }
+        </p>
+    </div>
+    <div class="knopfreihe">
+        <select class="jahr" aria-label="Jahr" value="@_jahr" @onchange="JahrGewaehlt">
+            @foreach (var j in _jahre) { <option value="@j">@j</option> }
+        </select>
+        <a class="knopf-rand" href="fahrten/@(_jahr).csv" download>CSV</a>
+    </div>
+</div>
+
+@if (Fehler is not null) { <div class="fehlerbox" role="alert" style="margin-bottom:16px">@Fehler</div> }
+@if (_ok is not null) { <div class="okbox" role="status" style="margin-bottom:16px">@_ok</div> }
+
+<div class="zweispaltig">
+    <section class="haupt karte" style="display:flex;flex-direction:column;gap:14px" aria-labelledby="fahrt-titel">
+        <h2 id="fahrt-titel">@(_id is null ? "Fahrt eintragen" : "Fahrt ändern")</h2>
+        <div class="felder">
+            <div class="feld"><label for="f-datum">Datum</label><input id="f-datum" class="eingabe" type="date" @bind="_datum" /></div>
+            <div class="feld"><label for="f-von">Von</label><input id="f-von" class="eingabe" placeholder="z. B. Klagenfurt, Büro" @bind="_von" /></div>
+            <div class="feld"><label for="f-nach">Nach</label><input id="f-nach" class="eingabe" placeholder="z. B. Wolfsberg, Vereinslokal" @bind="_nach" /></div>
+            <div class="feld"><label for="f-km">Kilometer (einfach)</label><input id="f-km" class="eingabe zahl" inputmode="decimal" @bind="_km" @bind:event="oninput" /></div>
+        </div>
+        <div class="felder">
+            <div class="feld" style="flex:2 1 260px"><label for="f-zweck">Zweck</label><input id="f-zweck" class="eingabe" placeholder="z. B. Einschulung Turniersoftware" @bind="_zweck" /></div>
+            <div class="feld">
+                <label for="f-kunde">Kunde (optional)</label>
+                <select id="f-kunde" class="eingabe" @bind="_kundeId">
+                    <option value="">– ohne Kunde –</option>
+                    @foreach (var k in _kunden) { <option value="@k.Id">@k.Name</option> }
+                </select>
+            </div>
+            <div class="feld" style="flex:0 1 170px;justify-content:flex-end">
+                <label class="schalter"><input type="checkbox" @bind="_hinUndZurueck" /> hin und zurück</label>
+            </div>
+        </div>
+        <div class="knopfreihe">
+            <button class="knopf" type="button" @onclick="Speichern">@(_id is null ? "Fahrt speichern" : "Änderung speichern")</button>
+            @if (_id is not null)
+            {
+                <button class="knopf-rand" type="button" @onclick="Verwerfen">Fahrt verwerfen</button>
+                <button class="link-knopf" type="button" @onclick="Neu">Abbrechen</button>
+            }
+            @if (Eingabe.Zahl(_km) is decimal km && km > 0 && _satz is { } st)
+            {
+                var gesamt = Kilometergeld.Gesamt(km, _hinUndZurueck);
+                <span class="gedimmt klein">@Km(gesamt) km · @Eingabe.Betrag(Kilometergeld.Betrag(gesamt, st.Satz)) €</span>
+            }
+        </div>
+
+        @if (_zeilen is null)
+        {
+            <p class="gedimmt">Fahrten werden geladen.</p>
+        }
+        else if (_zeilen.Count == 0)
+        {
+            <p class="leer gedimmt">Noch keine Fahrt in @_jahr.</p>
+        }
+        else
+        {
+            <div class="tabelle-box"><table class="stapel">
+                <thead><tr><th>Datum</th><th>Strecke</th><th>Zweck</th><th>Kunde</th><th class="zahl">km</th><th class="zahl">€</th><th>Stand</th></tr></thead>
+                <tbody>
+                    @foreach (var z in _zeilen)
+                    {
+                        var f = z.Fahrt;
+                        <tr class="@(z.IstGebucht ? "" : "klickbar") @(f.Id == _id ? "gewaehlt" : "")" @onclick="() => Waehlen(z)">
+                            <td class="s-kopf" data-label="Datum">@f.Datum.ToString("dd.MM.")</td>
+                            <td class="s-voll" data-label="Strecke">@f.Von @(f.HinUndZurueck ? "⇄" : "→") @f.Nach</td>
+                            <td class="s-voll gedimmt-mobil" data-label="Zweck">@f.Zweck</td>
+                            <td data-label="Kunde">@if (z.Kunde is null) { <span class="gedimmt">–</span> } else { @z.Kunde }</td>
+                            <td class="zahl" data-label="km">@Km(f.Km)</td>
+                            <td class="zahl s-betrag" data-label="€">@(_satz is { } sz ? Eingabe.Betrag(Kilometergeld.Betrag(f.Km, sz.Satz)) : "–")</td>
+                            <td class="s-ende" data-label="Stand">
+                                @if (z.IstGebucht) { <span class="plakette ok">gebucht</span><span class="unterzeile">Ausgabe @f.Datum.ToString("MM/yyyy")</span> }
+                                else { <span class="plakette warn">offen</span> }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot><tr><td colspan="4">@_zeilen.Count @(_zeilen.Count == 1 ? "Fahrt" : "Fahrten") in @_jahr</td><td class="zahl">@Km(_zeilen.Sum(z => z.Fahrt.Km))</td><td></td><td></td></tr></tfoot>
+            </table></div>
+            <p class="gedimmt klein" style="margin:0">Offene Fahrten lassen sich anklicken und ändern oder verwerfen (steht im Protokoll). Gebuchte bleiben, wie sie sind.</p>
+        }
+    </section>
+
+    <aside class="seite" style="display:flex;flex-direction:column;gap:16px">
+        <section class="karte" style="display:flex;flex-direction:column;gap:10px" aria-labelledby="km-titel">
+            <h2 id="km-titel">Kilometergeld buchen</h2>
+            @if (_vorschlaege.Count == 0)
+            {
+                <p class="gedimmt" style="margin:0">Keine offenen Fahrten. Alles gebucht.</p>
+            }
+            @foreach (var v in _vorschlaege)
+            {
+                var offen = _bestaetigen == v;
+                <div class="rechnung">
+                    <span>@Kilometergeld.Monatsname(v.Monat) @v.Jahr · @v.Fahrten @(v.Fahrten == 1 ? "Fahrt" : "Fahrten")</span><span class="zahl">@Km(v.Km) km</span>
+                    <span class="summe">Kilometergeld</span><span class="zahl summe">@Eingabe.Betrag(v.Betrag)</span>
+                </div>
+                @if (v.Gekappt) { <div class="hinweis warn">Höchstgrenze im Jahr erreicht: Kilometergeld nur für @Km(v.KmMitGeld) km.</div> }
+                @if (!v.Buchbar)
+                {
+                    <p class="gedimmt klein" style="margin:0">Läuft noch. Buchbar ab @v.Stichtag.AddDays(1).ToString("dd.MM.yyyy").</p>
+                }
+                else if (offen)
+                {
+                    <div class="hinweis info">
+                        Bucht die Ausgabe „@Kilometergeld.Text(v.Jahr, v.Monat)“, Kategorie Fahrt, privat bezahlt, zum @v.Stichtag.ToString("dd.MM.yyyy"):
+                        @Kilometergeld.Berechnung(v). Das Fahrtenbuch des Monats kommt als <a href="fahrten/@v.Jahr/@v.Monat/eigenbeleg.pdf" target="_blank">PDF-Eigenbeleg</a> dazu.
+                    </div>
+                    <div class="knopfreihe">
+                        <button class="knopf" type="button" disabled="@_bucht" @onclick="() => Buchen(v)">Jetzt buchen</button>
+                        <button class="link-knopf" type="button" @onclick="() => _bestaetigen = null">Abbrechen</button>
+                    </div>
+                }
+                else
+                {
+                    <button class="knopf" type="button" disabled="@(v.Betrag <= 0)" @onclick="() => _bestaetigen = v">Als Ausgabe buchen …</button>
+                }
+            }
+            <p class="gedimmt klein" style="margin:0">Bucht je Monat eine Ausgabe „Fahrt“ (privat bezahlt) zum Monatsende, mit dem Fahrtenbuch des Monats als PDF-Eigenbeleg. Erst nach deiner Bestätigung.</p>
+        </section>
+
+        <section class="karte" style="display:flex;flex-direction:column;gap:10px" aria-labelledby="kunde-titel">
+            <h2 id="kunde-titel">@_jahr je Kunde</h2>
+            @if (_jeKunde.Count == 0)
+            {
+                <p class="gedimmt" style="margin:0">Noch keine Kilometer.</p>
+            }
+            else
+            {
+                <div class="rechnung">
+                    @foreach (var k in _jeKunde)
+                    {
+                        <span class="@(k.KundeId is null ? "gedimmt" : "")">@k.Kunde</span><span class="zahl">@Km(k.Km) km</span>
+                    }
+                    <span class="summe">gesamt</span><span class="zahl summe">@Km(_jeKunde.Sum(k => k.Km)) km</span>
+                </div>
+            }
+            @if (_satz is { } h)
+            {
+                <p class="gedimmt klein" style="margin:0">Höchstens @Km(h.HoechstKm) km je Jahr mit Kilometergeld <span class="pruefen">[prüfen]</span>. Satz und Grenze stehen unter <a href="grenzwerte">Grenzwerte je Jahr</a>.</p>
+            }
+        </section>
+    </aside>
+</div>
+
+@code {
+    private int _jahr;
+    private List<int> _jahre = [];
+    private List<Fahrtzeile>? _zeilen;
+    private IReadOnlyList<Monatsvorschlag> _vorschlaege = [];
+    private List<KmJeKunde> _jeKunde = [];
+    private List<Kunde> _kunden = [];
+    private (decimal Satz, decimal HoechstKm)? _satz;
+    private bool _bestaetigt, _bucht, _hinUndZurueck;
+    private Monatsvorschlag? _bestaetigen;
+    private int? _id;
+    private DateOnly _datum;
+    private string? _von, _nach, _zweck, _km, _ok;
+    private string _kundeId = "";
+
+    [SupplyParameterFromQuery(Name = "jahr")] public int? JahrAusAdresse { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _jahr = JahrAusAdresse ?? Ortszeit.Heute(Zeit).Year;
+        _datum = Ortszeit.Heute(Zeit);
+        await Laden();
+    }
+
+    private static string Km(decimal km) => Eingabe.Menge(Math.Round(km, 1));
+
+    private async Task Laden()
+    {
+        await Versuchen(async () =>
+        {
+            await using var bereich = Bereiche.CreateAsyncScope();
+            var d = bereich.ServiceProvider.GetRequiredService<FahrtenDienst>();
+            _jahre = await d.JahreAsync();
+            if (!_jahre.Contains(_jahr)) _jahre = _jahre.Append(_jahr).OrderDescending().ToList();
+            _zeilen = await d.ListeAsync(_jahr);
+            _vorschlaege = await d.VorschlaegeAsync(Benutzer);
+            _jeKunde = await d.JeKundeAsync(_jahr);
+            _satz = await d.SatzAsync(_jahr, Benutzer);
+            _bestaetigt = await d.SatzBestaetigtAsync(_jahr);
+            _kunden = await bereich.ServiceProvider.GetRequiredService<KundenDienst>().ListeAsync();
+        });
+    }
+
+    private async Task JahrGewaehlt(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out var j)) return;
+        _jahr = j;
+        _ok = null;
+        Navigation.NavigateTo($"fahrten?jahr={j}", replace: true);
+        await Laden();
+    }
+
+    private void Neu()
+    {
+        _id = null;
+        _von = _nach = _zweck = _km = null;
+        _kundeId = "";
+        _hinUndZurueck = false;
+        _datum = Ortszeit.Heute(Zeit);
+        Fehler = null;
+    }
+
+    private void Waehlen(Fahrtzeile z)
+    {
+        if (z.IstGebucht) return;
+        var f = z.Fahrt;
+        _id = f.Id;
+        _datum = f.Datum;
+        _von = f.Von;
+        _nach = f.Nach;
+        _zweck = f.Zweck;
+        _hinUndZurueck = f.HinUndZurueck;
+        _km = Km(f.HinUndZurueck ? f.Km / 2 : f.Km);
+        _kundeId = f.KundeId?.ToString() ?? "";
+        _ok = null;
+        Fehler = null;
+    }
+
+    private async Task Speichern()
+    {
+        _ok = null;
+        var e = new FahrtEingabe(_datum, _von ?? "", _nach ?? "", _zweck ?? "", Eingabe.Zahl(_km) ?? 0, _hinUndZurueck,
+            int.TryParse(_kundeId, out var k) ? k : null);
+        if (_id is { } id)
+        {
+            if (!await Versuchen(() => Mit<FahrtenDienst>(d => d.AendernAsync(id, e, Benutzer)))) return;
+            _ok = "Fahrt geändert.";
+        }
+        else
+        {
+            if (!await Versuchen(() => Mit<FahrtenDienst, int>(d => d.AnlegenAsync(e, Benutzer)))) return;
+            _ok = $"Fahrt {e.Von.Trim()} → {e.Nach.Trim()} gespeichert.";
+        }
+        var datum = _datum;
+        Neu();
+        _datum = datum; // nächste Fahrt meist am selben Tag
+        if (datum.Year != _jahr) _jahr = datum.Year;
+        await Laden();
+    }
+
+    private async Task Verwerfen()
+    {
+        if (_id is not { } id) return;
+        if (!await Versuchen(() => Mit<FahrtenDienst>(d => d.VerwerfenAsync(id, Benutzer)))) return;
+        Neu();
+        _ok = "Fahrt verworfen.";
+        await Laden();
+    }
+
+    private async Task Buchen(Monatsvorschlag v)
+    {
+        _ok = null;
+        _bucht = true;
+        try
+        {
+            if (!await Versuchen(async () =>
+                {
+                    await using var bereich = Bereiche.CreateAsyncScope();
+                    var d = bereich.ServiceProvider.GetRequiredService<FahrtenDienst>();
+                    var kopf = await bereich.ServiceProvider.GetRequiredService<EinstellungDienst>().BriefkopfAsync();
+                    var pdf = FahrtenbuchPdf.Pdf(await d.MonatAsync(v.Jahr, v.Monat), v, kopf);
+                    await d.BuchenAsync(v.Jahr, v.Monat, new NeuerBeleg(FahrtenbuchPdf.Dateiname(v), pdf), Benutzer);
+                })) return;
+        }
+        finally { _bucht = false; }
+        _bestaetigen = null;
+        _ok = $"{Kilometergeld.Text(v.Jahr, v.Monat)} gebucht ({Eingabe.Betrag(v.Betrag)} €). Die Ausgabe steht unter Ausgaben.";
+        await Laden();
+    }
+}
