@@ -5,6 +5,9 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 
 ## [Unveröffentlicht]
 ### Behoben
+- Fahrtenbuch: Nach der Gegenbuchung einer Ausgabe „Kilometergeld …“ blieben deren Fahrten als „gebucht“ gesperrt, der Monat
+  ließ sich nicht korrigiert neu buchen. Jetzt sind die Fahrten danach wieder offen (änderbar, neu buchbar zum Monatsende); je
+  Fahrt und für den Monat steht im Protokoll, mit welcher Ausgabe sie gebucht waren.
 - Einnahmen und Rechnungen: Die Liste passt ohne Querbalken auf den Bildschirm (auch bei 1024 px und am Handy). Einnahmen:
   Art und Quelle stehen klein unter der Nummer, Land und Steuerfall unter dem Kunden, die Karten „Letzter Import“ und
   „Später: automatisch“ stehen unter der Liste statt daneben. Rechnungen: Spalte „Quelle“ entfällt (war immer „eigene“).

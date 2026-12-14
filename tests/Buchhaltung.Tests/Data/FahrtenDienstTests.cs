@@ -148,4 +148,32 @@ public sealed class FahrtenDienstTests : IDisposable
         Assert.Contains("Km-Stand Beginn", csv);
         Assert.Contains("45000;45281", csv);
     }
+
+    [Fact]
+    public async Task Gegenbuchung_des_Kilometergelds_oeffnet_die_Fahrten_des_Monats_wieder()
+    {
+        var fahrt = await _fahrten.AnlegenAsync(Graz(new(2026, 11, 18)), "Geri");
+        var andere = await _fahrten.AnlegenAsync(Graz(new(2026, 10, 7)), "Geri");
+        await _fahrten.BuchenAsync(2026, 10, null, "Geri");
+        var id = await _fahrten.BuchenAsync(2026, 11, null, "Geri");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _fahrten.VerwerfenAsync(fahrt, "Geri"));
+
+        var ausgaben = new AusgabenDienst(_db, _uhr, new Belegablage(_ordner), _grenzwerte);
+        await ausgaben.GegenbuchenAsync(id, new DateOnly(2026, 12, 14), "Kilometer falsch", "Geri");
+
+        var f = await _db.Fahrten.AsNoTracking().SingleAsync(x => x.Id == fahrt);
+        Assert.Null(f.AusgabeId);
+        Assert.NotNull((await _db.Fahrten.AsNoTracking().SingleAsync(x => x.Id == andere)).AusgabeId);
+        var protokoll = await _db.Protokoll.ToListAsync();
+        Assert.Contains(protokoll, p => p.Aktion == "wieder offen" && p.Schluessel == fahrt.ToString() && p.Text!.Contains($"Ausgabe {id}"));
+        Assert.Contains(protokoll, p => p.Aktion == "Kilometergeld aufgehoben" && p.Schluessel == "2026-11");
+
+        // Wieder offen: änderbar und neu buchbar, das neue Kilometergeld steht wieder zum Monatsende.
+        await _fahrten.AendernAsync(fahrt, Graz(new(2026, 11, 18)) with { KmEinfach = 120m }, "Geri");
+        var v = Assert.Single(await _fahrten.VorschlaegeAsync("Geri"));
+        Assert.Equal((2026, 11, 240m), (v.Jahr, v.Monat, v.Km));
+        var neu = await _fahrten.BuchenAsync(2026, 11, null, "Geri");
+        Assert.Equal(120.00m, (await _db.Ausgaben.SingleAsync(x => x.Id == neu)).Betrag);
+        Assert.Equal(new DateOnly(2026, 11, 30), (await _db.Ausgaben.SingleAsync(x => x.Id == neu)).Bezahlt);
+    }
 }

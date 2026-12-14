@@ -163,6 +163,26 @@ public sealed class FahrtenDienst(BuchhaltungDb db, TimeProvider zeit, AusgabenD
         return ausgabeId;
     }
 
+    /// <summary>
+    /// Nach der Gegenbuchung einer Kilometergeld-Ausgabe sind deren Fahrten wieder offen: änderbar und im Monat neu buchbar. Welche
+    /// Fahrten mit welcher Ausgabe gebucht waren, steht im Protokoll (je Fahrt und für den Monat).
+    /// </summary>
+    public static async Task WiederOeffnenAsync(BuchhaltungDb db, TimeProvider zeit, Ausgabebuchung aufgehoben, Ausgabebuchung gegenbuchung, string von,
+        CancellationToken ct = default)
+    {
+        var fahrten = await db.Fahrten.Where(f => f.AusgabeId == aufgehoben.Id).ToListAsync(ct);
+        if (fahrten.Count == 0) return;
+        foreach (var f in fahrten)
+        {
+            f.AusgabeId = null;
+            Protokoll.Schreiben(db, zeit, von, "Fahrt", f.Id, "wieder offen",
+                $"Ausgabe {aufgehoben.Id} „{aufgehoben.Text}“ mit Gegenbuchung {gegenbuchung.Id} aufgehoben");
+        }
+        var monate = string.Join(", ", fahrten.Select(f => $"{f.Datum.Year}-{f.Datum.Month:00}").Distinct().Order());
+        Protokoll.Schreiben(db, zeit, von, "Fahrt", monate, "Kilometergeld aufgehoben",
+            $"Ausgabe {aufgehoben.Id} ({aufgehoben.Betrag:0.00} €) mit Gegenbuchung {gegenbuchung.Id} aufgehoben, {fahrten.Count} Fahrten wieder offen");
+    }
+
     public async Task<List<KmJeKunde>> JeKundeAsync(int jahr, CancellationToken ct = default)
     {
         var fahrten = await db.Fahrten.AsNoTracking().Where(f => !f.Verworfen && f.Datum.Year == jahr).ToListAsync(ct);
