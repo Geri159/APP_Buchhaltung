@@ -1,0 +1,274 @@
+@page "/fristen"
+@inherits Seite
+@using Buchhaltung.Engine.Fristen
+@inject NavigationManager Navigation
+
+<PageTitle>Fristen · Buchhaltung</PageTitle>
+
+<div class="titelzeile">
+    <div>
+        <h1>Fristen @_jahr</h1>
+        <p class="unter">SVS, Einkommensteuer und Abgabetermine · Vorschlagswerte, je Jahr änderbar <span class="pruefen">[prüfen]</span></p>
+    </div>
+    <div class="knopfreihe">
+        <select class="jahr" aria-label="Jahr" value="@_jahr" @onchange="JahrGewaehlt">
+            @foreach (var j in Jahre) { <option value="@j">@j</option> }
+        </select>
+        <a class="knopf-rand" href="fristen.ics" download>In Kalender (.ics)</a>
+        <button class="knopf" type="button" @onclick="NeuOeffnen">Frist hinzufügen</button>
+    </div>
+</div>
+
+@if (Fehler is not null) { <div class="fehlerbox" role="alert" style="margin-bottom:16px">@Fehler</div> }
+@if (_ok is not null) { <div class="okbox" role="status" style="margin-bottom:16px">@_ok</div> }
+
+@if (_neu)
+{
+    <section class="karte" style="display:flex;flex-direction:column;gap:12px;margin-bottom:20px" aria-labelledby="neu-titel">
+        <h2 id="neu-titel">Eigene Frist</h2>
+        <div class="felder">
+            <div class="feld" style="flex:2 1 260px"><label for="n-bez">Worum geht es?</label><input id="n-bez" class="eingabe" placeholder="z. B. Kfz-Versicherung, WKO-Grundumlage" @bind="_nBez" /></div>
+            <div class="feld"><label for="n-datum">Fällig am</label><input id="n-datum" class="eingabe" type="date" @bind="_nDatum" /></div>
+            <div class="feld"><label for="n-betrag">Betrag (optional)</label><input id="n-betrag" class="eingabe zahl" inputmode="decimal" @bind="_nBetrag" /></div>
+        </div>
+        <div class="feld"><label for="n-notiz">Notiz (optional)</label><input id="n-notiz" class="eingabe" @bind="_nNotiz" /></div>
+        <div class="knopfreihe">
+            <button class="knopf" type="button" @onclick="NeuSpeichern">Frist speichern</button>
+            <button class="link-knopf" type="button" @onclick="() => _neu = false">Abbrechen</button>
+        </div>
+    </section>
+}
+
+<div class="raster2" style="margin-bottom:20px">
+    <section class="karte" aria-labelledby="bald-titel">
+        <h2 id="bald-titel">Demnächst</h2>
+        @if (_bald.Count == 0)
+        {
+            <p class="gedimmt" style="margin:0">In den nächsten @_vorlauf Tagen steht nichts an.</p>
+        }
+        else
+        {
+            <div style="display:flex;flex-direction:column;gap:10px">
+                @foreach (var z in _bald)
+                {
+                    <a class="aufgabe" href="fristen?jahr=@z.Frist.Jahr#frist-@z.Frist.Id">
+                        <span>@z.Frist.Bezeichnung<span class="unterzeile">fällig @z.Frist.Faellig.ToString("dd.MM.yyyy") · @z.Abstand</span></span>
+                        <span class="plakette @(z.Lage == Fristlage.Ueberfaellig ? "rot" : "warn")">@(z.Lage == Fristlage.Ueberfaellig ? "überfällig" : "bald")</span>
+                    </a>
+                }
+            </div>
+        }
+    </section>
+    <section class="karte" aria-labelledby="erinnerung-titel">
+        <h2 id="erinnerung-titel">Erinnerung</h2>
+        <div class="felder">
+            <div class="feld"><label for="e-vorlauf">Vorlauf (Tage)</label><input id="e-vorlauf" class="eingabe" inputmode="numeric" @bind="_eVorlauf" /></div>
+            <div class="feld" style="flex:2 1 240px"><label for="e-mail">Erinnerung per E-Mail an (optional)</label><input id="e-mail" class="eingabe" type="email" @bind="_eMail" /></div>
+        </div>
+        <div class="knopfreihe"><button class="knopf-rand knopf-klein" type="button" @onclick="ErinnerungSpeichern">Speichern</button></div>
+        <p class="gedimmt klein" style="margin:0">Fällige Fristen stehen in der Übersicht unter „Zu erledigen“ und an der Menükachel. Die E-Mail kommt einmal je Frist, wenn der Vorlauf beginnt (über den Mailversand unter Einstellungen › E-Mail).</p>
+    </section>
+</div>
+
+<section class="karte" aria-labelledby="alle-titel">
+    <h2 id="alle-titel" style="margin-bottom:8px">Alle Fristen @_jahr</h2>
+    @if (_zeilen is null)
+    {
+        <p class="gedimmt">Fristen werden geladen.</p>
+    }
+    else
+    {
+        <div class="tabelle-box"><table class="stapel">
+            <thead><tr><th>Fällig</th><th>Frist</th><th class="zahl">Betrag</th><th>Stand</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var z in _zeilen)
+                {
+                    var f = z.Frist;
+                    var offen = _id == f.Id;
+                    <tr id="frist-@f.Id" class="klickbar @(offen ? "gewaehlt" : "")" @onclick="() => Waehlen(z)">
+                        <td class="s-kopf" data-label="Fällig">@f.Faellig.ToString("dd.MM.")</td>
+                        <td class="s-voll" data-label="Frist">
+                            @f.Bezeichnung
+                            <span class="unterzeile mehrzeilig">@Stelle(f.Art)@(z.Verschiebung is null ? "" : $" · {z.Verschiebung}")</span>
+                            @if (f.Notiz is not null) { <span class="unterzeile mehrzeilig">@f.Notiz</span> }
+                        </td>
+                        <td class="zahl s-betrag" data-label="Betrag">@(f.Betrag is { } b ? Eingabe.Betrag(b) : "–")</td>
+                        <td data-label="Stand">
+                            @switch (z.Lage)
+                            {
+                                case Fristlage.Erledigt: <span class="plakette ok">erledigt</span><span class="unterzeile">@f.Erledigt!.Value.ToString("dd.MM.") · @f.ErledigtVon</span> break;
+                                case Fristlage.Ueberfaellig: <span class="plakette rot">überfällig</span> break;
+                                case Fristlage.Bald: <span class="plakette warn">@z.Abstand</span> break;
+                                case Fristlage.Vergangen: <span class="plakette neutral">vor Beginn</span><span class="unterzeile">vor dem Fristenkalender</span> break;
+                                default: <span class="plakette neutral">geplant</span> break;
+                            }
+                        </td>
+                        <td class="s-ende" style="text-align:right;white-space:nowrap">
+                            @if (z.Lage == Fristlage.Erledigt)
+                            {
+                                <button class="link-knopf klein" type="button" title="Wieder offen" @onclick="() => Erledigt(f.Id, false)" @onclick:stopPropagation>öffnen</button>
+                            }
+                            else if (z.Lage is Fristlage.Ueberfaellig or Fristlage.Bald)
+                            {
+                                <button class="knopf-rand knopf-klein" type="button" @onclick="() => Erledigt(f.Id, true)" @onclick:stopPropagation>Erledigt</button>
+                            }
+                        </td>
+                    </tr>
+                    @if (offen)
+                    {
+                        <tr><td colspan="5">
+                            <div style="display:flex;flex-direction:column;gap:12px;padding:6px 0">
+                                <div class="felder">
+                                    <div class="feld"><label for="a-datum">Fällig am</label><input id="a-datum" class="eingabe" type="date" @bind="_aDatum" /></div>
+                                    <div class="feld"><label for="a-betrag">Betrag (optional)</label><input id="a-betrag" class="eingabe zahl" inputmode="decimal" @bind="_aBetrag" /></div>
+                                    <div class="feld" style="flex:2 1 240px"><label for="a-notiz">Notiz</label><input id="a-notiz" class="eingabe" placeholder="z. B. laut Vorschreibung vom 10.01." @bind="_aNotiz" /></div>
+                                </div>
+                                @if (z.Quelle is not null) { <p class="gedimmt klein" style="margin:0">Grundlage: @z.Quelle</p> }
+                                <div class="knopfreihe">
+                                    <button class="knopf" type="button" @onclick="Aendern">Speichern</button>
+                                    @if (z.Lage != Fristlage.Erledigt) { <button class="knopf-rand" type="button" @onclick="() => Erledigt(f.Id, true)">Erledigt</button> }
+                                    <button class="knopf-rand" type="button" @onclick="Verwerfen">@(z.IstEigene ? "Frist entfernen" : "Gilt für mich nicht")</button>
+                                    <button class="link-knopf" type="button" @onclick="() => _id = null">Abbrechen</button>
+                                </div>
+                            </div>
+                        </td></tr>
+                    }
+                }
+            </tbody>
+        </table></div>
+        <p class="gedimmt klein" style="margin:8px 0 0">Fällt ein Termin auf Wochenende oder Feiertag, schlägt die App den nächsten Werktag vor (BAO § 108; bei der SVS <span class="pruefen">[prüfen]</span>). Zeile anklicken, um Datum oder Betrag laut Vorschreibung einzutragen. Termine, die beim Anlegen des Jahres schon vorbei waren, stehen als „vor Beginn“ und werden nicht angemahnt. Mit Steuerberatung gelten für die Erklärung meist spätere Termine.</p>
+    }
+</section>
+
+@code {
+    private int _jahr;
+    private List<Fristzeile>? _zeilen;
+    private List<Fristzeile> _bald = [];
+    private int _vorlauf = 14;
+    private string? _eVorlauf, _eMail, _ok;
+    private bool _neu;
+    private string? _nBez, _nBetrag, _nNotiz;
+    private DateOnly _nDatum;
+    private int? _id;
+    private DateOnly _aDatum;
+    private string? _aBetrag, _aNotiz;
+
+    [SupplyParameterFromQuery(Name = "jahr")] public int? JahrAusAdresse { get; set; }
+
+    private IEnumerable<int> Jahre
+    {
+        get
+        {
+            var h = Ortszeit.Heute(Zeit).Year;
+            return Enumerable.Range(Math.Min(_jahr, h - 2), Math.Max(_jahr, h + 1) - Math.Min(_jahr, h - 2) + 1).Reverse();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _jahr = JahrAusAdresse is >= 2000 and <= 2100 ? JahrAusAdresse.Value : Ortszeit.Heute(Zeit).Year;
+        await Laden();
+        var e = await Mit<FristenDienst, Fristerinnerung>(d => d.ErinnerungAsync());
+        _eVorlauf = e.VorlaufTage.ToString();
+        _eMail = e.Email;
+    }
+
+    private async Task Laden()
+    {
+        await Versuchen(async () =>
+        {
+            await using var bereich = Bereiche.CreateAsyncScope();
+            var d = bereich.ServiceProvider.GetRequiredService<FristenDienst>();
+            _zeilen = await d.JahrAsync(_jahr, Benutzer);
+            _bald = await d.DemnaechstAsync(Benutzer);
+            _vorlauf = (await d.ErinnerungAsync()).VorlaufTage;
+        });
+    }
+
+    private static string Stelle(string art) =>
+        art.StartsWith("Svs", StringComparison.Ordinal) ? "SVS" : art.StartsWith("Est", StringComparison.Ordinal) ? "Finanzamt" : "eigene";
+
+    private async Task JahrGewaehlt(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out var j)) return;
+        _jahr = j;
+        _ok = null;
+        _id = null;
+        Navigation.NavigateTo($"fristen?jahr={j}", replace: true);
+        await Laden();
+    }
+
+    private void NeuOeffnen()
+    {
+        _neu = true;
+        _nBez = _nBetrag = _nNotiz = null;
+        _nDatum = Ortszeit.Heute(Zeit).AddDays(14);
+        _ok = null;
+    }
+
+    private async Task NeuSpeichern()
+    {
+        _ok = null;
+        decimal? betrag = string.IsNullOrWhiteSpace(_nBetrag) ? null : Eingabe.Zahl(_nBetrag);
+        if (!string.IsNullOrWhiteSpace(_nBetrag) && betrag is null) { Fehler = "Der Betrag ist keine Zahl, z. B. 155,40."; return; }
+        var (bez, datum, notiz) = (_nBez ?? "", _nDatum, _nNotiz);
+        if (!await Versuchen(() => Mit<FristenDienst, int>(d => d.EigeneAnlegenAsync(bez, datum, betrag, notiz, Benutzer)))) return;
+        _neu = false;
+        _ok = $"Frist „{bez.Trim()}“ am {datum:dd.MM.yyyy} angelegt.";
+        if (datum.Year != _jahr) _jahr = datum.Year;
+        await Laden();
+    }
+
+    private async Task ErinnerungSpeichern()
+    {
+        _ok = null;
+        if (!int.TryParse(_eVorlauf, out var tage)) { Fehler = "Der Vorlauf ist keine ganze Zahl."; return; }
+        var mail = _eMail;
+        if (!await Versuchen(() => Mit<FristenDienst>(d => d.ErinnerungSetzenAsync(new Fristerinnerung(tage, mail), Benutzer)))) return;
+        _ok = string.IsNullOrWhiteSpace(mail) ? "Erinnerung gespeichert (ohne E-Mail)." : $"Erinnerung gespeichert. E-Mail {tage} Tage vorher an {mail.Trim()}.";
+        await Laden();
+    }
+
+    private void Waehlen(Fristzeile z)
+    {
+        if (_id == z.Frist.Id) return;
+        _id = z.Frist.Id;
+        _aDatum = z.Frist.Faellig;
+        _aBetrag = z.Frist.Betrag is { } b ? Eingabe.Betrag(b) : null;
+        _aNotiz = z.Frist.Notiz;
+        _ok = null;
+        Fehler = null;
+    }
+
+    private async Task Aendern()
+    {
+        if (_id is not { } id) return;
+        _ok = null;
+        decimal? betrag = string.IsNullOrWhiteSpace(_aBetrag) ? null : Eingabe.Zahl(_aBetrag);
+        if (!string.IsNullOrWhiteSpace(_aBetrag) && betrag is null) { Fehler = "Der Betrag ist keine Zahl, z. B. 155,40."; return; }
+        var (datum, notiz) = (_aDatum, _aNotiz);
+        if (!await Versuchen(() => Mit<FristenDienst>(d => d.AendernAsync(id, datum, betrag, notiz, Benutzer)))) return;
+        _id = null;
+        _ok = "Frist gespeichert.";
+        await Laden();
+    }
+
+    private async Task Erledigt(int id, bool erledigt)
+    {
+        _ok = null;
+        if (!await Versuchen(() => Mit<FristenDienst>(d => d.ErledigtSetzenAsync(id, erledigt, Benutzer)))) return;
+        _id = null;
+        _ok = erledigt ? "Als erledigt markiert." : "Frist ist wieder offen.";
+        await Laden();
+    }
+
+    private async Task Verwerfen()
+    {
+        if (_id is not { } id) return;
+        _ok = null;
+        if (!await Versuchen(() => Mit<FristenDienst>(d => d.VerwerfenAsync(id, Benutzer)))) return;
+        _id = null;
+        _ok = "Frist entfernt. Sie bleibt im Protokoll.";
+        await Laden();
+    }
+}

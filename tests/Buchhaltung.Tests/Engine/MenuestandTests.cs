@@ -82,4 +82,14 @@ public sealed class MenuestandTests
         Assert.Equal(0.05m, k.Balken.Anteil);
         Assert.Null(Menuestand.Fahrten(0, 0m, 30000m).Punkt);
     }
+
+    [Fact]
+    public void Fristen_zeigen_ueberfaellige_rot_und_baldige_gelb()
+    {
+        Assert.Equal((3, Ampelfarbe.Rot), (Menuestand.Fristen(2, 1, "15.02. ESt").Punkt!.Zahl, Menuestand.Fristen(2, 1, "x").Punkt!.Farbe));
+        Assert.Equal(Ampelfarbe.Gelb, Menuestand.Fristen(1, 0, "x").Punkt!.Farbe);
+        var ruhig = Menuestand.Fristen(0, 0, "28.02. SVS-Beiträge");
+        Assert.Null(ruhig.Punkt);
+        Assert.Equal(("28.02. SVS-Beiträge", Ampelfarbe.Gruen), (ruhig.Balken!.Text, ruhig.Balken.Farbe));
+    }
 }

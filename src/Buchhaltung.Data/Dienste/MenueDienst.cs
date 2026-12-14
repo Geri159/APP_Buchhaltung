@@ -92,6 +92,13 @@ public sealed class MenueDienst(BuchhaltungDb db, TimeProvider zeit, UebersichtD
         var hoechst = gw is not null && gw.Alle.Any(x => x.Art == GrenzwertArt.KilometergeldHoechstKm) ? gw[GrenzwertArt.KilometergeldHoechstKm] : 0m;
         k["fahrten"] = Menuestand.Fahrten(await FahrtenDienst.AnzahlBuchbarAsync(db, heute, ct), kmJahr, hoechst);
 
+        // Fristen: überfällige und im Vorlauf, nächste offene Frist als Text.
+        var vorlauf = (await new FristenDienst(db, zeit, einstellungen).ErinnerungAsync(ct)).VorlaufTage;
+        var (bald, ueberfaellig) = await FristenDienst.AnzahlAsync(db, heute, vorlauf, ct);
+        var naechste = await db.Fristen.AsNoTracking().Where(f => !f.Verworfen && f.Erledigt == null && f.Faellig >= heute).OrderBy(f => f.Faellig)
+            .Select(f => new { f.Faellig, f.Bezeichnung }).FirstOrDefaultAsync(ct);
+        k["fristen"] = Menuestand.Fristen(bald, ueberfaellig, naechste is null ? null : $"{naechste.Faellig:dd.MM.} {Kurz(naechste.Bezeichnung)}");
+
         // Artikel & Lager: aktive Artikel unter dem Mindestbestand.
         var lager = await new LagerDienst(db, zeit).UebersichtAsync(jahr, ct);
         k["lager"] = Menuestand.Lager(lager.Nachbestellen, lager.Artikel.Count(a => a.Artikel.Aktiv));
@@ -104,5 +111,12 @@ public sealed class MenueDienst(BuchhaltungDb db, TimeProvider zeit, UebersichtD
             : await db.DoubleOutImporte.AsNoTracking().Where(l => l.Dateiname == DoubleOutAbgleichDienst.Laufname).OrderByDescending(l => l.Id).FirstOrDefaultAsync(ct);
         k["einstellungen"] = Menuestand.Einstellungen(lauf is { StandUtc: null } ? "letztes Abholen fehlgeschlagen" : null);
         return new Menue(k);
+    }
+
+    /// <summary>Kurzform für die Kachel: „SVS-Beiträge 4. Quartal 2026“ → „SVS-Beiträge 4. Quartal“.</summary>
+    private static string Kurz(string bezeichnung)
+    {
+        var s = System.Text.RegularExpressions.Regex.Replace(bezeichnung, @"\s+\d{4}$", "");
+        return s.Length > 28 ? s[..27] + "…" : s;
     }
 }

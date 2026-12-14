@@ -838,6 +838,74 @@ namespace Buchhaltung.Data.Migrations
                     b.ToTable("Fahrten", (string)null);
                 });
 
+            modelBuilder.Entity("Buchhaltung.Data.Entities.Frist", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AngelegtAmUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("AngelegtVon")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Art")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<decimal?>("Betrag")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Bezeichnung")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime?>("ErinnertUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateOnly?>("Erledigt")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ErledigtVon")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateOnly>("Faellig")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Jahr")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notiz")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateOnly>("Stichtag")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("Verworfen")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("VorAnlage")
+                        .HasColumnType("tinyint(1)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Faellig");
+
+                    b.HasIndex("Jahr", "Art");
+
+                    b.ToTable("Fristen", (string)null);
+                });
+
             modelBuilder.Entity("Buchhaltung.Data.Entities.GrenzwertEintrag", b =>
                 {
                     b.Property<int>("Id")

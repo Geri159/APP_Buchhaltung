@@ -84,6 +84,10 @@ public sealed class UebersichtDienst(BuchhaltungDb db, TimeProvider zeit, Einnah
         if (ohneBeleg > 0) aufgaben.Add(new($"{ohneBeleg} {(ohneBeleg == 1 ? "Ausgabe" : "Ausgaben")} ohne Beleg", "Ausgaben", $"ausgaben?jahr={jahr}"));
         var anteile = await AnteileDienst.AnzahlFaelligAsync(db, heute, ct);
         if (anteile > 0) aufgaben.Add(new($"{anteile} {(anteile == 1 ? "wiederkehrender Anteil" : "wiederkehrende Anteile")} zu bestätigen", "Ausgaben", "ausgaben/anteile"));
+        var fristen = await FristenDienst.AnzahlAsync(db, heute, (await new FristenDienst(db, zeit, new EinstellungDienst(db, zeit)).ErinnerungAsync(ct)).VorlaufTage, ct);
+        if (fristen.Ueberfaellig > 0)
+            aufgaben.Add(new($"{fristen.Ueberfaellig} {(fristen.Ueberfaellig == 1 ? "Frist" : "Fristen")} überfällig", "Fristen", "fristen", true));
+        if (fristen.Bald > 0) aufgaben.Add(new($"{fristen.Bald} {(fristen.Bald == 1 ? "Frist steht" : "Fristen stehen")} demnächst an", "Fristen", "fristen"));
         var fahrtmonate = await FahrtenDienst.AnzahlBuchbarAsync(db, heute, ct);
         if (fahrtmonate > 0) aufgaben.Add(new($"Kilometergeld für {fahrtmonate} {(fahrtmonate == 1 ? "Monat" : "Monate")} buchen", "Fahrtenbuch", "fahrten"));
         var zeilen = await einnahmen.ZeilenAsync(heute.Year, ct);

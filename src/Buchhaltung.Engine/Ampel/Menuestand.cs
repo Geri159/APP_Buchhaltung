@@ -134,6 +134,15 @@ public static class Menuestand
         return new(punkt, new Menuebalken(anteil, monateBuchbar > 0 ? Ampelfarbe.Gelb : Ampelfarbe.Gruen, $"{kmJahr.ToString("#,##0", De)} km im Jahr"));
     }
 
+    /// <summary>Fristen: roter Kreis bei überfälligen, gelber bei Fristen im Vorlauf; Text mit der nächsten Frist.</summary>
+    public static Menuekachel Fristen(int bald, int ueberfaellig, string? naechste)
+    {
+        Menuepunkt? punkt = ueberfaellig > 0 ? new(ueberfaellig + bald, Ampelfarbe.Rot, ueberfaellig == 1 ? "1 Frist überfällig" : $"{ueberfaellig} Fristen überfällig")
+            : bald > 0 ? new(bald, Ampelfarbe.Gelb, bald == 1 ? "1 Frist steht an" : $"{bald} Fristen stehen an") : null;
+        return naechste is null ? new(punkt)
+            : new(punkt, new Menuebalken(1m, ueberfaellig > 0 ? Ampelfarbe.Rot : bald > 0 ? Ampelfarbe.Gelb : Ampelfarbe.Gruen, naechste));
+    }
+
     public static Menuekachel Grenzwerte(int unbestaetigt) =>
         new(unbestaetigt > 0 ? new Menuepunkt(unbestaetigt, Ampelfarbe.Gelb, $"{unbestaetigt} nicht bestätigt") : null);
 

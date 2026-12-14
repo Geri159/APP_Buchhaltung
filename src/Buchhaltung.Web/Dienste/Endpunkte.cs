@@ -103,6 +103,9 @@ public static class Endpunkte
             return Pdf(http, pdf, FahrtenbuchPdf.Dateiname(v), false);
         });
 
+        app.MapGet("/fristen.ics", async (FristenDienst fristen, HttpContext http, CancellationToken ct) =>
+            Results.File(System.Text.Encoding.UTF8.GetBytes(await fristen.IcsAsync(Anmeldung.Name(http.User), ct)), "text/calendar; charset=utf-8", "Fristen Buchhaltung.ics"));
+
         app.MapGet("/auswertungen/{jahr:int}.csv", async (int jahr, AuswertungDienst dienst, HttpContext http, CancellationToken ct) =>
             Results.File(await dienst.CsvAsync(jahr, Anmeldung.Name(http.User), ct), "text/csv; charset=utf-8", $"E-A-Rechnung {jahr}.csv"));
 
