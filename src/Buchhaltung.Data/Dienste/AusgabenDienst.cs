@@ -135,6 +135,7 @@ public sealed class AusgabenDienst(BuchhaltungDb db, TimeProvider zeit, Belegabl
         await db.SaveChangesAsync(ct);
         Protokoll.Schreiben(db, zeit, von, "Ausgabe", g.Id, "Gegenbuchung", $"hebt Ausgabe {a.Id} auf ({a.Betrag:0.00} €): {grund.Trim()}");
         await Lagerbuchung.GegenbuchungAsync(db, zeit, a, g, von, ct);
+        await FahrtenDienst.WiederOeffnenAsync(db, zeit, a, g, von, ct);
         await db.SaveChangesAsync(ct);
         if (tx is not null) await tx.CommitAsync(ct);
         return g.Id;
