@@ -32,7 +32,7 @@ public sealed record Paketdatei(string PfadImPaket, string Datei, string Pruefsu
 /// Einnahmen-Ausgaben-Rechnung eines Jahres, Werte für die E1a, Vergleich mit der Pauschalierung und Export (CSV, Excel, Paket mit
 /// Belegen für die Steuerberatung). Nur lesend; das Erstellen eines Pakets steht im Protokoll.
 /// </summary>
-public sealed class AuswertungDienst(BuchhaltungDb db, TimeProvider zeit, Belegablage ablage, EinnahmenDienst einnahmen,
+public sealed partial class AuswertungDienst(BuchhaltungDb db, TimeProvider zeit, Belegablage ablage, EinnahmenDienst einnahmen,
     AnlagenDienst anlagen, GrenzwertDienst grenzwerte)
 {
     public const string EigeneRechnungen = "Eigene Rechnungen";
@@ -79,37 +79,70 @@ public sealed class AuswertungDienst(BuchhaltungDb db, TimeProvider zeit, Belega
         Tabellenmappe.Erzeugen(await BlaetterAsync(jahr, von, ct));
 
     /// <summary>
-    /// ZIP für die Steuerberatung: Excel-Mappe, CSV je Liste, alle Belege des Jahres und Pruefsummen.txt (SHA-256 je Beleg).
-    /// Jeder Beleg wird beim Einpacken gegen seine Prüfsumme geprüft; Abweichungen stehen oben in Pruefsummen.txt.
+    /// Jahrespaket für die Steuerberatung (ZIP): Liesmich.txt (Kennzahlen, E1a, offene Punkte), E1a.csv, Excel-Mappe, Journal.csv,
+    /// CSV je Liste, Fahrtenbuch.csv, offene Rechnungen am 31.12., alle Belege des Jahres und Pruefsummen.txt (SHA-256 je Beleg). Jeder
+    /// Beleg wird beim Einpacken gegen seine Prüfsumme geprüft; Abweichungen stehen oben in Pruefsummen.txt.
     /// </summary>
     public async Task PaketSchreibenAsync(int jahr, Stream ziel, string von, CancellationToken ct = default)
     {
         var d = await LadenAsync(jahr, von, ct);
-        var blaetter = Blaetter(d, Auswerten(d));
+        var a = Auswerten(d);
+        var blaetter = Blaetter(d, a);
+        var pruefung = await PruefungAsync(d, ct);
+        var offen = await OffenAmAsync(new DateOnly(jahr, 12, 31), ct);
+        var firma = await new EinstellungDienst(db, zeit).FirmaAsync(ct);
+        var mitFahrten = await db.Fahrten.AnyAsync(f => !f.Verworfen && f.Datum.Year == jahr, ct);
+        var inhalt = new List<string>
+        {
+            "Liesmich.txt              diese Übersicht",
+            "E1a.csv                   Kennzahlen mit Beträgen",
+            $"E-A-Rechnung {jahr}.xlsx   alle Listen als Blätter",
+            "E-A-Rechnung.csv          Einnahmen-Ausgaben-Rechnung",
+            "Journal.csv               jede Buchung nach Datum",
+            "Einnahmen.csv, Ausgaben.csv  mit Pfad zum Beleg",
+            "Anlagenverzeichnis.csv    AfA und Buchwerte",
+        };
+        if (mitFahrten) inhalt.Add("Fahrtenbuch.csv           Fahrten und Kilometergeld");
+        inhalt.Add($"Offene Rechnungen 31.12.{jahr}.csv");
+        inhalt.Add($"Belege/                   {d.Belege.Count} {(d.Belege.Count == 1 ? "Datei" : "Dateien")} (Ausgaben, Anlagen, Rechnungen, Kontoauszüge)");
+        inhalt.Add("Pruefsummen.txt           SHA-256 je Beleg");
+        var jetzt = zeit.GetUtcNow().UtcDateTime;
         using (var zip = new ZipArchive(ziel, ZipArchiveMode.Create, leaveOpen: true))
         {
+            Eintrag(zip, "Liesmich.txt", [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(Liesmich(d, a, firma, pruefung, offen, jetzt, inhalt))]);
+            Eintrag(zip, "E1a.csv", CsvDatei.Erzeugen(blaetter[1].Zeilen));
             Eintrag(zip, $"E-A-Rechnung {jahr}.xlsx", Tabellenmappe.Erzeugen(blaetter));
+            Eintrag(zip, "E-A-Rechnung.csv", CsvDatei.Erzeugen(blaetter[0].Zeilen));
+            Eintrag(zip, "Journal.csv", CsvDatei.Erzeugen(Journal(d)));
             Eintrag(zip, "Einnahmen.csv", CsvDatei.Erzeugen(blaetter[2].Zeilen));
             Eintrag(zip, "Ausgaben.csv", CsvDatei.Erzeugen(blaetter[3].Zeilen));
             Eintrag(zip, "Anlagenverzeichnis.csv", CsvDatei.Erzeugen(blaetter[4].Zeilen));
+            if (mitFahrten)
+            {
+                var satz = d.Grenzwerte.Alle.Any(g => g.Art == GrenzwertArt.Kilometergeld) ? d.Grenzwerte[GrenzwertArt.Kilometergeld] : 0m;
+                Eintrag(zip, "Fahrtenbuch.csv", await FahrtenDienst.CsvAsync(db, jahr, satz, ct));
+            }
+            Eintrag(zip, $"Offene Rechnungen 31.12.{jahr}.csv", CsvDatei.Erzeugen(OffeneListe(offen, jahr)));
             var summen = new StringBuilder();
             var fehler = new List<string>();
             foreach (var b in d.Belege)
             {
-                byte[] inhalt;
-                try { inhalt = await ablage.LesenAsync(b.Datei, ct); }
+                byte[] datei;
+                try { datei = await ablage.LesenAsync(b.Datei, ct); }
                 catch (IOException) { fehler.Add($"FEHLT: {b.PfadImPaket}"); continue; }
-                var ist = Belegablage.Pruefsumme(inhalt);
+                var ist = Belegablage.Pruefsumme(datei);
                 if (ist != b.Pruefsumme) fehler.Add($"VERÄNDERT: {b.PfadImPaket} (gespeichert {b.Pruefsumme}, Datei {ist})");
-                Eintrag(zip, b.PfadImPaket, inhalt);
+                Eintrag(zip, b.PfadImPaket, datei);
                 summen.Append(b.Pruefsumme).Append("  ").Append(b.PfadImPaket).Append("\r\n");
             }
-            var kopf = new StringBuilder($"SHA-256 je Beleg, Buchhaltung {jahr}, erstellt {Ortszeit.AusUtc(zeit.GetUtcNow().UtcDateTime):dd.MM.yyyy HH:mm}\r\n");
+            var kopf = new StringBuilder($"SHA-256 je Beleg, Buchhaltung {jahr}, erstellt {Ortszeit.AusUtc(jetzt):dd.MM.yyyy HH:mm}\r\n");
             kopf.Append(fehler.Count == 0 ? "Alle Belege stimmen mit der gespeicherten Prüfsumme überein.\r\n" : string.Join("\r\n", fehler) + "\r\n");
             kopf.Append("\r\n").Append(summen);
             Eintrag(zip, "Pruefsummen.txt", [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(kopf.ToString())]);
         }
-        Protokoll.Schreiben(db, zeit, von, "Auswertung", jahr, "Paket für Steuerberatung erstellt", $"{d.Belege.Count} Belege");
+        var offenePunkte = pruefung.Count(p => p.Stand != Pruefstand.Ok);
+        Protokoll.Schreiben(db, zeit, von, "Auswertung", jahr, "Jahrespaket für Steuerberatung erstellt",
+            $"{d.Belege.Count} Belege, {offenePunkte} offene Punkte");
         await db.SaveChangesAsync(ct);
     }
 

@@ -23,7 +23,6 @@
         </select>
         <a class="knopf-rand" href="auswertungen/@(_jahr).csv" download>CSV</a>
         <a class="knopf-rand" href="auswertungen/@(_jahr).xlsx" download>Excel</a>
-        <a class="knopf" href="auswertungen/@_jahr/paket.zip" download>Paket für Steuerberatung (Excel + Belege als ZIP)</a>
     </div>
 </div>
 
@@ -194,12 +193,46 @@ else
         </div>
     }
 
-    <section class="karte" style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between" aria-labelledby="paket-titel">
-        <div style="min-width:0">
-            <h2 id="paket-titel">Inhalt des Pakets für die Steuerberatung</h2>
-            <p class="gedimmt klein" style="margin:6px 0 0">E-A-Rechnung @(_jahr).xlsx · Einnahmen.csv · Ausgaben.csv · Anlagenverzeichnis.csv · Belege/ (@_a.Belege @(_a.Belege == 1 ? "Datei" : "Dateien")) · Pruefsummen.txt (SHA-256 je Beleg)</p>
+    <section class="karte" style="display:flex;flex-direction:column;gap:14px" aria-labelledby="paket-titel">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+            <h2 id="paket-titel">Jahrespaket für die Steuerberatung</h2>
+            <a class="knopf" href="auswertungen/@_jahr/paket.zip" download>Jahrespaket @_jahr erstellen (ZIP)</a>
         </div>
-        <span class="mono gedimmt">Buchhaltung-@(_jahr).zip · ca. @Groesse(_a.BelegeGroesse)</span>
+        <div class="raster2">
+            <div>
+                <div class="gedimmt klein" style="margin-bottom:8px">Vor dem Erstellen geprüft</div>
+                <div style="display:flex;flex-direction:column;gap:8px">
+                    @foreach (var p in _pruefung)
+                    {
+                        <a class="aufgabe" href="@(p.Link ?? "auswertungen")">
+                            <span>@p.Text</span>
+                            @switch (p.Stand)
+                            {
+                                case Pruefstand.Ok: <span class="plakette ok">ok</span> break;
+                                case Pruefstand.Offen: <span class="plakette warn">offen</span> break;
+                                default: <span class="plakette warn">[prüfen]</span> break;
+                            }
+                        </a>
+                    }
+                </div>
+                <p class="gedimmt klein" style="margin:8px 0 0">Offene Punkte hindern das Erstellen nicht, sie stehen dann auch in Liesmich.txt.</p>
+            </div>
+            <div>
+                <div class="gedimmt klein" style="margin-bottom:8px">Inhalt des ZIP · Buchhaltung-@(_jahr).zip · ca. @Groesse(_a.BelegeGroesse)</div>
+                <div class="rechnung">
+                    <span class="mono">Liesmich.txt</span><span class="gedimmt">Kennzahlen, E1a, offene Punkte</span>
+                    <span class="mono">E1a.csv</span><span class="gedimmt">Kennzahlen mit Beträgen</span>
+                    <span class="mono">E-A-Rechnung @(_jahr).xlsx</span><span class="gedimmt">alle Blätter</span>
+                    <span class="mono">Journal.csv</span><span class="gedimmt">jede Buchung nach Datum</span>
+                    <span class="mono">Einnahmen.csv, Ausgaben.csv</span><span class="gedimmt">mit Belegpfad</span>
+                    <span class="mono">Anlagenverzeichnis.csv</span><span class="gedimmt">AfA, Buchwerte</span>
+                    <span class="mono">Fahrtenbuch.csv</span><span class="gedimmt">Fahrten und Kilometergeld</span>
+                    <span class="mono">Offene Rechnungen 31.12.csv</span><span class="gedimmt">Forderungen am Jahresende</span>
+                    <span class="mono">Belege/</span><span class="gedimmt">@_a.Belege @(_a.Belege == 1 ? "Datei" : "Dateien")</span>
+                    <span class="mono">Pruefsummen.txt</span><span class="gedimmt">SHA-256 je Beleg</span>
+                </div>
+            </div>
+        </div>
     </section>
 }
 
@@ -208,6 +241,7 @@ else
 
     private int _jahr;
     private Auswertung? _a;
+    private List<Paketpruefung> _pruefung = [];
     private List<(Artikel Artikel, Marge Marge)> _margen = [];
 
     private DateOnly Heute => Ortszeit.Heute(Zeit);
@@ -218,7 +252,11 @@ else
         _jahr = JahrAusAdresse is >= 2000 and <= 2100 ? JahrAusAdresse.Value : Heute.Year;
         _a = null;
         var jahr = _jahr;
-        await Versuchen(async () => _a = await Mit<AuswertungDienst, Auswertung>(d => d.JahrAsync(jahr, Benutzer)));
+        await Versuchen(async () =>
+        {
+            _a = await Mit<AuswertungDienst, Auswertung>(d => d.JahrAsync(jahr, Benutzer));
+            _pruefung = await Mit<AuswertungDienst, List<Paketpruefung>>(d => d.PruefungAsync(jahr, Benutzer));
+        });
         _margen = await Mit<LagerDienst, List<(Artikel, Marge)>>(d => d.MargenAsync(jahr));
     }
 

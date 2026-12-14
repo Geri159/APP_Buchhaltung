@@ -28,11 +28,14 @@ public sealed class FahrtenDienst(BuchhaltungDb db, TimeProvider zeit, AusgabenD
 {
     public const string Kategorie = "Fahrt";
 
-    public async Task<List<Fahrtzeile>> ListeAsync(int jahr, CancellationToken ct = default)
+    public Task<List<Fahrtzeile>> ListeAsync(int jahr, CancellationToken ct = default) => ZeilenAsync(db, jahr, ct);
+
+    /// <summary>Fahrten eines Jahres (ohne verworfene), neueste zuerst.</summary>
+    public static async Task<List<Fahrtzeile>> ZeilenAsync(BuchhaltungDb db, int jahr, CancellationToken ct = default)
     {
         var fahrten = await db.Fahrten.AsNoTracking().Where(f => !f.Verworfen && f.Datum.Year == jahr)
             .OrderByDescending(f => f.Datum).ThenByDescending(f => f.Id).ToListAsync(ct);
-        var kunden = await KundennamenAsync(fahrten, ct);
+        var kunden = await KundennamenAsync(db, fahrten, ct);
         var ausgabeIds = fahrten.Where(f => f.AusgabeId != null).Select(f => f.AusgabeId!.Value).Distinct().ToList();
         var texte = await db.Ausgaben.AsNoTracking().Where(a => ausgabeIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.Text, ct);
         return fahrten.Select(f => new Fahrtzeile(f, f.KundeId is { } k ? kunden.GetValueOrDefault(k) : null,
@@ -122,7 +125,7 @@ public sealed class FahrtenDienst(BuchhaltungDb db, TimeProvider zeit, AusgabenD
         var fahrten = await db.Fahrten.AsNoTracking()
             .Where(f => !f.Verworfen && f.AusgabeId == null && f.Datum.Year == jahr && f.Datum.Month == monat)
             .OrderBy(f => f.Datum).ThenBy(f => f.Id).ToListAsync(ct);
-        var kunden = await KundennamenAsync(fahrten, ct);
+        var kunden = await KundennamenAsync(db, fahrten, ct);
         return fahrten.Select(f => new Fahrtzeile(f, f.KundeId is { } k ? kunden.GetValueOrDefault(k) : null, null)).ToList();
     }
 
@@ -151,24 +154,29 @@ public sealed class FahrtenDienst(BuchhaltungDb db, TimeProvider zeit, AusgabenD
     public async Task<List<KmJeKunde>> JeKundeAsync(int jahr, CancellationToken ct = default)
     {
         var fahrten = await db.Fahrten.AsNoTracking().Where(f => !f.Verworfen && f.Datum.Year == jahr).ToListAsync(ct);
-        var kunden = await KundennamenAsync(fahrten, ct);
+        var kunden = await KundennamenAsync(db, fahrten, ct);
         return fahrten.GroupBy(f => f.KundeId)
             .Select(g => new KmJeKunde(g.Key, g.Key is { } k ? kunden.GetValueOrDefault(k) ?? "?" : "ohne Kunde", g.Count(), g.Sum(f => f.Km)))
             .OrderBy(k => k.KundeId is null).ThenByDescending(k => k.Km).ToList();
     }
 
     /// <summary>Fahrtenbuch eines Jahres als CSV (Semikolon, de-AT, UTF-8 mit BOM), älteste Fahrt zuerst.</summary>
-    public async Task<byte[]> CsvAsync(int jahr, CancellationToken ct = default)
+    public async Task<byte[]> CsvAsync(int jahr, CancellationToken ct = default) =>
+        await CsvAsync(db, jahr, (await SatzAsync(jahr, "System", ct)).Satz, ct);
+
+    /// <summary>Fahrtenbuch als CSV mit dem Kilometergeld je Fahrt zum angegebenen Satz (auch für das Jahrespaket).</summary>
+    public static async Task<byte[]> CsvAsync(BuchhaltungDb db, int jahr, decimal satz, CancellationToken ct = default)
     {
-        var zeilen = (await ListeAsync(jahr, ct)).OrderBy(z => z.Fahrt.Datum).ThenBy(z => z.Fahrt.Id);
-        var (satz, _) = await SatzAsync(jahr, "System", ct);
-        return CsvDatei.Erzeugen(new List<IReadOnlyList<object?>> { new object?[] { "Datum", "Von", "Nach", "Zweck", "Kunde", "Hin und zurück", "Km", "Kilometergeld", "Stand" } }
-            .Concat(zeilen.Select(z => (IReadOnlyList<object?>)new object?[]
-            {
-                z.Fahrt.Datum, z.Fahrt.Von, z.Fahrt.Nach, z.Fahrt.Zweck, z.Kunde, z.Fahrt.HinUndZurueck ? "ja" : "nein",
-                z.Fahrt.Km.ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("de-AT")),
-                Kilometergeld.Betrag(z.Fahrt.Km, satz), z.Gebucht ?? "offen",
-            })));
+        var zeilen = (await ZeilenAsync(db, jahr, ct)).OrderBy(z => z.Fahrt.Datum).ThenBy(z => z.Fahrt.Id).ToList();
+        var de = System.Globalization.CultureInfo.GetCultureInfo("de-AT");
+        var liste = new List<IReadOnlyList<object?>> { new object?[] { "Datum", "Von", "Nach", "Zweck", "Kunde", "Hin und zurück", "Km", "Kilometergeld", "Stand" } };
+        liste.AddRange(zeilen.Select(z => (IReadOnlyList<object?>)new object?[]
+        {
+            z.Fahrt.Datum, z.Fahrt.Von, z.Fahrt.Nach, z.Fahrt.Zweck, z.Kunde, z.Fahrt.HinUndZurueck ? "ja" : "nein", z.Fahrt.Km.ToString("0.0", de),
+            Kilometergeld.Betrag(z.Fahrt.Km, satz), z.Gebucht ?? "offen",
+        }));
+        if (zeilen.Count > 0) liste.Add(["Summe", null, null, null, null, null, zeilen.Sum(z => z.Fahrt.Km).ToString("0.0", de), null, null]);
+        return CsvDatei.Erzeugen(liste);
     }
 
     private async Task PruefenAsync(FahrtEingabe e, CancellationToken ct)
@@ -203,7 +211,7 @@ public sealed class FahrtenDienst(BuchhaltungDb db, TimeProvider zeit, AusgabenD
             + (kunde is null ? "" : $", Kunde {kunde}");
     }
 
-    private async Task<Dictionary<int, string>> KundennamenAsync(IEnumerable<Fahrt> fahrten, CancellationToken ct)
+    private static async Task<Dictionary<int, string>> KundennamenAsync(BuchhaltungDb db, IEnumerable<Fahrt> fahrten, CancellationToken ct)
     {
         var ids = fahrten.Where(f => f.KundeId != null).Select(f => f.KundeId!.Value).Distinct().ToList();
         return ids.Count == 0 ? [] : await db.Kunden.AsNoTracking().Where(k => ids.Contains(k.Id)).ToDictionaryAsync(k => k.Id, k => k.Name, ct);

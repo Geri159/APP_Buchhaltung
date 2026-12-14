@@ -101,6 +101,76 @@ public sealed class AnlagenUndAuswertungTests : IDisposable
         Assert.Contains(await _db.Protokoll.ToListAsync(), p => p.Bereich == "Auswertung");
     }
 
+    private static async Task<string> Lesen(ZipArchive zip, string name)
+    {
+        using var r = new StreamReader(zip.GetEntry(name)!.Open(), Encoding.UTF8);
+        return await r.ReadToEndAsync();
+    }
+
+    [Fact]
+    public async Task Jahrespaket_enthaelt_Liesmich_E1a_Journal_Fahrtenbuch_und_offene_Rechnungen()
+    {
+        await Beispieldaten();
+        _db.DoubleOutRechnungen.Add(new DoubleOutRechnungseintrag
+        {
+            Nummer = "2027-0020", Art = "Rechnung", Datum = new DateOnly(2027, 8, 1), Kunde = "DC Wolfsberg", Land = "AT", Leistung = "Abo",
+            Netto = 120m, Brutto = 120m, Stand = "offen",
+        });
+        _db.Fahrten.Add(new Fahrt { Datum = new DateOnly(2027, 8, 3), Von = "Klagenfurt", Nach = "Graz", Zweck = "Turnier", Km = 278m, HinUndZurueck = true });
+        await _db.SaveChangesAsync();
+        using var ms = new MemoryStream();
+
+        await _auswertung.PaketSchreibenAsync(2027, ms, "Geri");
+
+        ms.Position = 0;
+        using var zip = new ZipArchive(ms);
+        var namen = zip.Entries.Select(e => e.FullName).ToList();
+        Assert.Contains("E1a.csv", namen);
+        Assert.Contains("Journal.csv", namen);
+        Assert.Contains("Fahrtenbuch.csv", namen);
+        Assert.Contains("Offene Rechnungen 31.12.2027.csv", namen);
+        var liesmich = await Lesen(zip, "Liesmich.txt");
+        Assert.Contains("Jahrespaket 2027", liesmich);
+        Assert.Contains("VORLÄUFIG", liesmich);
+        Assert.Contains("Kilometergeld August noch nicht gebucht", liesmich);
+        Assert.Contains("E1a-Zuordnung ist ein Vorschlag [prüfen]", liesmich);
+        var journal = await Lesen(zip, "Journal.csv");
+        Assert.Contains("20.06.2027;Einnahme;2027-0011;DoubleOut;380,00;;", journal);
+        Assert.Contains("01.09.2027;Ausgabe;Hetzner;Server/Hosting;;18,90;Belege/Ausgaben/", journal);
+        Assert.Contains("31.12.2027;AfA;A-001 Notebook ThinkPad;Anlagenverzeichnis;;249,83;", journal);
+        Assert.Contains("Summe;;;;380,00;308,73;", journal);
+        var offen = await Lesen(zip, "Offene Rechnungen 31.12.2027.csv");
+        Assert.Contains("2027-0020;DoubleOut;DC Wolfsberg;01.08.2027;", offen);
+        Assert.DoesNotContain("2027-0011", offen);
+    }
+
+    [Fact]
+    public async Task Pruefung_meldet_Ausgaben_ohne_Beleg_und_offene_Bank()
+    {
+        await _ausgaben.BuchenAsync(new NeueAusgabe("A1", "Software", null, new DateOnly(2027, 5, 1), 12m, Zahlungsweg.Bank), "Geri");
+        var p = await _auswertung.PruefungAsync(2027, "Geri");
+        Assert.Contains(p, x => x.Text == "1 Ausgabe ohne Beleg" && x.Stand == Pruefstand.Offen);
+        Assert.Contains(p, x => x.Text == "Alle Bankbuchungen zugeordnet" && x.Stand == Pruefstand.Ok);
+        Assert.Contains(p, x => x.Text.Contains("Grenzwerte 2027 nicht bestätigt"));
+        Assert.DoesNotContain(p, x => x.Text.Contains("Kilometergeld"));
+    }
+
+    [Fact]
+    public async Task Offen_am_Stichtag_zaehlt_spaetere_Zahlungen_nicht()
+    {
+        _db.DoubleOutRechnungen.Add(new DoubleOutRechnungseintrag
+        {
+            Nummer = "2026-0099", Art = "Rechnung", Datum = new DateOnly(2026, 12, 10), Kunde = "Huber", Land = "AT", Leistung = "Abo",
+            Netto = 200m, Brutto = 200m, Stand = "bezahlt",
+        });
+        _db.DoubleOutZahlungen.Add(new DoubleOutZahlung { Nummer = "2026-0099", Datum = new DateOnly(2026, 12, 20), Betrag = 50m, Quelle = "Test" });
+        _db.DoubleOutZahlungen.Add(new DoubleOutZahlung { Nummer = "2026-0099", Datum = new DateOnly(2027, 1, 8), Betrag = 150m, Quelle = "Test" });
+        await _db.SaveChangesAsync();
+        var o = Assert.Single(await _auswertung.OffenAmAsync(new DateOnly(2026, 12, 31)));
+        Assert.Equal((150m, new DateOnly(2027, 1, 8)), (o.Offen, o.BezahltAm!.Value));
+        Assert.Empty(await _auswertung.OffenAmAsync(new DateOnly(2027, 12, 31)));
+    }
+
     [Fact]
     public async Task Veraenderter_Beleg_wird_im_Paket_gemeldet()
     {
