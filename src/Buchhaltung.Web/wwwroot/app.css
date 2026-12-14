@@ -326,3 +326,27 @@ table.stapel,.stapel tbody,.stapel tfoot{display:block}
 .gps-stand{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
 .gps-stand .feld{flex:0 1 240px}
 @media (max-width:760px){.gps-stand .feld{flex:1 1 160px}}
+
+/* Einstellungen: Bereiche mit Überschrift, darin Karten paarweise gleich hoch; „voll“ geht über die ganze Breite.
+   Spaltenzahl nach der Breite des Bereichs (Container-Abfrage), nicht des Fensters, weil das Menü mitspielt. */
+.sprungleiste{display:flex;flex-wrap:wrap;gap:8px}
+.sprungleiste a{padding:7px 14px;border-radius:999px;background:#1b1e25;border:1px solid rgba(255,255,255,.08);text-decoration:none;font-size:14px;font-weight:600;color:#d6d6d6}
+.sprungleiste a:hover{background:rgba(var(--tv-akzent-rgb),.18);color:#fff}
+.gruppe{display:flex;flex-direction:column;gap:14px;scroll-margin-top:16px;container-type:inline-size}
+.gruppe-kopf{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.08)}
+.gruppe-kopf h2{font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--tv-akzent-hell,#fff)}
+.raster-einst{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:stretch}
+.raster-einst .karte{display:flex;flex-direction:column;gap:14px}
+.raster-einst h3{margin:0;font-size:17px;font-weight:700}
+.raster-einst h4{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#a7a7a7;font-weight:700}
+.raster-einst .karte > .knopfreihe:last-child{margin-top:auto}
+.felder .feld.schmal{flex:0 1 90px}
+.mail-spalten{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+.mail-spalte{display:flex;flex-direction:column;gap:14px;min-width:0}
+@container (min-width:700px){
+  .raster-einst{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .raster-einst .voll{grid-column:1 / -1}
+  .mail-spalten{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+  .mail-spalte + .mail-spalte{border-left:1px solid rgba(255,255,255,.08);padding-left:28px}
+}
+.raster-einst [id]{scroll-margin-top:16px}

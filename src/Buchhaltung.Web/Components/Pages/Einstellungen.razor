@@ -35,389 +35,426 @@
 }
 else
 {
-    <div class="raster2">
-        <section class="karte" aria-labelledby="firma-titel">
-            <h2 id="firma-titel">Firma</h2>
-            <div class="felder">
-                <div class="feld breit"><label for="f-name">Firmenname</label><input id="f-name" class="eingabe" placeholder="[Firmenname]" @bind="_f.Name" /></div>
-                <div class="feld"><label for="f-inhaber">Inhaber</label><input id="f-inhaber" class="eingabe" @bind="_f.Inhaber" /></div>
-                <div class="feld">
-                    <label for="f-rechtsform">Rechtsform</label>
-                    <select id="f-rechtsform" class="eingabe" @bind="_f.Rechtsform">
-                        @foreach (var r in Firmenangaben.Rechtsformen)
-                        {
-                            <option value="@r">@r</option>
-                        }
-                    </select>
-                </div>
-                <div class="feld breit"><label for="f-beschreibung">Firmenbeschreibung</label><textarea id="f-beschreibung" class="eingabe" @bind="_f.Beschreibung"></textarea></div>
-                <div class="feld"><label for="f-branche">WKO-Fachgruppe</label><input id="f-branche" class="eingabe" @bind="_f.Fachgruppe" /></div>
-                <div class="feld"><label for="f-beginn">Beginn der Tätigkeit</label><input id="f-beginn" class="eingabe" type="date" @bind="_f.Beginn" /></div>
-            </div>
-        </section>
+    <nav class="sprungleiste" aria-label="Bereiche der Einstellungen">
+        <a href="einstellungen#g-firma">Firma und Auftritt</a>
+        <a href="einstellungen#g-rechnungen">Steuer und Rechnungen</a>
+        <a href="einstellungen#g-verbindungen">E-Mail und Verbindungen</a>
+        <a href="einstellungen#g-system">System</a>
+    </nav>
 
-        <section class="karte" aria-labelledby="adresse-titel">
-            <h2 id="adresse-titel">Adresse und Kontakt</h2>
-            <div class="felder">
-                <div class="feld breit"><label for="a-strasse">Straße und Hausnummer</label><input id="a-strasse" class="eingabe" placeholder="[Straße Nr.]" @bind="_f.Strasse" /></div>
-                <div class="feld"><label for="a-plz">PLZ</label><input id="a-plz" class="eingabe" placeholder="[PLZ]" @bind="_f.Plz" /></div>
-                <div class="feld"><label for="a-ort">Ort</label><input id="a-ort" class="eingabe" placeholder="[Ort]" @bind="_f.Ort" /></div>
-                <div class="feld">
-                    <label for="a-land">Land</label>
-                    <select id="a-land" class="eingabe" @bind="_f.Land">
-                        @foreach (var (kuerzel, landname) in Firmenangaben.Laender)
-                        {
-                            <option value="@kuerzel">@landname</option>
-                        }
-                    </select>
-                </div>
-                <div class="feld"><label for="a-tel">Telefon</label><input id="a-tel" class="eingabe" type="tel" placeholder="[Telefon]" @bind="_f.Telefon" /></div>
-                <div class="feld"><label for="a-mail">E-Mail</label><input id="a-mail" class="eingabe" type="email" @bind="_f.Email" /></div>
-                <div class="feld"><label for="a-web">Webseite</label><input id="a-web" class="eingabe" @bind="_f.Webseite" /></div>
-            </div>
-        </section>
-
-        <section class="karte" aria-labelledby="logo-titel">
-            <h2 id="logo-titel">Firmenlogo</h2>
-            <div class="logo-zeile">
-                <div class="logo-vorschau" aria-label="Vorschau des Logos" role="img">
-                    @if (Darstellung.Logo is { } logo)
-                    {
-                        <img src="einstellungen/logo?v=@logo[..12]" alt="Firmenlogo" />
-                    }
-                    else
-                    {
-                        <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true"><rect width="76" height="76" rx="14" style="fill:var(--tv-akzent)"></rect><text x="38" y="52" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="40" fill="#fff">B</text></svg>
-                    }
-                </div>
-                <div class="logo-ablage @(_ziehen ? "ziehen" : "")" @ondragenter="() => _ziehen = true" @ondragleave="() => _ziehen = false" @ondrop="() => _ziehen = false">
-                    <InputFile OnChange="LogoGewaehlt" accept="image/png,image/jpeg" aria-label="Logo-Datei wählen" />
-                    <b>Logo hierher ziehen oder Datei wählen</b>
-                    <span class="gedimmt klein">PNG oder JPG, höchstens 2 MB. Am besten quadratisch oder quer, mit durchsichtigem Hintergrund. Wird sofort gespeichert.</span>
-                    <div class="knopfreihe">
-                        <span class="knopf-rand" aria-hidden="true">Datei wählen</span>
-                        @if (Darstellung.Logo is not null)
-                        {
-                            <button class="knopf-rand" type="button" @onclick="LogoEntfernen">Entfernen</button>
-                        }
-                    </div>
-                </div>
-            </div>
-            <p class="gedimmt klein" style="margin:0">Wird im Kopf der App und auf Rechnungen und Stundennachweisen verwendet. Ohne Logo erscheint ein „B“ in der Akzentfarbe.</p>
-        </section>
-
-        <section class="karte" aria-labelledby="symbol-titel">
-            <h2 id="symbol-titel">App-Symbol</h2>
-            <div class="logo-zeile">
-                <div class="logo-vorschau symbol-vorschau" aria-label="Vorschau des App-Symbols" role="img">
-                    <img src="app/symbol-192.png?v=@_symbolStand" alt="App-Symbol" />
-                </div>
-                <div class="logo-ablage @(_ziehenDunkel ? "ziehen" : "")" @ondragenter="() => _ziehenDunkel = true" @ondragleave="() => _ziehenDunkel = false" @ondrop="() => _ziehenDunkel = false">
-                    <InputFile OnChange="LogoDunkelGewaehlt" accept="image/png,image/jpeg" aria-label="Logo für dunklen Hintergrund wählen" />
-                    <b>Logo für dunklen Hintergrund (optional)</b>
-                    <span class="gedimmt klein">Helle Fassung des Logos, PNG oder JPG mit durchsichtigem Hintergrund, am besten quadratisch. Wird sofort gespeichert.</span>
-                    <div class="knopfreihe">
-                        <span class="knopf-rand" aria-hidden="true">Datei wählen</span>
-                        @if (_hatLogoDunkel)
-                        {
-                            <button class="knopf-rand" type="button" @onclick="LogoDunkelEntfernen">Entfernen</button>
-                        }
-                    </div>
-                </div>
-            </div>
-            <p class="gedimmt klein" style="margin:0">Symbol der installierten App am Handy und PC: oben das Logo, darunter die Banderole „@Banderole“ in der Akzentfarbe. Ohne Logo für dunklen Hintergrund steht das Firmenlogo auf Weiß, ohne beide ein „B“. Ein neues Symbol übernimmt die installierte App beim nächsten Abgleich des Browsers.</p>
-        </section>
-
-        <section class="karte" aria-labelledby="farbe-titel">
-            <h2 id="farbe-titel">Farbschema</h2>
-            <p class="gedimmt klein" style="margin:0">Dieselben Schemata wie in DoubleOut. Die Auswahl gilt sofort, hier zum Ausprobieren. Gespeichert wird mit „Speichern“.</p>
-            <div class="muster" role="group" aria-label="Farbschema wählen">
-                @foreach (var s in Farbschemata.Alle)
-                {
-                    <button type="button" class="muster-knopf @(s.Schluessel == _schema ? "an" : "")" aria-pressed="@(s.Schluessel == _schema ? "true" : "false")" @onclick="() => SchemaWaehlen(s.Schluessel)">
-                        <span class="muster-farbe" style="background:@s.Akzent" aria-hidden="true"></span>@s.Name
-                    </button>
-                }
-            </div>
-        </section>
-
-        <section class="karte" aria-labelledby="steuer-titel">
-            <h2 id="steuer-titel">Steuerliche Grundeinstellungen</h2>
-            <div>
-                <div class="zeile"><span>Gewinnermittlung</span><b>Einnahmen-Ausgaben-Rechnung</b></div>
-                <div class="zeile"><span>Umsatzsteuer</span><b>Kleinunternehmer (keine USt)</b></div>
-                <div class="zeile"><span>Wirtschaftsjahr</span><b>Kalenderjahr</b></div>
-                <div class="zeile"><label for="s-stnr">Steuernummer</label><input id="s-stnr" class="eingabe" style="max-width:200px" placeholder="[Steuernummer]" @bind="_f.Steuernummer" /></div>
-                <div class="zeile"><label for="s-uid">UID-Nummer <span class="pruefen">[prüfen]</span></label><input id="s-uid" class="eingabe" style="max-width:200px" placeholder="[ATU…] falls vorhanden" @bind="_f.Uid" /></div>
-                <div class="zeile"><label for="s-iban">Geschäftskonto (IBAN)</label><input id="s-iban" class="eingabe mono" style="max-width:260px" placeholder="[AT.. .... ....]" @bind="_f.Iban" /></div>
-                <div class="zeile"><label for="s-bic">BIC</label><input id="s-bic" class="eingabe mono" style="max-width:200px" placeholder="[BIC] optional" @bind="_f.Bic" /></div>
-            </div>
-            <p class="gedimmt klein" style="margin:0">IBAN und BIC stehen in der Fußzeile der Rechnungen. Grenzen und Sätze kommen mit der Seite „Grenzwerte je Jahr“.</p>
-        </section>
-
-        <section class="karte" aria-labelledby="do-titel">
-            <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                <h2 id="do-titel">Verbindung zu DoubleOut</h2>
-                @if (_do.Art == DoubleOutArt.Keine)
-                {
-                    <span class="plakette neutral">keine Verbindung</span>
-                }
-                else if (_do.ZuletztErreichbar is { } erreichbar && _do.ZuletztGeprueftUtc is { } wann)
-                {
-                    <span class="plakette @(erreichbar ? "ok" : "rot")">@(erreichbar ? "erreichbar" : "nicht erreichbar") · geprüft @Ortszeit.AusUtc(wann).ToString("dd.MM. HH:mm")</span>
-                }
-                else
-                {
-                    <span class="plakette neutral">nicht geprüft</span>
-                }
-            </div>
-            <div class="felder">
-                <div class="feld breit">
-                    <label for="do-art">Wo läuft die Service-Instanz?</label>
-                    <select id="do-art" class="eingabe" value="@_doArt" @onchange="ArtGewaehlt">
-                        <option value="@DoubleOutArt.Https">Anderer Server, über HTTPS (z. B. https://service.double-out.at)</option>
-                        <option value="@DoubleOutArt.GleicherServer">Gleicher Server (@DoubleOutAnbindung.StandardLokal)</option>
-                        <option value="@DoubleOutArt.InternesNetz">Andere VM am eigenen Server, internes Netz (z. B. http://192.168.100.10:5100)</option>
-                        <option value="@DoubleOutArt.Keine">Keine Verbindung, nur CSV-Import von Hand</option>
-                    </select>
-                </div>
-                @if (_doArt != DoubleOutArt.Keine)
-                {
-                    <div class="feld breit"><label for="do-adresse">Adresse</label><input id="do-adresse" class="eingabe" @bind="_doAdresse" /></div>
-                    <div class="feld"><label for="do-schluessel">Schlüssel</label><input id="do-schluessel" class="eingabe" type="password" autocomplete="new-password" placeholder="@(_hatSchluessel ? "gespeichert · leer lassen = unverändert" : "Schlüssel eingeben")" @bind="_doSchluessel" /></div>
+    <section class="gruppe" id="g-firma" aria-labelledby="g-firma-titel">
+        <div class="gruppe-kopf"><h2 id="g-firma-titel">Firma und Auftritt</h2><span class="gedimmt klein">erscheint auf Rechnungen, Exporten und in der App</span></div>
+        <div class="raster-einst">
+            <section class="karte" aria-labelledby="firma-titel">
+                <h3 id="firma-titel">Firma</h3>
+                <div class="felder">
+                    <div class="feld breit"><label for="f-name">Firmenname</label><input id="f-name" class="eingabe" placeholder="[Firmenname]" @bind="_f.Name" /></div>
+                    <div class="feld"><label for="f-inhaber">Inhaber</label><input id="f-inhaber" class="eingabe" @bind="_f.Inhaber" /></div>
                     <div class="feld">
-                        <label for="do-takt">Abholen</label>
-                        <select id="do-takt" class="eingabe" @bind="_doTakt">
-                            <option value="@DoubleOutTakt.Stuendlich">stündlich</option>
-                            <option value="@DoubleOutTakt.Taeglich">täglich</option>
-                            <option value="@DoubleOutTakt.NurVonHand">nur von Hand</option>
+                        <label for="f-rechtsform">Rechtsform</label>
+                        <select id="f-rechtsform" class="eingabe" @bind="_f.Rechtsform">
+                            @foreach (var r in Firmenangaben.Rechtsformen)
+                            {
+                                <option value="@r">@r</option>
+                            }
                         </select>
                     </div>
-                }
-            </div>
-            @if (_doArt != DoubleOutArt.Keine)
-            {
-                <div class="knopfreihe">
-                    <button class="knopf-rand" type="button" disabled="@_testet" @onclick="Testen">Verbindung testen</button>
-                    <button class="knopf-rand" type="button" disabled="@(_abholen || Geaendert)" title="@(Geaendert ? "Erst speichern" : null)" @onclick="Abholen">@(_abholen ? "Holt ab …" : "Jetzt abholen")</button>
+                    <div class="feld breit"><label for="f-beschreibung">Firmenbeschreibung</label><textarea id="f-beschreibung" class="eingabe" @bind="_f.Beschreibung"></textarea></div>
+                    <div class="feld"><label for="f-branche">WKO-Fachgruppe</label><input id="f-branche" class="eingabe" @bind="_f.Fachgruppe" /></div>
+                    <div class="feld"><label for="f-beginn">Beginn der Tätigkeit</label><input id="f-beginn" class="eingabe" type="date" @bind="_f.Beginn" /></div>
                 </div>
-                @if (_testText is not null)
-                {
-                    <div class="@(_testOk ? "okbox" : "fehlerbox")" role="status">@_testText</div>
-                }
-                @if (_letzter is { } lauf)
-                {
-                    <p class="gedimmt klein" style="margin:0">
-                        Zuletzt abgeholt @Ortszeit.AusUtc(lauf.ZeitUtc).ToString("dd.MM.yyyy HH:mm") (@lauf.Von):
-                        @if (lauf.StandUtc is null)
+            </section>
+
+            <section class="karte" aria-labelledby="adresse-titel">
+                <h3 id="adresse-titel">Adresse und Kontakt</h3>
+                <div class="felder">
+                    <div class="feld breit"><label for="a-strasse">Straße und Hausnummer</label><input id="a-strasse" class="eingabe" placeholder="[Straße Nr.]" @bind="_f.Strasse" /></div>
+                    <div class="feld"><label for="a-plz">PLZ</label><input id="a-plz" class="eingabe" placeholder="[PLZ]" @bind="_f.Plz" /></div>
+                    <div class="feld"><label for="a-ort">Ort</label><input id="a-ort" class="eingabe" placeholder="[Ort]" @bind="_f.Ort" /></div>
+                    <div class="feld">
+                        <label for="a-land">Land</label>
+                        <select id="a-land" class="eingabe" @bind="_f.Land">
+                            @foreach (var (kuerzel, landname) in Firmenangaben.Laender)
+                            {
+                                <option value="@kuerzel">@landname</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="feld"><label for="a-tel">Telefon</label><input id="a-tel" class="eingabe" type="tel" placeholder="[Telefon]" @bind="_f.Telefon" /></div>
+                    <div class="feld"><label for="a-mail">E-Mail</label><input id="a-mail" class="eingabe" type="email" @bind="_f.Email" /></div>
+                    <div class="feld"><label for="a-web">Webseite</label><input id="a-web" class="eingabe" @bind="_f.Webseite" /></div>
+                </div>
+            </section>
+
+            <section class="karte" aria-labelledby="logo-titel">
+                <h3 id="logo-titel">Firmenlogo</h3>
+                <div class="logo-zeile">
+                    <div class="logo-vorschau" aria-label="Vorschau des Logos" role="img">
+                        @if (Darstellung.Logo is { } logo)
                         {
-                            <span class="minus">fehlgeschlagen. @lauf.Meldungen</span>
+                            <img src="einstellungen/logo?v=@logo[..12]" alt="Firmenlogo" />
                         }
                         else
                         {
-                            <span>@lauf.Gelesen geprüft, @lauf.Neu neu, @lauf.ZahlungErgaenzt mit neuer Zahlung@(lauf.Meldungen is null ? "." : $". Hinweise: {lauf.Meldungen.Replace("\n", " · ")}")</span>
+                            <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true"><rect width="76" height="76" rx="14" style="fill:var(--tv-akzent)"></rect><text x="38" y="52" text-anchor="middle" font-family="Inter, sans-serif" font-weight="800" font-size="40" fill="#fff">B</text></svg>
                         }
-                    </p>
-                }
-            }
-            <p class="gedimmt klein" style="margin:0">Anderer Server und andere VM: Die Buchhaltung holt nur ab (Pull) und schreibt nichts nach DoubleOut, am Router muss nichts geöffnet werden. Gleicher Server (127.0.0.1): Beide Apps tauschen sich in beide Richtungen aus, zum Beispiel meldet die Buchhaltung bezahlte Rechnungen an DoubleOut. Der Schlüssel wird verschlüsselt gespeichert, nicht im Klartext. Abgeholt werden Rechnungen, jede Zahlung einzeln und der Beleg mit Prüfsumme. Solange DoubleOut die Schnittstelle noch nicht hat, den CSV-Export von DoubleOut importieren.</p>
-        </section>
-
-        <section class="karte" aria-labelledby="mail-titel">
-            <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                <h2 id="mail-titel">E-Mail</h2>
-                @if (!_mailWerte.Eingerichtet) { <span class="plakette neutral">nicht eingerichtet</span> }
-                else if (_mailWerte.Umleiten is not null) { <span class="plakette info">Testbetrieb</span> }
-                else if (_mailWerte.Bereit) { <span class="plakette ok">sendet an Kunden</span> }
-                else { <span class="plakette warn">Versand gesperrt</span> }
-            </div>
-            <div class="felder">
-                <div class="feld"><label for="m-host">SMTP-Server (Versand)</label><input id="m-host" class="eingabe" placeholder="@(Env("Host") ?? "z. B. web17.wh20.easyname.systems")" @bind="_m.SmtpHost" /></div>
-                <div class="feld"><label for="m-port">Port</label><input id="m-port" class="eingabe" inputmode="numeric" placeholder="@(Env("Port") ?? "465")" @bind="_m.SmtpPort" /></div>
-                <div class="feld"><label for="m-benutzer">Benutzer (Postfach)</label><input id="m-benutzer" class="eingabe" autocomplete="off" placeholder="@(Env("Benutzer") ?? "buchhaltung@double-out.at")" @bind="_m.Benutzer" /></div>
-                <div class="feld"><label for="m-passwort">Passwort</label><input id="m-passwort" class="eingabe" type="password" autocomplete="new-password" placeholder="@(_hatMailPasswort ? "gespeichert · leer lassen = unverändert" : Env("Passwort") is not null ? "aus der Umgebung" : "Passwort des Postfachs")" @bind="_mailPasswort" /></div>
-                <div class="feld"><label for="m-absender">Absender</label><input id="m-absender" class="eingabe" type="email" placeholder="@(Env("Absender") ?? "buchhaltung@double-out.at")" @bind="_m.Absender" /></div>
-                <div class="feld"><label for="m-name">Absendername</label><input id="m-name" class="eingabe" placeholder="@(Env("AbsenderName") ?? (string.IsNullOrWhiteSpace(_f.Name) ? "z. B. Firmenname" : _f.Name))" @bind="_m.AbsenderName" /></div>
-                <div class="feld breit"><label for="m-umleiten">Umleiten an (Testbetrieb)</label><input id="m-umleiten" class="eingabe" type="email" placeholder="@(Env("Umleiten") ?? "leer = an die Kunden")" @bind="_m.Umleiten" /></div>
-            </div>
-            <label class="schalter"><input type="checkbox" @bind="_m.Echt" /> An echte Empfänger senden (ohne Umleitung wird nur mit diesem Haken gesendet)</label>
-            <label class="schalter"><input type="checkbox" @bind="_m.Abruf" /> Postfach alle 5 Minuten abrufen (IMAP, nur lesen)</label>
-            @if (_m.Abruf)
-            {
-                <div class="felder">
-                    <div class="feld"><label for="m-imap">IMAP-Server</label><input id="m-imap" class="eingabe" placeholder="@(Env("ImapHost") ?? "meist wie der SMTP-Server")" @bind="_m.ImapHost" /></div>
-                    <div class="feld"><label for="m-imapport">Port</label><input id="m-imapport" class="eingabe" inputmode="numeric" placeholder="@(Env("ImapPort") ?? "993")" @bind="_m.ImapPort" /></div>
-                    <div class="feld"><label for="m-ordner">Ordner</label><input id="m-ordner" class="eingabe" placeholder="@(Env("ImapOrdner") ?? "leer = Posteingang")" @bind="_m.ImapOrdner" /></div>
-                </div>
-            }
-            <details>
-                <summary class="klein">Vorlage für Rechnungsmails</summary>
-                <div class="felder" style="margin-top:10px">
-                    <div class="feld breit"><label for="m-betreff">Betreff</label><input id="m-betreff" class="eingabe" @bind="_vorlageBetreff" /></div>
-                    <div class="feld breit"><label for="m-vorlage">Text</label><textarea id="m-vorlage" class="eingabe" rows="9" @bind="_vorlageText"></textarea></div>
-                </div>
-                <p class="gedimmt klein" style="margin:6px 0 0">Platzhalter: @string.Join(", ", Buchhaltung.Engine.Post.Rechnungsmail.Platzhalter.Select(x => $"{x.Name} = {x.Bedeutung}")). Die Zeile mit {Faellig} fällt bei Storno und Gutschrift weg. Vor dem Senden lässt sich der Text je Rechnung noch ändern.</p>
-            </details>
-            <div class="knopfreihe">
-                <button class="knopf-rand" type="button" disabled="@(_mailTestet || Geaendert)" title="@(Geaendert ? "Erst speichern" : null)" @onclick="MailTesten">Test-Mail senden</button>
-                @if (_mailWerte.AbrufBereit)
-                {
-                    <button class="knopf-rand" type="button" disabled="@(_mailTestet || Geaendert)" @onclick="PostfachAbrufen">Postfach jetzt abrufen</button>
-                }
-            </div>
-            @if (_mailText is not null) { <div class="@(_mailOk ? "okbox" : "fehlerbox")" role="status">@_mailText</div> }
-            @if (_mailWerte.Hinweis is { } mh && _mailWerte.Eingerichtet) { <p class="klein" style="margin:0;color:#ffcf4d">@mh</p> }
-            @if (_mailWerte.AbrufBereit)
-            {
-                <p class="gedimmt klein" style="margin:0">Postfach @_mailWerte.Benutzer · zuletzt abgerufen @(Postfach.ZuletztUtc is { } z ? Ortszeit.AusUtc(z).ToString("dd.MM. HH:mm") : "–")@(Postfach.LetzterFehler is { } pf ? $" · letzter Abruf fehlgeschlagen: {pf}" : "") · neue Belege unter <a href="ausgaben">Ausgaben</a></p>
-            }
-            <p class="gedimmt klein" style="margin:0">Rechnungen gehen über dieses Postfach mit dem PDF im Anhang an die E-Mail des Kunden. Das Postfach wird nur gelesen (nichts gelöscht oder verschoben). PDFs und Bilder aus neuen Mails erscheinen unter Ausgaben zum Buchen; gebucht wird erst auf Knopfdruck. Das Passwort wird verschlüsselt gespeichert. Leere Felder nimmt die App aus der Umgebung (<span class="mono">Mail__Host</span> …). Aus der Test-Datenbank geht nie etwas an Kunden, nur mit „Umleiten an“.</p>
-        </section>
-
-        <section class="karte" aria-labelledby="mahn-titel">
-            <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                <h2 id="mahn-titel">Mahnwesen</h2>
-                <span class="plakette neutral">@_stufen.Count @(_stufen.Count == 1 ? "Stufe" : "Stufen")</span>
-            </div>
-            @for (var i = 0; i < _stufen.Count; i++)
-            {
-                var st = _stufen[i];
-                var nr = i + 1;
-                <details>
-                    <summary class="klein"><b>@nr. @st.Name</b> <span class="gedimmt">· @(i == 0 ? $"{st.TageDanach} Tage nach Fälligkeit" : $"{st.TageDanach} Tage nach der vorigen") · neue Frist @st.FristTage Tage</span></summary>
-                    <div class="felder" style="margin-top:10px">
-                        <div class="feld"><label for="ms-name-@nr">Name</label><input id="ms-name-@nr" class="eingabe" @bind="st.Name" /></div>
-                        <div class="feld"><label for="ms-tage-@nr">@(i == 0 ? "Tage nach Fälligkeit" : "Tage nach der vorigen Mahnung")</label><input id="ms-tage-@nr" class="eingabe" inputmode="numeric" @bind="st.TageDanach" /></div>
-                        <div class="feld"><label for="ms-frist-@nr">Neue Frist (Tage)</label><input id="ms-frist-@nr" class="eingabe" inputmode="numeric" @bind="st.FristTage" /></div>
-                        <div class="feld breit"><label for="ms-betreff-@nr">Betreff</label><input id="ms-betreff-@nr" class="eingabe" @bind="st.Betreff" /></div>
-                        <div class="feld breit"><label for="ms-text-@nr">Text</label><textarea id="ms-text-@nr" class="eingabe" rows="8" @bind="st.Text"></textarea></div>
                     </div>
-                    @if (_stufen.Count > 1) { <button class="link-knopf" type="button" @onclick="() => _stufen.Remove(st)">Stufe entfernen</button> }
-                </details>
-            }
-            <p class="gedimmt klein" style="margin:0">Platzhalter: @string.Join(", ", Buchhaltung.Engine.Rechnungen.Mahnwesen.Platzhalter.Select(x => $"{x.Name} = {x.Bedeutung}")). Eine Stufe wird frühestens nach Ablauf der Frist der vorigen vorgeschlagen. Geschickt wird nur auf Knopfdruck unter Rechnungen.</p>
-            <div class="knopfreihe">
-                <button class="knopf" type="button" @onclick="MahnstufenSpeichern">Mahnwesen speichern</button>
-                @if (_stufen.Count < 5) { <button class="knopf-rand" type="button" @onclick="StufeHinzufuegen">+ Stufe</button> }
-                <button class="knopf-rand" type="button" @onclick="MahnstufenVorschlag">Vorschlag laden</button>
-            </div>
-            @if (_mahnText is not null) { <div class="okbox" role="status">@_mahnText</div> }
-        </section>
-
-        <section class="karte" aria-labelledby="fahrten-titel" id="fahrten">
-            <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                <h2 id="fahrten-titel">Fahrtenbuch: Routendienst</h2>
-                @if (_hatOrsSchluessel || Ors.UmgebungGesetzt) { <span class="plakette ok">eingerichtet</span> }
-                else { <span class="plakette neutral">nicht eingerichtet</span> }
-            </div>
-            <div class="felder">
-                <div class="feld"><label for="r-schluessel">HeiGIT-Schlüssel (OpenRouteService)</label><input id="r-schluessel" class="eingabe" type="password" autocomplete="new-password" placeholder="@(_hatOrsSchluessel ? "gespeichert · leer lassen = unverändert" : Ors.UmgebungGesetzt ? "aus der Umgebung" : "Schlüssel einfügen")" @bind="_orsSchluessel" /></div>
-                <div class="feld">
-                    <label for="r-wahl">Route</label>
-                    <select id="r-wahl" class="eingabe" @bind="_routenwahl">
-                        <option value="@Buchhaltung.Engine.Fahrten.Routenwahl.Schnellste">schnellste (Vorgabe)</option>
-                        <option value="@Buchhaltung.Engine.Fahrten.Routenwahl.Kuerzeste">kürzeste</option>
-                    </select>
-                </div>
-            </div>
-            <p class="gedimmt klein" style="margin:0">Welche Strecke fürs Kilometergeld zählt, mit der Steuerberatung klären <span class="pruefen">[prüfen]</span>. Maßgeblich ist der Kilometerstand, wenn du ihn einträgst; die Route dient dann als Vergleich. Die Kilometer bleiben vor dem Speichern änderbar.</p>
-            <div class="knopfreihe">
-                <button class="knopf" type="button" @onclick="RoutendienstSpeichern">Routendienst speichern</button>
-                <button class="knopf-rand" type="button" disabled="@(_routeTestet || !(_hatOrsSchluessel || Ors.UmgebungGesetzt) || !string.IsNullOrEmpty(_orsSchluessel))" title="@(!string.IsNullOrEmpty(_orsSchluessel) ? "Erst speichern" : null)" @onclick="RoutendienstPruefen">Verbindung prüfen</button>
-                @if (_hatOrsSchluessel) { <button class="link-knopf" type="button" @onclick="OrsSchluesselEntfernen">Schlüssel entfernen</button> }
-            </div>
-            @if (_routeText is not null) { <div class="@(_routeOk ? "okbox" : "fehlerbox")" role="status">@_routeText</div> }
-            <p class="gedimmt klein" style="margin:0">Schlüssel aus deinem HeiGIT-Konto, derselbe wie bei DoubleOut (HeiGIT erlaubt nur ein Konto je Person); Buchhaltung und DoubleOut teilen sich damit das Tageskontingent. Er wird verschlüsselt gespeichert; leer nimmt die App <span class="mono">Routen__OrsSchluessel</span> aus der Umgebung. An HeiGIT gehen nur die Koordinaten von Abfahrt und Ankunft. Ohne Schlüssel merkt sich die App nur die Koordinaten, Anschriften und Kilometer trägst du selbst ein.</p>
-        </section>
-
-        <section class="karte" aria-labelledby="sicher-titel">
-            <h2 id="sicher-titel">Anmeldung und Sicherheit</h2>
-            <div>
-                <div class="zeile"><span>Passwort</span><a class="knopf-rand" href="konto">Passwort ändern</a></div>
-                <div class="zeile"><span>Bestätigungscode (Authenticator-App)</span><span class="plakette ok">eingerichtet</span></div>
-                <div class="zeile"><span>Wiederherstellungscodes</span><a class="knopf-rand" href="konto">Neu erzeugen</a></div>
-                <div class="zeile"><span>Vertraute Geräte</span><span class="gedimmt"><a href="konto#geraete">verwalten</a></span></div>
-            </div>
-        </section>
-
-        <section class="karte" aria-labelledby="update-titel">
-            <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                <h2 id="update-titel">Programm-Update</h2>
-                @if (!_upd.Eingerichtet)
-                {
-                    <span class="plakette neutral">nicht eingerichtet</span>
-                }
-                else if (_upd.Unterwegs)
-                {
-                    <span class="plakette info">Update läuft</span>
-                }
-                else if (_upd.NeuBereit)
-                {
-                    <span class="plakette warn">neue Version bereit</span>
-                }
-                else
-                {
-                    <span class="plakette ok">aktuell</span>
-                }
-            </div>
-            <div>
-                <div class="zeile"><span>Installiert</span><b class="mono">@ProgrammUpdate.Kurz(_upd.Installiert)</b></div>
-                <div class="zeile">
-                    <span>Bereit am Server</span>
-                    @if (_upd.Bereit is { } b)
-                    {
-                        <span><b class="mono">@ProgrammUpdate.Kurz(b.Version)</b> <span class="gedimmt klein">hochgeladen @Ortszeit.AusUtc(b.DatumUtc).ToString("dd.MM.yyyy HH:mm")</span></span>
-                    }
-                    else
-                    {
-                        <span class="gedimmt">keine</span>
-                    }
-                </div>
-                @if (_upd.Letzter is { } l)
-                {
-                    <div class="zeile">
-                        <span>Letztes Update</span>
-                        <span class="@(l.Fehler ? "minus" : "")">
-                            @(l.BeginnUtc is { } bu ? Ortszeit.AusUtc(bu).ToString("dd.MM.yyyy HH:mm") + ": " : "")@l.Meldung
-                        </span>
+                    <div class="logo-ablage @(_ziehen ? "ziehen" : "")" @ondragenter="() => _ziehen = true" @ondragleave="() => _ziehen = false" @ondrop="() => _ziehen = false">
+                        <InputFile OnChange="LogoGewaehlt" accept="image/png,image/jpeg" aria-label="Logo-Datei wählen" />
+                        <b>Logo hierher ziehen oder Datei wählen</b>
+                        <span class="gedimmt klein">PNG oder JPG, höchstens 2 MB. Am besten quadratisch oder quer, mit durchsichtigem Hintergrund. Wird sofort gespeichert.</span>
+                        <div class="knopfreihe">
+                            <span class="knopf-rand" aria-hidden="true">Datei wählen</span>
+                            @if (Darstellung.Logo is not null)
+                            {
+                                <button class="knopf-rand" type="button" @onclick="LogoEntfernen">Entfernen</button>
+                            }
+                        </div>
                     </div>
-                }
-            </div>
-            @if (_upd.Eingerichtet)
-            {
-                <div class="knopfreihe">
-                    @if (_bestaetigen)
-                    {
-                        <button class="knopf" type="button" @onclick="UpdateStarten">Ja, jetzt aktualisieren</button>
-                        <button class="knopf-rand" type="button" @onclick="() => _bestaetigen = false">Abbrechen</button>
-                    }
-                    else
-                    {
-                        <button class="knopf-rand" type="button" disabled="@(_upd.Bereit is null || _upd.Unterwegs)" @onclick="() => _bestaetigen = true">Update durchführen</button>
-                    }
-                    <button class="knopf-rand" type="button" @onclick="UpdateNeuLesen">Neu lesen</button>
                 </div>
-                @if (_bestaetigen)
+                <p class="gedimmt klein" style="margin:0">Wird im Kopf der App und auf Rechnungen und Stundennachweisen verwendet. Ohne Logo erscheint ein „B“ in der Akzentfarbe.</p>
+            </section>
+
+            <section class="karte" aria-labelledby="symbol-titel">
+                <h3 id="symbol-titel">App-Symbol</h3>
+                <div class="logo-zeile">
+                    <div class="logo-vorschau symbol-vorschau" aria-label="Vorschau des App-Symbols" role="img">
+                        <img src="app/symbol-192.png?v=@_symbolStand" alt="App-Symbol" />
+                    </div>
+                    <div class="logo-ablage @(_ziehenDunkel ? "ziehen" : "")" @ondragenter="() => _ziehenDunkel = true" @ondragleave="() => _ziehenDunkel = false" @ondrop="() => _ziehenDunkel = false">
+                        <InputFile OnChange="LogoDunkelGewaehlt" accept="image/png,image/jpeg" aria-label="Logo für dunklen Hintergrund wählen" />
+                        <b>Logo für dunklen Hintergrund (optional)</b>
+                        <span class="gedimmt klein">Helle Fassung des Logos, PNG oder JPG mit durchsichtigem Hintergrund, am besten quadratisch. Wird sofort gespeichert.</span>
+                        <div class="knopfreihe">
+                            <span class="knopf-rand" aria-hidden="true">Datei wählen</span>
+                            @if (_hatLogoDunkel)
+                            {
+                                <button class="knopf-rand" type="button" @onclick="LogoDunkelEntfernen">Entfernen</button>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <p class="gedimmt klein" style="margin:0">Symbol der installierten App am Handy und PC: oben das Logo, darunter die Banderole „@Banderole“ in der Akzentfarbe. Ohne Logo für dunklen Hintergrund steht das Firmenlogo auf Weiß, ohne beide ein „B“. Ein neues Symbol übernimmt die installierte App beim nächsten Abgleich des Browsers.</p>
+            </section>
+
+            <section class="karte voll" aria-labelledby="farbe-titel">
+                <h3 id="farbe-titel">Farbschema</h3>
+                <p class="gedimmt klein" style="margin:0">Dieselben Schemata wie in DoubleOut. Die Auswahl gilt sofort, hier zum Ausprobieren. Gespeichert wird mit „Speichern“.</p>
+                <div class="muster" role="group" aria-label="Farbschema wählen">
+                    @foreach (var s in Farbschemata.Alle)
+                    {
+                        <button type="button" class="muster-knopf @(s.Schluessel == _schema ? "an" : "")" aria-pressed="@(s.Schluessel == _schema ? "true" : "false")" @onclick="() => SchemaWaehlen(s.Schluessel)">
+                            <span class="muster-farbe" style="background:@s.Akzent" aria-hidden="true"></span>@s.Name
+                        </button>
+                    }
+                </div>
+            </section>
+        </div>
+    </section>
+
+    <section class="gruppe" id="g-rechnungen" aria-labelledby="g-rechnungen-titel">
+        <div class="gruppe-kopf"><h2 id="g-rechnungen-titel">Steuer und Rechnungen</h2><span class="gedimmt klein">Steuernummer, Konto und Mahnstufen</span></div>
+        <div class="raster-einst">
+            <section class="karte" aria-labelledby="steuer-titel">
+                <h3 id="steuer-titel">Steuerliche Grundeinstellungen</h3>
+                <div>
+                    <div class="zeile"><span>Gewinnermittlung</span><b>Einnahmen-Ausgaben-Rechnung</b></div>
+                    <div class="zeile"><span>Umsatzsteuer</span><b>Kleinunternehmer (keine USt)</b></div>
+                    <div class="zeile"><span>Wirtschaftsjahr</span><b>Kalenderjahr</b></div>
+                    <div class="zeile"><label for="s-stnr">Steuernummer</label><input id="s-stnr" class="eingabe" style="max-width:200px" placeholder="[Steuernummer]" @bind="_f.Steuernummer" /></div>
+                    <div class="zeile"><label for="s-uid">UID-Nummer <span class="pruefen">[prüfen]</span></label><input id="s-uid" class="eingabe" style="max-width:200px" placeholder="[ATU…] falls vorhanden" @bind="_f.Uid" /></div>
+                    <div class="zeile"><label for="s-iban">Geschäftskonto (IBAN)</label><input id="s-iban" class="eingabe mono" style="max-width:260px" placeholder="[AT.. .... ....]" @bind="_f.Iban" /></div>
+                    <div class="zeile"><label for="s-bic">BIC</label><input id="s-bic" class="eingabe mono" style="max-width:200px" placeholder="[BIC] optional" @bind="_f.Bic" /></div>
+                </div>
+                <p class="gedimmt klein" style="margin:0">IBAN und BIC stehen in der Fußzeile der Rechnungen. Grenzen und Sätze kommen mit der Seite „Grenzwerte je Jahr“.</p>
+            </section>
+
+            <section class="karte" aria-labelledby="mahn-titel">
+                <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                    <h3 id="mahn-titel">Mahnwesen</h3>
+                    <span class="plakette neutral">@_stufen.Count @(_stufen.Count == 1 ? "Stufe" : "Stufen")</span>
+                </div>
+                @for (var i = 0; i < _stufen.Count; i++)
                 {
-                    <p class="gedimmt klein" style="margin:0">Zuerst wird gesichert (Datenbank, Belege, Schlüsselbund), dann das Programm getauscht. Die App ist dabei etwa eine Minute nicht erreichbar und lädt danach neu. Startet die neue Version nicht, kommt die vorherige automatisch zurück.@(_upd.NeuBereit ? "" : " Die bereitliegende Version ist schon installiert.")</p>
-                }
-                @if (_upd.Protokoll is { } prot)
-                {
+                    var st = _stufen[i];
+                    var nr = i + 1;
                     <details>
-                        <summary class="klein">Protokoll des letzten Updates</summary>
-                        <pre class="protokoll mono">@prot</pre>
+                        <summary class="klein"><b>@nr. @st.Name</b> <span class="gedimmt">· @(i == 0 ? $"{st.TageDanach} Tage nach Fälligkeit" : $"{st.TageDanach} Tage nach der vorigen") · neue Frist @st.FristTage Tage</span></summary>
+                        <div class="felder" style="margin-top:10px">
+                            <div class="feld"><label for="ms-name-@nr">Name</label><input id="ms-name-@nr" class="eingabe" @bind="st.Name" /></div>
+                            <div class="feld"><label for="ms-tage-@nr">@(i == 0 ? "Tage nach Fälligkeit" : "Tage nach der vorigen Mahnung")</label><input id="ms-tage-@nr" class="eingabe" inputmode="numeric" @bind="st.TageDanach" /></div>
+                            <div class="feld"><label for="ms-frist-@nr">Neue Frist (Tage)</label><input id="ms-frist-@nr" class="eingabe" inputmode="numeric" @bind="st.FristTage" /></div>
+                            <div class="feld breit"><label for="ms-betreff-@nr">Betreff</label><input id="ms-betreff-@nr" class="eingabe" @bind="st.Betreff" /></div>
+                            <div class="feld breit"><label for="ms-text-@nr">Text</label><textarea id="ms-text-@nr" class="eingabe" rows="8" @bind="st.Text"></textarea></div>
+                        </div>
+                        @if (_stufen.Count > 1) { <button class="link-knopf" type="button" @onclick="() => _stufen.Remove(st)">Stufe entfernen</button> }
                     </details>
                 }
-            }
-            <p class="gedimmt klein" style="margin:0">
-                Neue Version mit <span class="mono">tools/update-server.ps1</span> am PC bauen und hochladen, dann hier aktualisieren.
-                @if (!_upd.Eingerichtet)
+                <p class="gedimmt klein" style="margin:0">Platzhalter: @string.Join(", ", Buchhaltung.Engine.Rechnungen.Mahnwesen.Platzhalter.Select(x => $"{x.Name} = {x.Bedeutung}")). Eine Stufe wird frühestens nach Ablauf der Frist der vorigen vorgeschlagen. Geschickt wird nur auf Knopfdruck unter Rechnungen.</p>
+                <div class="knopfreihe">
+                    <button class="knopf" type="button" @onclick="MahnstufenSpeichern">Mahnwesen speichern</button>
+                    @if (_stufen.Count < 5) { <button class="knopf-rand" type="button" @onclick="StufeHinzufuegen">+ Stufe</button> }
+                    <button class="knopf-rand" type="button" @onclick="MahnstufenVorschlag">Vorschlag laden</button>
+                </div>
+                @if (_mahnText is not null) { <div class="okbox" role="status">@_mahnText</div> }
+            </section>
+        </div>
+    </section>
+
+    <section class="gruppe" id="g-verbindungen" aria-labelledby="g-verbindungen-titel">
+        <div class="gruppe-kopf"><h2 id="g-verbindungen-titel">E-Mail und Verbindungen</h2><span class="gedimmt klein">Mailserver, DoubleOut und Routendienst fürs Fahrtenbuch</span></div>
+        <div class="raster-einst">
+            <section class="karte voll" aria-labelledby="mail-titel">
+                <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                    <h3 id="mail-titel">E-Mail-Betrieb</h3>
+                    @if (!_mailWerte.Eingerichtet) { <span class="plakette neutral">nicht eingerichtet</span> }
+                    else if (_mailWerte.Umleiten is not null) { <span class="plakette info">Testbetrieb</span> }
+                    else if (_mailWerte.Bereit) { <span class="plakette ok">sendet an Kunden</span> }
+                    else { <span class="plakette warn">Versand gesperrt</span> }
+                </div>
+                <div class="mail-spalten">
+                    <div class="mail-spalte">
+                        <h4>Versand (SMTP)</h4>
+                        <div class="felder">
+                            <div class="feld"><label for="m-host">SMTP-Server (Versand)</label><input id="m-host" class="eingabe" placeholder="@(Env("Host") ?? "z. B. web17.wh20.easyname.systems")" @bind="_m.SmtpHost" /></div>
+                            <div class="feld schmal"><label for="m-port">Port</label><input id="m-port" class="eingabe" inputmode="numeric" placeholder="@(Env("Port") ?? "465")" @bind="_m.SmtpPort" /></div>
+                            <div class="feld"><label for="m-absender">Absender</label><input id="m-absender" class="eingabe" type="email" placeholder="@(Env("Absender") ?? "buchhaltung@double-out.at")" @bind="_m.Absender" /></div>
+                            <div class="feld"><label for="m-name">Absendername</label><input id="m-name" class="eingabe" placeholder="@(Env("AbsenderName") ?? (string.IsNullOrWhiteSpace(_f.Name) ? "z. B. Firmenname" : _f.Name))" @bind="_m.AbsenderName" /></div>
+                            <div class="feld breit"><label for="m-umleiten">Umleiten an (Testbetrieb)</label><input id="m-umleiten" class="eingabe" type="email" placeholder="@(Env("Umleiten") ?? "leer = an die Kunden")" @bind="_m.Umleiten" /></div>
+                        </div>
+                        <label class="schalter"><input type="checkbox" @bind="_m.Echt" /> An echte Empfänger senden (ohne Umleitung wird nur mit diesem Haken gesendet)</label>
+                        <p class="gedimmt klein" style="margin:0">Rechnungen gehen über dieses Postfach mit dem PDF im Anhang an die E-Mail des Kunden. Aus der Test-Datenbank geht nie etwas an Kunden, nur mit „Umleiten an“.</p>
+                    </div>
+                    <div class="mail-spalte">
+                        <h4>Zugang und Postfach (IMAP)</h4>
+                        <div class="felder">
+                            <div class="feld"><label for="m-benutzer">Benutzer (Postfach)</label><input id="m-benutzer" class="eingabe" autocomplete="off" placeholder="@(Env("Benutzer") ?? "buchhaltung@double-out.at")" @bind="_m.Benutzer" /></div>
+                            <div class="feld"><label for="m-passwort">Passwort</label><input id="m-passwort" class="eingabe" type="password" autocomplete="new-password" placeholder="@(_hatMailPasswort ? "gespeichert · leer lassen = unverändert" : Env("Passwort") is not null ? "aus der Umgebung" : "Passwort des Postfachs")" @bind="_mailPasswort" /></div>
+                        </div>
+                        <label class="schalter"><input type="checkbox" @bind="_m.Abruf" /> Postfach alle 5 Minuten abrufen (IMAP, nur lesen)</label>
+                        @if (_m.Abruf)
+                        {
+                            <div class="felder">
+                                <div class="feld"><label for="m-imap">IMAP-Server</label><input id="m-imap" class="eingabe" placeholder="@(Env("ImapHost") ?? "meist wie der SMTP-Server")" @bind="_m.ImapHost" /></div>
+                                <div class="feld schmal"><label for="m-imapport">Port</label><input id="m-imapport" class="eingabe" inputmode="numeric" placeholder="@(Env("ImapPort") ?? "993")" @bind="_m.ImapPort" /></div>
+                                <div class="feld breit"><label for="m-ordner">Ordner</label><input id="m-ordner" class="eingabe" placeholder="@(Env("ImapOrdner") ?? "leer = Posteingang")" @bind="_m.ImapOrdner" /></div>
+                            </div>
+                        }
+                        @if (_mailWerte.AbrufBereit)
+                        {
+                            <p class="gedimmt klein" style="margin:0">Postfach @_mailWerte.Benutzer · zuletzt abgerufen @(Postfach.ZuletztUtc is { } z ? Ortszeit.AusUtc(z).ToString("dd.MM. HH:mm") : "–")@(Postfach.LetzterFehler is { } pf ? $" · letzter Abruf fehlgeschlagen: {pf}" : "") · neue Belege unter <a href="ausgaben">Ausgaben</a></p>
+                        }
+                        <p class="gedimmt klein" style="margin:0">Das Postfach wird nur gelesen (nichts gelöscht oder verschoben). PDFs und Bilder aus neuen Mails erscheinen unter Ausgaben zum Buchen; gebucht wird erst auf Knopfdruck. Das Passwort wird verschlüsselt gespeichert.</p>
+                    </div>
+                </div>
+                <details>
+                    <summary class="klein">Vorlage für Rechnungsmails</summary>
+                    <div class="felder" style="margin-top:10px">
+                        <div class="feld breit"><label for="m-betreff">Betreff</label><input id="m-betreff" class="eingabe" @bind="_vorlageBetreff" /></div>
+                        <div class="feld breit"><label for="m-vorlage">Text</label><textarea id="m-vorlage" class="eingabe" rows="9" @bind="_vorlageText"></textarea></div>
+                    </div>
+                    <p class="gedimmt klein" style="margin:6px 0 0">Platzhalter: @string.Join(", ", Buchhaltung.Engine.Post.Rechnungsmail.Platzhalter.Select(x => $"{x.Name} = {x.Bedeutung}")). Die Zeile mit {Faellig} fällt bei Storno und Gutschrift weg. Vor dem Senden lässt sich der Text je Rechnung noch ändern.</p>
+                </details>
+                <div class="knopfreihe">
+                    <button class="knopf-rand" type="button" disabled="@(_mailTestet || Geaendert)" title="@(Geaendert ? "Erst speichern" : null)" @onclick="MailTesten">Test-Mail senden</button>
+                    @if (_mailWerte.AbrufBereit)
+                    {
+                        <button class="knopf-rand" type="button" disabled="@(_mailTestet || Geaendert)" @onclick="PostfachAbrufen">Postfach jetzt abrufen</button>
+                    }
+                </div>
+                @if (_mailText is not null) { <div class="@(_mailOk ? "okbox" : "fehlerbox")" role="status">@_mailText</div> }
+                @if (_mailWerte.Hinweis is { } mh && _mailWerte.Eingerichtet) { <p class="klein" style="margin:0;color:#ffcf4d">@mh</p> }
+                <p class="gedimmt klein" style="margin:0">Leere Felder nimmt die App aus der Umgebung (<span class="mono">Mail__Host</span> …).</p>
+            </section>
+
+            <section class="karte" aria-labelledby="do-titel">
+                <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                    <h3 id="do-titel">Verbindung zu DoubleOut</h3>
+                    @if (_do.Art == DoubleOutArt.Keine)
+                    {
+                        <span class="plakette neutral">keine Verbindung</span>
+                    }
+                    else if (_do.ZuletztErreichbar is { } erreichbar && _do.ZuletztGeprueftUtc is { } wann)
+                    {
+                        <span class="plakette @(erreichbar ? "ok" : "rot")">@(erreichbar ? "erreichbar" : "nicht erreichbar") · geprüft @Ortszeit.AusUtc(wann).ToString("dd.MM. HH:mm")</span>
+                    }
+                    else
+                    {
+                        <span class="plakette neutral">nicht geprüft</span>
+                    }
+                </div>
+                <div class="felder">
+                    <div class="feld breit">
+                        <label for="do-art">Wo läuft die Service-Instanz?</label>
+                        <select id="do-art" class="eingabe" value="@_doArt" @onchange="ArtGewaehlt">
+                            <option value="@DoubleOutArt.Https">Anderer Server, über HTTPS (z. B. https://service.double-out.at)</option>
+                            <option value="@DoubleOutArt.GleicherServer">Gleicher Server (@DoubleOutAnbindung.StandardLokal)</option>
+                            <option value="@DoubleOutArt.InternesNetz">Andere VM am eigenen Server, internes Netz (z. B. http://192.168.100.10:5100)</option>
+                            <option value="@DoubleOutArt.Keine">Keine Verbindung, nur CSV-Import von Hand</option>
+                        </select>
+                    </div>
+                    @if (_doArt != DoubleOutArt.Keine)
+                    {
+                        <div class="feld breit"><label for="do-adresse">Adresse</label><input id="do-adresse" class="eingabe" @bind="_doAdresse" /></div>
+                        <div class="feld"><label for="do-schluessel">Schlüssel</label><input id="do-schluessel" class="eingabe" type="password" autocomplete="new-password" placeholder="@(_hatSchluessel ? "gespeichert · leer lassen = unverändert" : "Schlüssel eingeben")" @bind="_doSchluessel" /></div>
+                        <div class="feld">
+                            <label for="do-takt">Abholen</label>
+                            <select id="do-takt" class="eingabe" @bind="_doTakt">
+                                <option value="@DoubleOutTakt.Stuendlich">stündlich</option>
+                                <option value="@DoubleOutTakt.Taeglich">täglich</option>
+                                <option value="@DoubleOutTakt.NurVonHand">nur von Hand</option>
+                            </select>
+                        </div>
+                    }
+                </div>
+                @if (_doArt != DoubleOutArt.Keine)
                 {
-                    <span>Einmal einrichten mit <span class="mono">tools/update-server.ps1 -Einrichten</span> (Anleitung Abschnitt 12).</span>
+                    <div class="knopfreihe">
+                        <button class="knopf-rand" type="button" disabled="@_testet" @onclick="Testen">Verbindung testen</button>
+                        <button class="knopf-rand" type="button" disabled="@(_abholen || Geaendert)" title="@(Geaendert ? "Erst speichern" : null)" @onclick="Abholen">@(_abholen ? "Holt ab …" : "Jetzt abholen")</button>
+                    </div>
+                    @if (_testText is not null)
+                    {
+                        <div class="@(_testOk ? "okbox" : "fehlerbox")" role="status">@_testText</div>
+                    }
+                    @if (_letzter is { } lauf)
+                    {
+                        <p class="gedimmt klein" style="margin:0">
+                            Zuletzt abgeholt @Ortszeit.AusUtc(lauf.ZeitUtc).ToString("dd.MM.yyyy HH:mm") (@lauf.Von):
+                            @if (lauf.StandUtc is null)
+                            {
+                                <span class="minus">fehlgeschlagen. @lauf.Meldungen</span>
+                            }
+                            else
+                            {
+                                <span>@lauf.Gelesen geprüft, @lauf.Neu neu, @lauf.ZahlungErgaenzt mit neuer Zahlung@(lauf.Meldungen is null ? "." : $". Hinweise: {lauf.Meldungen.Replace("\n", " · ")}")</span>
+                            }
+                        </p>
+                    }
                 }
-            </p>
-        </section>
-    </div>
+                <p class="gedimmt klein" style="margin:0">Anderer Server und andere VM: Die Buchhaltung holt nur ab (Pull) und schreibt nichts nach DoubleOut, am Router muss nichts geöffnet werden. Gleicher Server (127.0.0.1): Beide Apps tauschen sich in beide Richtungen aus, zum Beispiel meldet die Buchhaltung bezahlte Rechnungen an DoubleOut. Der Schlüssel wird verschlüsselt gespeichert, nicht im Klartext. Abgeholt werden Rechnungen, jede Zahlung einzeln und der Beleg mit Prüfsumme. Solange DoubleOut die Schnittstelle noch nicht hat, den CSV-Export von DoubleOut importieren.</p>
+            </section>
+
+            <section class="karte" aria-labelledby="fahrten-titel" id="fahrten">
+                <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                    <h3 id="fahrten-titel">Fahrtenbuch: Routendienst</h3>
+                    @if (_hatOrsSchluessel || Ors.UmgebungGesetzt) { <span class="plakette ok">eingerichtet</span> }
+                    else { <span class="plakette neutral">nicht eingerichtet</span> }
+                </div>
+                <div class="felder">
+                    <div class="feld"><label for="r-schluessel">HeiGIT-Schlüssel (OpenRouteService)</label><input id="r-schluessel" class="eingabe" type="password" autocomplete="new-password" placeholder="@(_hatOrsSchluessel ? "gespeichert · leer lassen = unverändert" : Ors.UmgebungGesetzt ? "aus der Umgebung" : "Schlüssel einfügen")" @bind="_orsSchluessel" /></div>
+                    <div class="feld">
+                        <label for="r-wahl">Route</label>
+                        <select id="r-wahl" class="eingabe" @bind="_routenwahl">
+                            <option value="@Buchhaltung.Engine.Fahrten.Routenwahl.Schnellste">schnellste (Vorgabe)</option>
+                            <option value="@Buchhaltung.Engine.Fahrten.Routenwahl.Kuerzeste">kürzeste</option>
+                        </select>
+                    </div>
+                </div>
+                <p class="gedimmt klein" style="margin:0">Welche Strecke fürs Kilometergeld zählt, mit der Steuerberatung klären <span class="pruefen">[prüfen]</span>. Maßgeblich ist der Kilometerstand, wenn du ihn einträgst; die Route dient dann als Vergleich. Die Kilometer bleiben vor dem Speichern änderbar.</p>
+                <div class="knopfreihe">
+                    <button class="knopf" type="button" @onclick="RoutendienstSpeichern">Routendienst speichern</button>
+                    <button class="knopf-rand" type="button" disabled="@(_routeTestet || !(_hatOrsSchluessel || Ors.UmgebungGesetzt) || !string.IsNullOrEmpty(_orsSchluessel))" title="@(!string.IsNullOrEmpty(_orsSchluessel) ? "Erst speichern" : null)" @onclick="RoutendienstPruefen">Verbindung prüfen</button>
+                    @if (_hatOrsSchluessel) { <button class="link-knopf" type="button" @onclick="OrsSchluesselEntfernen">Schlüssel entfernen</button> }
+                </div>
+                @if (_routeText is not null) { <div class="@(_routeOk ? "okbox" : "fehlerbox")" role="status">@_routeText</div> }
+                <p class="gedimmt klein" style="margin:0">Schlüssel aus deinem HeiGIT-Konto, derselbe wie bei DoubleOut (HeiGIT erlaubt nur ein Konto je Person); Buchhaltung und DoubleOut teilen sich damit das Tageskontingent. Er wird verschlüsselt gespeichert; leer nimmt die App <span class="mono">Routen__OrsSchluessel</span> aus der Umgebung. An HeiGIT gehen nur die Koordinaten von Abfahrt und Ankunft. Ohne Schlüssel merkt sich die App nur die Koordinaten, Anschriften und Kilometer trägst du selbst ein.</p>
+            </section>
+        </div>
+    </section>
+
+    <section class="gruppe" id="g-system" aria-labelledby="g-system-titel">
+        <div class="gruppe-kopf"><h2 id="g-system-titel">System</h2><span class="gedimmt klein">Anmeldung und Programm-Update</span></div>
+        <div class="raster-einst">
+            <section class="karte" aria-labelledby="sicher-titel">
+                <h3 id="sicher-titel">Anmeldung und Sicherheit</h3>
+                <div>
+                    <div class="zeile"><span>Passwort</span><a class="knopf-rand" href="konto">Passwort ändern</a></div>
+                    <div class="zeile"><span>Bestätigungscode (Authenticator-App)</span><span class="plakette ok">eingerichtet</span></div>
+                    <div class="zeile"><span>Wiederherstellungscodes</span><a class="knopf-rand" href="konto">Neu erzeugen</a></div>
+                    <div class="zeile"><span>Vertraute Geräte</span><span class="gedimmt"><a href="konto#geraete">verwalten</a></span></div>
+                </div>
+            </section>
+
+            <section class="karte" aria-labelledby="update-titel">
+                <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                    <h3 id="update-titel">Programm-Update</h3>
+                    @if (!_upd.Eingerichtet)
+                    {
+                        <span class="plakette neutral">nicht eingerichtet</span>
+                    }
+                    else if (_upd.Unterwegs)
+                    {
+                        <span class="plakette info">Update läuft</span>
+                    }
+                    else if (_upd.NeuBereit)
+                    {
+                        <span class="plakette warn">neue Version bereit</span>
+                    }
+                    else
+                    {
+                        <span class="plakette ok">aktuell</span>
+                    }
+                </div>
+                <div>
+                    <div class="zeile"><span>Installiert</span><b class="mono">@ProgrammUpdate.Kurz(_upd.Installiert)</b></div>
+                    <div class="zeile">
+                        <span>Bereit am Server</span>
+                        @if (_upd.Bereit is { } b)
+                        {
+                            <span><b class="mono">@ProgrammUpdate.Kurz(b.Version)</b> <span class="gedimmt klein">hochgeladen @Ortszeit.AusUtc(b.DatumUtc).ToString("dd.MM.yyyy HH:mm")</span></span>
+                        }
+                        else
+                        {
+                            <span class="gedimmt">keine</span>
+                        }
+                    </div>
+                    @if (_upd.Letzter is { } l)
+                    {
+                        <div class="zeile">
+                            <span>Letztes Update</span>
+                            <span class="@(l.Fehler ? "minus" : "")">
+                                @(l.BeginnUtc is { } bu ? Ortszeit.AusUtc(bu).ToString("dd.MM.yyyy HH:mm") + ": " : "")@l.Meldung
+                            </span>
+                        </div>
+                    }
+                </div>
+                @if (_upd.Eingerichtet)
+                {
+                    <div class="knopfreihe">
+                        @if (_bestaetigen)
+                        {
+                            <button class="knopf" type="button" @onclick="UpdateStarten">Ja, jetzt aktualisieren</button>
+                            <button class="knopf-rand" type="button" @onclick="() => _bestaetigen = false">Abbrechen</button>
+                        }
+                        else
+                        {
+                            <button class="knopf-rand" type="button" disabled="@(_upd.Bereit is null || _upd.Unterwegs)" @onclick="() => _bestaetigen = true">Update durchführen</button>
+                        }
+                        <button class="knopf-rand" type="button" @onclick="UpdateNeuLesen">Neu lesen</button>
+                    </div>
+                    @if (_bestaetigen)
+                    {
+                        <p class="gedimmt klein" style="margin:0">Zuerst wird gesichert (Datenbank, Belege, Schlüsselbund), dann das Programm getauscht. Die App ist dabei etwa eine Minute nicht erreichbar und lädt danach neu. Startet die neue Version nicht, kommt die vorherige automatisch zurück.@(_upd.NeuBereit ? "" : " Die bereitliegende Version ist schon installiert.")</p>
+                    }
+                    @if (_upd.Protokoll is { } prot)
+                    {
+                        <details>
+                            <summary class="klein">Protokoll des letzten Updates</summary>
+                            <pre class="protokoll mono">@prot</pre>
+                        </details>
+                    }
+                }
+                <p class="gedimmt klein" style="margin:0">
+                    Neue Version mit <span class="mono">tools/update-server.ps1</span> am PC bauen und hochladen, dann hier aktualisieren.
+                    @if (!_upd.Eingerichtet)
+                    {
+                        <span>Einmal einrichten mit <span class="mono">tools/update-server.ps1 -Einrichten</span> (Anleitung Abschnitt 12).</span>
+                    }
+                </p>
+            </section>
+        </div>
+    </section>
 
     <div class="speicherleiste">
         @if (Geaendert)
