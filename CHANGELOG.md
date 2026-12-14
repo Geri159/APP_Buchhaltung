@@ -18,6 +18,12 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Einstellungen, Karten „Firmenlogo“ und „App-Symbol“: Der Knopf „Datei wählen“ öffnete keinen Dateidialog (die Knopfreihe lag
   über dem unsichtbaren Datei-Feld). Klicks darauf gehen jetzt zum Datei-Feld durch, „Entfernen“ funktioniert weiter.
 ### Neu
+- Jahrespaket für die Steuerberatung (Auswertungen): eigene Karte mit Prüfung vor dem Erstellen (Bank zugeordnet, Ausgaben
+  mit Beleg, Grenzwerte bestätigt, Kilometergeld gebucht, Rechnungsentwürfe, E1a-Zuordnung, Jahr abgeschlossen) und einem Knopf.
+  Das ZIP enthält zusätzlich Liesmich.txt (Ergebnis, E1a-Kennzahlen, offene Forderungen, was noch offen ist), E1a.csv,
+  E-A-Rechnung.csv, Journal.csv (jede Einnahme, Ausgabe und AfA nach Datum), Fahrtenbuch.csv und „Offene Rechnungen 31.12.csv“
+  (eigene und DoubleOut-Rechnungen, die am Jahresende offen waren, mit späterem Zahlungsdatum). Offene Punkte hindern das
+  Erstellen nicht.
 - Fahrtenbuch mit Kilometergeld (neuer Menüpunkt „Fahrtenbuch“): Fahrten mit Datum, Von, Nach, Zweck und Kilometern erfassen,
   „hin und zurück“ zählt doppelt, optional einem Kunden zugeordnet (Kilometer je Kunde im Jahr). Je abgelaufenem Monat schlägt die
   App das Kilometergeld vor und bucht es erst auf Bestätigung als Ausgabe „Fahrt“ (privat bezahlt, zum Monatsletzten, nie ein
