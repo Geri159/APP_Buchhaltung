@@ -1,0 +1,186 @@
+@page "/steuer"
+@inherits Seite
+@inject NavigationManager Navigation
+@using Buchhaltung.Engine.Steuer
+@using Buchhaltung.Engine.Ampel
+@using Buchhaltung.Engine.Grenzwerte
+
+<PageTitle>Steuer-Vorschau @_jahr · Buchhaltung</PageTitle>
+
+<div class="titelzeile">
+    <div>
+        <h1>Steuer-Vorschau @_jahr</h1>
+        <p class="unter">@(_l is { Laufend: true } ? $"Hochrechnung bis 31.12., Stand {_l.Stichtag:dd.MM.yyyy}" : $"Jahr {_jahr}") · Schätzung, keine Steuerberatung <span class="pruefen">[prüfen]</span></p>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px">
+        <select class="jahr" aria-label="Jahr" value="@_jahr" @onchange="JahrGewaehlt">
+            @foreach (var j in Jahre) { <option value="@j">@j</option> }
+        </select>
+    </div>
+</div>
+
+@if (Fehler is not null) { <div class="fehlerbox" role="alert">@Fehler</div> }
+@if (_ok is not null) { <div class="okbox" role="status">@_ok</div> }
+
+@if (_l is { } l)
+{
+    var v = l.Vorschau;
+    <div class="raster4">
+        <div class="karte"><div class="gedimmt klein">Gewinn @(l.Laufend ? "hochgerechnet" : l.Jahr.ToString())</div><div class="zahl gross-zahl">@Eingabe.Betrag(l.Gewinn)</div><div class="gedimmt klein">@(l.Laufend ? $"bisher {Eingabe.Betrag(l.GewinnBisher)}" : "Einnahmen − Ausgaben − AfA")</div></div>
+        <div class="karte"><div class="gedimmt klein">SVS-Nachzahlung</div><div class="zahl gross-zahl @(v.Svs.Nachzahlung > 0 ? "minus" : "")">@Eingabe.Betrag(v.Svs.Nachzahlung)</div><div class="gedimmt klein">@(v.Svs.Pflicht ? "über der Versicherungsgrenze" : "unter der Versicherungsgrenze")</div></div>
+        <div class="karte"><div class="gedimmt klein">Einkommensteuer @(v.Est.Lohn > 0 ? "zusätzlich" : "")</div><div class="zahl gross-zahl @(v.Est.Nachzahlung > 0 ? "minus" : "")">@Eingabe.Betrag(v.Est.Nachzahlung)</div><div class="gedimmt klein">Grenzsteuersatz @Eingabe.Menge(v.Est.Grenzsteuersatz) %</div></div>
+        <div class="karte"><div class="gedimmt klein">@(v.RuecklageJeMonat is null ? "Rücklage gesamt" : "Zurücklegen je Monat")</div><div class="zahl gross-zahl">@Eingabe.Betrag(v.RuecklageJeMonat ?? v.Ruecklage)</div><div class="gedimmt klein">@(v.RuecklageJeMonat is null ? "SVS und ESt bis zum Bescheid" : $"für {Eingabe.Betrag(v.Ruecklage)} bis Jahresende")</div></div>
+    </div>
+
+    @if (l.UeberschreitungMelden)
+    {
+        <div class="hinweis warn">Die Hochrechnung liegt über der SVS-Versicherungsgrenze (@Eingabe.Betrag(l.Saetze.SvsVersicherungsgrenze) €). Mit einer Überschreitungserklärung an die SVS vermeidest du den Zuschlag von @Eingabe.Menge(l.Saetze.SvsZuschlagProzent) % auf die Nachzahlung (hier etwa @Eingabe.Betrag(v.Svs.Zuschlag) €) <span class="pruefen">[prüfen]</span>. Abgegeben? Unten den Haken setzen.</div>
+    }
+    @if (l.Kleinunternehmer.Stand.Farbe != Ampelfarbe.Gruen)
+    {
+        <div class="hinweis @(l.Kleinunternehmer.Stand.Farbe == Ampelfarbe.Rot ? "fehlerbox" : "warn")">Kleinunternehmergrenze: hochgerechnet @Eingabe.Betrag(l.Kleinunternehmer.Stand.Wert) € von @Eingabe.Betrag(l.Kleinunternehmer.Stand.Grenze) € (@Eingabe.Menge(l.Kleinunternehmer.Stand.Prozent) %). @(l.Kleinunternehmer.Stand.Wert > l.Kleinunternehmer.Toleranz ? $"Über {Eingabe.Betrag(l.Kleinunternehmer.Toleranz)} € endet die Befreiung sofort, ab da mit Umsatzsteuer abrechnen." : "Rechtzeitig mit der Steuerberatung klären, was beim Überschreiten passiert.") <span class="pruefen">[prüfen]</span></div>
+    }
+    @if (l.Unbestaetigt.Count > 0)
+    {
+        <p class="gedimmt klein" style="margin:0">@l.Unbestaetigt.Count Sätze und Grenzen für @l.Jahr sind noch Vorschläge <span class="pruefen">[prüfen]</span> · <a href="grenzwerte?jahr=@l.Jahr">Grenzwerte je Jahr</a></p>
+    }
+
+    <div class="raster2">
+        <section class="karte" aria-labelledby="svs-titel">
+            <h2 id="svs-titel">SVS (GSVG)</h2>
+            <div class="rechnung">
+                <span class="gedimmt">Gewinn @(l.Laufend ? "hochgerechnet" : "")</span><span class="zahl">@Eingabe.Betrag(l.Gewinn)</span>
+                <span class="gedimmt">+ SVS-Beiträge im Jahr bezahlt</span><span class="zahl">@Eingabe.Betrag(v.Svs.Bezahlt)</span>
+                <span class="summe">Beitragsgrundlage</span><span class="zahl summe">@Eingabe.Betrag(v.Svs.Beitragsgrundlage)</span>
+                @if (v.Svs.Pflicht)
+                {
+                    <span class="gedimmt">Krankenversicherung @Eingabe.Menge(l.Saetze.SvsSatzKv) %</span><span class="zahl">@Eingabe.Betrag(v.Svs.Kv)</span>
+                    <span class="gedimmt">Pensionsversicherung @Eingabe.Menge(l.Saetze.SvsSatzPv) %</span><span class="zahl">@Eingabe.Betrag(v.Svs.Pv)</span>
+                    <span class="gedimmt">Selbständigenvorsorge @Eingabe.Menge(l.Saetze.SvsSatzVorsorge) %</span><span class="zahl">@Eingabe.Betrag(v.Svs.Vorsorge)</span>
+                }
+                else
+                {
+                    <span class="gedimmt">Kranken-, Pensionsversicherung, Vorsorge</span><span class="zahl gedimmt">unter @Eingabe.Betrag(l.Saetze.SvsVersicherungsgrenze)</span>
+                }
+                <span class="gedimmt">Unfallversicherung @v.Svs.UnfallMonate × @Eingabe.Betrag(l.Saetze.SvsUnfallMonat)</span><span class="zahl">@Eingabe.Betrag(v.Svs.Unfall)</span>
+                <span class="summe">Beiträge @l.Jahr</span><span class="zahl summe">@Eingabe.Betrag(v.Svs.Summe)</span>
+                <span class="gedimmt">− schon bezahlt</span><span class="zahl">@Eingabe.Betrag(v.Svs.Bezahlt)</span>
+                <span class="summe">voraussichtliche Nachzahlung</span><span class="zahl summe @(v.Svs.Nachzahlung > 0 ? "minus" : "")">@Eingabe.Betrag(v.Svs.Nachzahlung)</span>
+                @if (v.Svs.Zuschlag > 0)
+                {
+                    <span class="gedimmt">+ Zuschlag ohne Überschreitungserklärung</span><span class="zahl minus">@Eingabe.Betrag(v.Svs.Zuschlag)</span>
+                }
+            </div>
+            <p class="gedimmt klein" style="margin:0">Bezahlt = Ausgaben der Kategorie „SVS“ im Jahr. Die Nachzahlung schreibt die SVS erst nach dem Steuerbescheid vor. Mehrfachversicherung mit der Anstellung (gemeinsame Höchstbeitragsgrundlage) ist nicht gerechnet <span class="pruefen">[prüfen]</span>.</p>
+        </section>
+
+        <section class="karte" aria-labelledby="est-titel">
+            <h2 id="est-titel">Einkommensteuer</h2>
+            <div class="felder">
+                <div class="feld"><label for="st-lohn">Einkünfte aus der Anstellung (KZ 245)</label><input id="st-lohn" class="eingabe zahl" inputmode="decimal" placeholder="0,00" @bind="_lohn" /></div>
+                <div class="feld"><label for="st-vz">ESt-Vorauszahlungen @l.Jahr</label><input id="st-vz" class="eingabe zahl" inputmode="decimal" placeholder="0,00" @bind="_vz" /></div>
+            </div>
+            <label class="schalter"><input type="checkbox" @bind="_svsAbziehen" /> Voraussichtliche SVS-Nachzahlung schon als Ausgabe ansetzen <span class="pruefen">[prüfen]</span></label>
+            <label class="schalter"><input type="checkbox" @bind="_erklaerung" /> Überschreitungserklärung an die SVS abgegeben</label>
+            <div class="knopfreihe"><button class="knopf-rand knopf-klein" type="button" @onclick="Speichern">Angaben speichern und neu rechnen</button></div>
+            <div class="rechnung">
+                <span class="gedimmt">Gewinn @(l.Laufend ? "hochgerechnet" : "")</span><span class="zahl">@Eingabe.Betrag(v.Est.Gewinn)</span>
+                @if (v.Est.SvsAbzug > 0) { <span class="gedimmt">− SVS-Nachzahlung</span><span class="zahl">@Eingabe.Betrag(v.Est.SvsAbzug)</span> }
+                <span class="gedimmt">− Gewinnfreibetrag @Eingabe.Menge(l.Saetze.GewinnfreibetragSatz) %</span><span class="zahl">@Eingabe.Betrag(v.Est.Gewinnfreibetrag)</span>
+                <span class="summe">steuerpflichtiger Gewinn</span><span class="zahl summe">@Eingabe.Betrag(v.Est.SteuerpflichtigerGewinn)</span>
+                @if (v.Est.Veranlagungsfreibetrag > 0) { <span class="gedimmt">− Veranlagungsfreibetrag</span><span class="zahl">@Eingabe.Betrag(v.Est.Veranlagungsfreibetrag)</span> }
+                @if (v.Est.Lohn > 0)
+                {
+                    <span class="gedimmt">ESt auf Lohn + Gewinn (@Eingabe.Betrag(v.Est.Lohn + v.Est.SteuerpflichtigerGewinn - v.Est.Veranlagungsfreibetrag))</span><span class="zahl">@Eingabe.Betrag(v.Est.EstGesamt)</span>
+                    <span class="gedimmt">− ESt auf den Lohn allein (@Eingabe.Betrag(v.Est.Lohn))</span><span class="zahl">@Eingabe.Betrag(v.Est.EstLohn)</span>
+                    <span class="summe">zusätzlich durch den Betrieb</span><span class="zahl summe">@Eingabe.Betrag(v.Est.Zusatz)</span>
+                }
+                else
+                {
+                    <span class="summe">Einkommensteuer nach Tarif</span><span class="zahl summe">@Eingabe.Betrag(v.Est.Zusatz)</span>
+                }
+                <span class="gedimmt">− Vorauszahlungen</span><span class="zahl">@Eingabe.Betrag(v.Est.Vorauszahlungen)</span>
+                <span class="summe">voraussichtliche @(v.Est.Nachzahlung < 0 ? "Gutschrift" : "Nachzahlung")</span><span class="zahl summe @(v.Est.Nachzahlung > 0 ? "minus" : "plus")">@Eingabe.Betrag(Math.Abs(v.Est.Nachzahlung))</span>
+            </div>
+            <details class="klein">
+                <summary class="gedimmt">Tarif @l.Jahr</summary>
+                <div class="rechnung" style="margin-top:8px">
+                    @{ var unten = 0m; }
+                    @foreach (var s in l.Saetze.Tarif)
+                    {
+                        <span>@(s.Bis is { } b ? $"{Eingabe.Betrag(unten)} bis {Eingabe.Betrag(b)}" : $"über {Eingabe.Betrag(unten)}")</span><span class="zahl">@Eingabe.Menge(s.Satz) %</span>
+                        unten = s.Bis ?? unten;
+                    }
+                </div>
+            </details>
+            <p class="gedimmt klein" style="margin:0">Tarif und Freibeträge aus „<a href="grenzwerte?jahr=@l.Jahr">Grenzwerte je Jahr</a>“. Die Absetzbeträge der Anstellung bleiben gleich und fallen heraus; nur der Grundfreibetrag des Gewinnfreibetrags ist gerechnet. Der Veranlagungsfreibetrag gilt nur neben einer Anstellung <span class="pruefen">[prüfen]</span>.</p>
+        </section>
+    </div>
+
+    <section class="karte" aria-labelledby="ku-titel" style="display:flex;flex-direction:column;gap:10px">
+        <h2 id="ku-titel">Kleinunternehmergrenze</h2>
+        @{ var ku = l.Kleinunternehmer; var anteil = Math.Min(100m, ku.Stand.Prozent); }
+        <div class="balken" aria-hidden="true"><span class="balken-ist" style="width:@(((int)anteil).ToString())%;background:@(ku.Stand.Farbe switch { Ampelfarbe.Rot => "#ff4d63", Ampelfarbe.Gelb => "#ffc107", _ => "#3ecf8e" })"></span><span class="balken-marke" style="left:@(((int)Math.Min(100m, l.GelbAb)).ToString())%"></span><span class="balken-marke" style="left:@(((int)Math.Min(100m, l.RotAb)).ToString())%"></span></div>
+        <p class="klein" style="margin:0">Umsatz @(l.Laufend ? "hochgerechnet" : "") @Eingabe.Betrag(ku.Stand.Wert) € von @Eingabe.Betrag(ku.Stand.Grenze) € · @(ku.Stand.Abstand >= 0 ? $"noch {Eingabe.Betrag(ku.Stand.Abstand)} € Luft" : $"{Eingabe.Betrag(-ku.Stand.Abstand)} € darüber"). Warnung ab @Eingabe.Menge(l.GelbAb) % (gelb) und @Eingabe.Menge(l.RotAb) % (rot). Über @Eingabe.Betrag(ku.Toleranz) € endet die Befreiung sofort <span class="pruefen">[prüfen]</span>.</p>
+    </section>
+}
+else if (Fehler is null)
+{
+    <p class="gedimmt">Vorschau wird berechnet.</p>
+}
+
+@code {
+    private int _jahr;
+    private Steuerlage? _l;
+    private string? _lohn, _vz, _ok;
+    private bool _svsAbziehen, _erklaerung;
+
+    [SupplyParameterFromQuery(Name = "jahr")] public int? JahrAusAdresse { get; set; }
+
+    private IEnumerable<int> Jahre
+    {
+        get
+        {
+            var heute = Ortszeit.Heute(Zeit).Year;
+            return Enumerable.Range(heute - 4, 6).Reverse();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _jahr = JahrAusAdresse ?? Ortszeit.Heute(Zeit).Year;
+        await Laden();
+    }
+
+    private async Task Laden()
+    {
+        Steuerlage? l = null;
+        if (!await Versuchen(async () => l = await Mit<SteuerDienst, Steuerlage>(d => d.JahrAsync(_jahr, Benutzer)))) { _l = null; return; }
+        _l = l;
+        _lohn = l!.Eingaben.Lohn == 0 ? null : Eingabe.Betrag(l.Eingaben.Lohn);
+        _vz = l.Eingaben.EstVorauszahlungen == 0 ? null : Eingabe.Betrag(l.Eingaben.EstVorauszahlungen);
+        _svsAbziehen = l.Eingaben.SvsNachzahlungAbziehen;
+        _erklaerung = l.Eingaben.Ueberschreitungserklaerung;
+    }
+
+    private async Task JahrGewaehlt(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out var j)) return;
+        _jahr = j;
+        _ok = null;
+        Navigation.NavigateTo($"steuer?jahr={j}", replace: true);
+        await Laden();
+    }
+
+    private async Task Speichern()
+    {
+        _ok = null;
+        var lohn = string.IsNullOrWhiteSpace(_lohn) ? 0m : Eingabe.Zahl(_lohn);
+        var vz = string.IsNullOrWhiteSpace(_vz) ? 0m : Eingabe.Zahl(_vz);
+        if (lohn is null || vz is null) { Fehler = "Lohn und Vorauszahlungen bitte als Zahl, z. B. 34.000,00."; return; }
+        var e = new Steuereingaben(lohn.Value, vz.Value, _svsAbziehen, _erklaerung);
+        if (!await Versuchen(() => Mit<SteuerDienst>(d => d.EingabenSetzenAsync(_jahr, e, Benutzer)))) return;
+        await Laden();
+        _ok = "Angaben gespeichert.";
+    }
+}

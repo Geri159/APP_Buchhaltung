@@ -306,3 +306,4 @@ table.stapel,.stapel tbody,.stapel tfoot{display:block}
 .stapel tr.gewaehlt td{background:none}
 }
 @media (max-width:760px){.stapel .stand{align-items:flex-end}.stapel td.zahl{text-align:left}.stapel td.s-betrag{text-align:right}}
+.gross-zahl{font-size:24px;font-weight:800;margin-top:6px;text-align:left}

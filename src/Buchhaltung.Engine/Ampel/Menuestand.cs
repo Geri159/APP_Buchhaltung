@@ -107,6 +107,19 @@ public static class Menuestand
         return new(punkt, new Menuebalken(anteil, farbe, text));
     }
 
+    /// <summary>
+    /// Steuer-Vorschau: Balken-Text mit der Rücklage je Monat (bzw. gesamt), gelber Kreis „!“, wenn die SVS-Überschreitungserklärung fällig
+    /// ist, roter bei einem Fehler in den Sätzen.
+    /// </summary>
+    public static Menuekachel Steuer(decimal ruecklage, decimal? jeMonat, bool ueberschreitungMelden, string? fehler = null)
+    {
+        if (fehler is not null) return new(new Menuepunkt(null, Ampelfarbe.Rot, fehler));
+        var punkt = ueberschreitungMelden ? new Menuepunkt(null, Ampelfarbe.Gelb, "SVS: Überschreitungserklärung abgeben") : null;
+        if (ruecklage <= 0) return new(punkt, new Menuebalken(1m, Ampelfarbe.Gruen, "keine Nachzahlung erwartet"));
+        return new(punkt, new Menuebalken(1m, ueberschreitungMelden ? Ampelfarbe.Gelb : Ampelfarbe.Gruen,
+            jeMonat is { } m ? $"{Betrag(m)} je Monat zurücklegen" : $"{Betrag(ruecklage)} Nachzahlung"));
+    }
+
     public static Menuekachel Grenzwerte(int unbestaetigt) =>
         new(unbestaetigt > 0 ? new Menuepunkt(unbestaetigt, Ampelfarbe.Gelb, $"{unbestaetigt} nicht bestätigt") : null);
 
