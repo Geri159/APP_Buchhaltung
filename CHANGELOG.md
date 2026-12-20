@@ -26,6 +26,11 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Einstellungen, Karten „Firmenlogo“ und „App-Symbol“: Der Knopf „Datei wählen“ öffnete keinen Dateidialog (die Knopfreihe lag
   über dem unsichtbaren Datei-Feld). Klicks darauf gehen jetzt zum Datei-Feld durch, „Entfernen“ funktioniert weiter.
 ### Neu
+- Kleinunternehmergrenze: Die Ampel kennt jetzt die Toleranz (Grenzwert „KleinunternehmerToleranz“). Über der Grenze, aber
+  höchstens bis zur Toleranz: Befreiung gilt bis 31.12., ab dem Folgejahr mit Umsatzsteuer; über der Toleranz endet sie sofort
+  [prüfen]. Die Übersicht zeigt ab Gelb einen Hinweis, was das bedeutet. Beim Bearbeiten einer Rechnung warnt ein Hinweis, wenn
+  sie den hochgerechneten Umsatz des Jahres auf Gelb, Rot oder über die Grenze bringt. Wechselt die Ampel des laufenden Jahres
+  auf eine ernstere Stufe, kommt eine Mail an die Adresse der Fristen-Erinnerung (je Stufe einmal, stündlich geprüft).
 - Auswertungen: „Umsatz je Kunde“ für das gewählte Jahr. Je Kunde gestellte Rechnungen (eigene und DoubleOut, nach
   Rechnungsdatum, Stornos heben sich auf), im Jahr bezahlt (Zufluss), heute offen, Stunden (davon pauschal und noch offen),
   effektiver Stundensatz (gestellt je verrechneter oder pauschaler Stunde, gelb, wenn er unter dem hinterlegten Satz liegt)
