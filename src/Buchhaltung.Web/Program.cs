@@ -49,6 +49,7 @@ if (!string.IsNullOrWhiteSpace(verbindung))
     builder.Services.AddScoped<LaufendeFahrtDienst>();
     builder.Services.AddScoped<FristenDienst>();
     builder.Services.AddScoped<MenueDienst>();
+    builder.Services.AddScoped<WarnDienst>();
     Anmeldung.Einrichten(builder.Services);
     builder.Services.AddScoped<Darstellung>();
     builder.Services.AddScoped<DoubleOutAbgleichDienst>();

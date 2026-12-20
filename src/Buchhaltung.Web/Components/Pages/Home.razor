@@ -1,6 +1,7 @@
 @page "/"
 @inherits Seite
 @inject NavigationManager Navigation
+@using Buchhaltung.Engine.Ampel
 
 <PageTitle>Übersicht @_jahr · Buchhaltung</PageTitle>
 
@@ -62,7 +63,12 @@
             @Zahl(u.Kleinunternehmer)
             @Balken(u.Kleinunternehmer, "Umsatz bisher", u.Laufend ? $"offene Rechnungen {Eingabe.Betrag(u.Kleinunternehmer.Hochrechnung.OffeneEinnahmen)}" : null)
             @Luft(u.Kleinunternehmer, "bis zur Grenze")
-            <p class="gedimmt klein" style="margin:0">Toleranz bei Überschreiten bis @Eingabe.Betrag(u.Kleinunternehmer.Toleranz) € <span class="pruefen">[prüfen]</span>. Die Ampel wird gelb ab @u.GelbAb.ToString("0.#") % und rot ab @u.RotAb.ToString("0.#") % (<a href="grenzwerte?jahr=@u.Jahr">einstellbar</a>).</p>
+            @{ var kuStufe = Kleinunternehmer.Stufe(u.Kleinunternehmer.Stand, u.Kleinunternehmer.Toleranz, u.GelbAb, u.RotAb); }
+            @if (kuStufe >= KuStufe.Gelb)
+            {
+                <div class="hinweis @(kuStufe >= KuStufe.Rot ? "fehlerbox" : "warn")" style="margin:0">@Kleinunternehmer.Bedeutung(kuStufe, u.Jahr, u.Kleinunternehmer.Stand.Grenze, u.Kleinunternehmer.Toleranz) <span class="pruefen">[prüfen]</span></div>
+            }
+            <p class="gedimmt klein" style="margin:0">Toleranz bei Überschreiten bis @Eingabe.Betrag(u.Kleinunternehmer.Toleranz) € <span class="pruefen">[prüfen]</span>. Die Ampel wird gelb ab @u.GelbAb.ToString("0.#") % und rot ab @u.RotAb.ToString("0.#") % (<a href="grenzwerte?jahr=@u.Jahr">einstellbar</a>). @(u.Laufend ? (_warnAn is null ? "Für eine Mail-Warnung beim Wechsel auf Gelb oder Rot die Adresse unter " : $"Wechselt die Ampel auf Gelb, Rot oder über die Grenze, kommt eine Mail an {_warnAn} (Adresse unter ") : "")@if (u.Laufend) { <a href="fristen">Fristen</a>@(_warnAn is null ? " eintragen." : ").") }</p>
         </section>
     </div>
 
@@ -195,7 +201,7 @@ else if (Fehler is null)
     private int _jahr;
     private Uebersicht? _u;
     private Steuerlage? _s;
-    private string? _zurueck, _rlOk;
+    private string? _zurueck, _rlOk, _warnAn;
 
     private DateOnly Heute => Ortszeit.Heute(Zeit);
     private IEnumerable<int> Jahre => Enumerable.Range(Math.Min(_jahr, Heute.Year - 2), Math.Max(Heute.Year, _jahr) - Math.Min(_jahr, Heute.Year - 2) + 1).Reverse();
@@ -207,6 +213,7 @@ else if (Fehler is null)
         _rlOk = null;
         await Versuchen(async () => _u = await Mit<UebersichtDienst, Uebersicht>(d => d.JahrAsync(jahr, Benutzer)));
         await RuecklageLaden();
+        _warnAn = await Mit<WarnDienst, string?>(d => d.AdresseAsync());
     }
 
     /// <summary>Steuer-Rücklage aus der schon berechneten Übersicht. Ein Fehler in den Sätzen blendet nur die Karte aus.</summary>

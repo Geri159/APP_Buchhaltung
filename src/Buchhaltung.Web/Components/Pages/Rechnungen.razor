@@ -172,6 +172,15 @@
                 {
                     <div class="hinweis warn">@zuWenig Ausstellen geht trotzdem: Der Bestand wird dann negativ und der Artikel steht auf „nachbestellen“.</div>
                 }
+                @if (KuPruefung() is { } ku)
+                {
+                    <div class="hinweis @(ku.StufeNachher >= Buchhaltung.Engine.Ampel.KuStufe.Rot ? "fehlerbox" : "warn") ku-hinweis" role="status">
+                        <b>Kleinunternehmergrenze @_kuBasis!.Jahr:</b> Mit dieser Rechnung @(ku.Verschlechtert ? "steigt" : "liegt") dein Umsatz hochgerechnet @(ku.Verschlechtert ? "von " + Eingabe.Betrag(ku.Vorher) + " € auf" : "bei") @Eingabe.Betrag(ku.Nachher) € (Grenze @Eingabe.Betrag(ku.Grenze) €, Toleranz bis @Eingabe.Betrag(ku.Toleranz) €).
+                        @Buchhaltung.Engine.Ampel.Kleinunternehmer.Bedeutung(ku.StufeNachher, _kuBasis.Jahr, ku.Grenze, ku.Toleranz)
+                        @if (ku.StufeNachher == Buchhaltung.Engine.Ampel.KuStufe.UeberToleranz) { <span>Diese Rechnung bitte vor dem Ausstellen mit der Steuerberatung klären.</span> }
+                        <span class="pruefen">[prüfen]</span>
+                    </div>
+                }
                 <div class="feld"><label for="re-text">Text unter der Rechnung</label><input id="re-text" class="eingabe" @bind="_schlusstext" @bind:event="oninput" /></div>
             </fieldset>
             <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-top:1px solid rgba(255,255,255,.08);padding-top:16px">
@@ -365,6 +374,21 @@
         _kunden = await Mit<KundenDienst, List<Kunde>>(d => d.ListeAsync());
         _artikel = await Mit<LagerDienst, List<Artikelzeile>>(d => d.AuswahlAsync());
         _mahnliste = await Mit<MahnDienst, List<Mahnzeile>>(d => d.UeberfaelligAsync());
+        // Grundlage für den Hinweis zur Kleinunternehmergrenze; fehlt sie, gibt es eben keinen Hinweis.
+        try { _kuBasis = await Mit<WarnDienst, Buchhaltung.Engine.Ampel.KuBasis>(d => d.KuBasisAsync(Ortszeit.Heute(Zeit).Year, Benutzer)); }
+        catch (InvalidOperationException) { _kuBasis = null; }
+    }
+
+    private Buchhaltung.Engine.Ampel.KuBasis? _kuBasis;
+
+    /// <summary>Hinweis, wenn der Entwurf die Kleinunternehmer-Ampel mindestens auf Gelb bringt (nur Rechnungen im laufenden Jahr).</summary>
+    private Buchhaltung.Engine.Ampel.KuRechnungspruefung? KuPruefung()
+    {
+        if (Gesperrt || _art != Rechnungsart.Rechnung || _kuBasis is not { } b) return null;
+        var inhalt = Inhalt();
+        if (inhalt.Rechnungsdatum.Year != b.Jahr || inhalt.Summe <= 0) return null;
+        var p = Buchhaltung.Engine.Ampel.Kleinunternehmer.Pruefen(b, inhalt.Summe);
+        return p.Hinweis ? p : null;
     }
 
     private IEnumerable<Rechnungszeile> Gefiltert(string f) => f switch
