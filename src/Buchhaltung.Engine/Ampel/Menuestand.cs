@@ -109,15 +109,19 @@ public static class Menuestand
 
     /// <summary>
     /// Steuer-Vorschau: Balken-Text mit der Rücklage je Monat (bzw. gesamt), gelber Kreis „!“, wenn die SVS-Überschreitungserklärung fällig
-    /// ist, roter bei einem Fehler in den Sätzen.
+    /// ist, roter bei einem Fehler in den Sätzen. Der Balken zeigt, wie viel der Rücklage schon zurückgelegt ist.
     /// </summary>
-    public static Menuekachel Steuer(decimal ruecklage, decimal? jeMonat, bool ueberschreitungMelden, string? fehler = null)
+    /// <param name="zurueckgelegt">Für das Jahr schon zur Seite gelegt.</param>
+    public static Menuekachel Steuer(decimal ruecklage, decimal? jeMonat, bool ueberschreitungMelden, string? fehler = null, decimal zurueckgelegt = 0)
     {
         if (fehler is not null) return new(new Menuepunkt(null, Ampelfarbe.Rot, fehler));
         var punkt = ueberschreitungMelden ? new Menuepunkt(null, Ampelfarbe.Gelb, "SVS: Überschreitungserklärung abgeben") : null;
         if (ruecklage <= 0) return new(punkt, new Menuebalken(1m, Ampelfarbe.Gruen, "keine Nachzahlung erwartet"));
-        return new(punkt, new Menuebalken(1m, ueberschreitungMelden ? Ampelfarbe.Gelb : Ampelfarbe.Gruen,
-            jeMonat is { } m ? $"{Betrag(m)} je Monat zurücklegen" : $"{Betrag(ruecklage)} Nachzahlung"));
+        var anteil = Kappen(Math.Max(0m, zurueckgelegt) / ruecklage);
+        var farbe = ueberschreitungMelden ? Ampelfarbe.Gelb : Ampelfarbe.Gruen;
+        if (zurueckgelegt >= ruecklage) return new(punkt, new Menuebalken(1m, farbe, "Rücklage vollständig"));
+        return new(punkt, new Menuebalken(zurueckgelegt > 0 ? anteil : 1m, farbe,
+            jeMonat is { } m ? $"{Betrag(m)} je Monat zurücklegen" : $"{Betrag(ruecklage - Math.Max(0m, zurueckgelegt))} Nachzahlung"));
     }
 
     /// <summary>

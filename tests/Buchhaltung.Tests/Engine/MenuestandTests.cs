@@ -92,4 +92,17 @@ public sealed class MenuestandTests
         Assert.Null(ruhig.Punkt);
         Assert.Equal(("28.02. SVS-Beiträge", Ampelfarbe.Gruen), (ruhig.Balken!.Text, ruhig.Balken.Farbe));
     }
+
+    [Fact]
+    public void Steuer_zeigt_Betrag_je_Monat_und_was_schon_zurueckgelegt_ist()
+    {
+        Assert.Equal("keine Nachzahlung erwartet", Menuestand.Steuer(0m, 0m, false).Balken!.Text);
+        var ohne = Menuestand.Steuer(1200m, 300m, false);
+        Assert.Equal(1m, ohne.Balken!.Anteil);
+        Assert.EndsWith("je Monat zurücklegen", ohne.Balken.Text);
+        var halb = Menuestand.Steuer(1200m, 150m, false, zurueckgelegt: 600m);
+        Assert.Equal(0.5m, halb.Balken!.Anteil);
+        Assert.Equal("Rücklage vollständig", Menuestand.Steuer(1200m, 0m, false, zurueckgelegt: 1500m).Balken!.Text);
+        Assert.Equal(Ampelfarbe.Gelb, Menuestand.Steuer(1200m, 300m, true).Punkt!.Farbe);
+    }
 }

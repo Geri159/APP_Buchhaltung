@@ -33,8 +33,9 @@ public sealed record Steuersaetze(
 /// <param name="Ueberschreitungserklaerung">Die Überschreitungserklärung an die SVS ist abgegeben.</param>
 /// <param name="Dienstleistungsbetrieb">Der Betrieb zählt als Dienstleistungsbetrieb (Kleinunternehmerpauschale mit dem niedrigeren Satz) [prüfen].</param>
 /// <param name="Methode">Für das Jahr gewählte Gewinnermittlung; die Vorschau rechnet damit.</param>
+/// <param name="Zurueckgelegt">Für das Jahr schon zur Seite gelegt (z. B. auf ein Sparkonto); senkt den Betrag je Monat.</param>
 public sealed record Steuereingaben(decimal Lohn = 0, decimal EstVorauszahlungen = 0, bool SvsNachzahlungAbziehen = false, bool Ueberschreitungserklaerung = false,
-    bool Dienstleistungsbetrieb = true, Gewinnermittlung Methode = Gewinnermittlung.EchteAusgaben);
+    bool Dienstleistungsbetrieb = true, Gewinnermittlung Methode = Gewinnermittlung.EchteAusgaben, decimal Zurueckgelegt = 0);
 
 /// <summary>SVS-Beiträge des Jahres nach GSVG.</summary>
 /// <param name="Pflicht">Beitragsgrundlage über der Versicherungsgrenze: Kranken- und Pensionsversicherung und Vorsorge sind zu zahlen.</param>
@@ -57,8 +58,24 @@ public sealed record EstVorschau(decimal Gewinn, decimal SvsAbzug, decimal Gewin
 
 /// <summary>Ergebnis der Vorschau.</summary>
 /// <param name="Ruecklage">Was bis zum Bescheid voraussichtlich nachzuzahlen ist (SVS + ESt, nur positive Teile).</param>
-/// <param name="RuecklageJeMonat">Aufgeteilt auf die restlichen Monate des Jahres (null, wenn das Jahr vorbei ist).</param>
-public sealed record Vorschau(SvsVorschau Svs, EstVorschau Est, decimal Ruecklage, decimal? RuecklageJeMonat);
+/// <param name="RuecklageJeMonat">
+/// Was nach dem schon Zurückgelegten noch fehlt, aufgeteilt auf die restlichen Monate des Jahres (null, wenn das Jahr vorbei ist).
+/// </param>
+/// <param name="Zurueckgelegt">Für das Jahr schon zur Seite gelegt (eigene Angabe).</param>
+public sealed record Vorschau(SvsVorschau Svs, EstVorschau Est, decimal Ruecklage, decimal? RuecklageJeMonat, decimal Zurueckgelegt = 0)
+{
+    /// <summary>Anteil der SVS an der Rücklage: Nachzahlung und, ohne Überschreitungserklärung, der Zuschlag.</summary>
+    public decimal RuecklageSvs => Geld.Runden(Svs.Nachzahlung + Svs.Zuschlag);
+
+    /// <summary>Anteil der Einkommensteuer an der Rücklage (eine Gutschrift zählt als 0).</summary>
+    public decimal RuecklageEst => Math.Max(0m, Est.Nachzahlung);
+
+    /// <summary>Was nach dem schon Zurückgelegten noch fehlt (nie unter 0).</summary>
+    public decimal RuecklageOffen => Math.Max(0m, Geld.Runden(Ruecklage - Zurueckgelegt));
+
+    /// <summary>Zurückgelegter Anteil der Rücklage, 0–1 (1, wenn keine Rücklage nötig ist).</summary>
+    public decimal RuecklageAnteil => Ruecklage <= 0 ? 1m : Math.Min(1m, Math.Max(0m, Zurueckgelegt) / Ruecklage);
+}
 
 /// <summary>
 /// Schätzung von SVS-Beiträgen und Einkommensteuer aus dem hochgerechneten Gewinn. Alle Sätze und Grenzen kommen aus der Tabelle
@@ -143,7 +160,8 @@ public static class Steuervorschau
         var svs = Svs(gewinn, svsBezahlt, unfallMonate, s, e.Ueberschreitungserklaerung, umsatz);
         var est = Est(gewinn, e.SvsNachzahlungAbziehen ? svs.Nachzahlung : 0m, e, s);
         var ruecklage = Geld.Runden(svs.Nachzahlung + svs.Zuschlag + Math.Max(0m, est.Nachzahlung));
-        return new Vorschau(svs, est, ruecklage, restMonate > 0 ? Geld.Runden(ruecklage / restMonate) : null);
+        var offen = Math.Max(0m, Geld.Runden(ruecklage - Math.Max(0m, e.Zurueckgelegt)));
+        return new Vorschau(svs, est, ruecklage, restMonate > 0 ? Geld.Runden(offen / restMonate) : null, Geld.Runden(Math.Max(0m, e.Zurueckgelegt)));
     }
 
     /// <summary>Monate mit Gewerbeberechtigung im Jahr: ab dem Monat des Beginns, sonst alle 12 (vor dem Beginn 0).</summary>

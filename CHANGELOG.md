@@ -26,6 +26,11 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Einstellungen, Karten „Firmenlogo“ und „App-Symbol“: Der Knopf „Datei wählen“ öffnete keinen Dateidialog (die Knopfreihe lag
   über dem unsichtbaren Datei-Feld). Klicks darauf gehen jetzt zum Datei-Feld durch, „Entfernen“ funktioniert weiter.
 ### Neu
+- Startseite: Karte „Steuer-Rücklage“ mit dem Betrag, der jeden Monat für Einkommensteuer und SVS zur Seite gehört. Grundlage ist
+  die Steuer-Vorschau (hochgerechneter Gewinn, Lohn, ESt-Vorauszahlungen, bezahlte SVS-Beiträge, gewählte Gewinnermittlung).
+  Aufgeteilt in SVS-Nachzahlung (samt Zuschlag ohne Überschreitungserklärung) und Einkommensteuer. Neues Feld „Schon
+  zurückgelegt“ (auf der Startseite und in der Steuer-Vorschau, je Jahr): Der Betrag je Monat rechnet nur noch mit dem, was
+  fehlt; die Menükachel „Steuer-Vorschau“ zeigt, wie viel schon zurückgelegt ist [prüfen].
 - Steuer-Vorschau: Vergleich „Echte Ausgaben oder Pauschalierung?“. Rechnet Gewinn, SVS-Beiträge und Einkommensteuer mit den
   echten Ausgaben (samt AfA und Kilometergeld), mit der Kleinunternehmerpauschalierung (§ 17 Abs. 3a EStG, 20 % für
   Dienstleistungsbetriebe bzw. 45 %, mit Höchstbetrag) und mit der Basispauschalierung (§ 17 Abs. 1, Wareneinkauf zusätzlich),
