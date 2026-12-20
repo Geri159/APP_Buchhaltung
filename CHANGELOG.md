@@ -26,6 +26,11 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Einstellungen, Karten „Firmenlogo“ und „App-Symbol“: Der Knopf „Datei wählen“ öffnete keinen Dateidialog (die Knopfreihe lag
   über dem unsichtbaren Datei-Feld). Klicks darauf gehen jetzt zum Datei-Feld durch, „Entfernen“ funktioniert weiter.
 ### Neu
+- Ausgaben: Seite „Fehlende Belege“ (Ausgaben → Fehlende Belege, auch aus „Zu erledigen“) mit allen Ausgaben der letzten 7 Jahre
+  ohne Beleg, ältere zuerst, und „Beleg nachreichen“ direkt in der Zeile. Erinnerungs-Mail an die Adresse der
+  Fristen-Erinnerung: eine Sammel-Mail mit allen Ausgaben, deren Beleg nach 14 Tagen noch fehlt, höchstens alle 7 Tage
+  (beides einstellbar, abschaltbar). Wiederkehrende Anteile mit Eigenbeleg zählen jetzt auch in der Übersicht und im Menü nicht
+  mehr als „ohne Beleg“.
 - Kleinunternehmergrenze: Die Ampel kennt jetzt die Toleranz (Grenzwert „KleinunternehmerToleranz“). Über der Grenze, aber
   höchstens bis zur Toleranz: Befreiung gilt bis 31.12., ab dem Folgejahr mit Umsatzsteuer; über der Toleranz endet sie sofort
   [prüfen]. Die Übersicht zeigt ab Gelb einen Hinweis, was das bedeutet. Beim Bearbeiten einer Rechnung warnt ein Hinweis, wenn

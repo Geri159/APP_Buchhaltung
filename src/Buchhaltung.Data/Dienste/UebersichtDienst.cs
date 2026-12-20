@@ -80,8 +80,8 @@ public sealed class UebersichtDienst(BuchhaltungDb db, TimeProvider zeit, Einnah
         var aufgaben = new List<Aufgabe>();
         var bankOffen = await db.Bankumsaetze.CountAsync(u => u.Stand == Bankstand.Offen, ct);
         if (bankOffen > 0) aufgaben.Add(new($"{bankOffen} {(bankOffen == 1 ? "Bankbuchung" : "Bankbuchungen")} ohne Zuordnung", "Bank", "bank", true));
-        var ohneBeleg = imJahr.Count(a => a.BelegId == null && a.GegenbuchungZuId == null && !aufgehoben.Contains(a.Id) && a.Zahlungsweg != Zahlungsweg.Privat);
-        if (ohneBeleg > 0) aufgaben.Add(new($"{ohneBeleg} {(ohneBeleg == 1 ? "Ausgabe" : "Ausgaben")} ohne Beleg", "Ausgaben", $"ausgaben?jahr={jahr}"));
+        var ohneBeleg = imJahr.Count(a => a.BelegId == null && BelegeDienst.BrauchtBeleg(a, aufgehoben));
+        if (ohneBeleg > 0) aufgaben.Add(new($"{ohneBeleg} {(ohneBeleg == 1 ? "Ausgabe" : "Ausgaben")} ohne Beleg", "Ausgaben", "ausgaben/belege"));
         var anteile = await AnteileDienst.AnzahlFaelligAsync(db, heute, ct);
         if (anteile > 0) aufgaben.Add(new($"{anteile} {(anteile == 1 ? "wiederkehrender Anteil" : "wiederkehrende Anteile")} zu bestätigen", "Ausgaben", "ausgaben/anteile"));
         var fristen = await FristenDienst.AnzahlAsync(db, heute, (await new FristenDienst(db, zeit, new EinstellungDienst(db, zeit)).ErinnerungAsync(ct)).VorlaufTage, ct);
