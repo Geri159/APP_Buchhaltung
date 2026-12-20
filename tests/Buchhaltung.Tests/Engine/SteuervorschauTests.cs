@@ -116,6 +116,37 @@ public sealed class SteuervorschauTests
         Assert.True(mitAbzug.Est.Zusatz < v.Est.Zusatz);
     }
 
+    [Fact]
+    public void Schon_Zurueckgelegtes_senkt_den_Betrag_je_Monat()
+    {
+        var ohne = Steuervorschau.Rechnen(9850m, 155.40m, 12, new Steuereingaben(34000m), Saetze, 4);
+        var mit = Steuervorschau.Rechnen(9850m, 155.40m, 12, new Steuereingaben(34000m, Zurueckgelegt: 1000m), Saetze, 4);
+        Assert.Equal(ohne.Ruecklage, mit.Ruecklage);
+        Assert.Equal(ohne.Ruecklage - 1000m, mit.RuecklageOffen);
+        Assert.Equal(Math.Round((ohne.Ruecklage - 1000m) / 4, 2, MidpointRounding.AwayFromZero), mit.RuecklageJeMonat);
+        Assert.Equal(mit.Ruecklage, mit.RuecklageSvs + mit.RuecklageEst);
+        Assert.Equal(Math.Round(1000m / ohne.Ruecklage, 4), Math.Round(mit.RuecklageAnteil, 4));
+    }
+
+    [Fact]
+    public void Mehr_zurueckgelegt_als_noetig_ergibt_null_je_Monat()
+    {
+        var v = Steuervorschau.Rechnen(9850m, 155.40m, 12, new Steuereingaben(34000m, Zurueckgelegt: 50000m), Saetze, 4);
+        Assert.Equal(0m, v.RuecklageOffen);
+        Assert.Equal(0m, v.RuecklageJeMonat);
+        Assert.Equal(1m, v.RuecklageAnteil);
+    }
+
+    [Fact]
+    public void Gutschrift_der_Einkommensteuer_zaehlt_nicht_zur_Ruecklage()
+    {
+        var v = Steuervorschau.Rechnen(800m, 0m, 12, new Steuereingaben(34000m, 2000m), Saetze, 0);
+        Assert.True(v.Est.Nachzahlung < 0);
+        Assert.Equal(0m, v.RuecklageEst);
+        Assert.Equal(v.RuecklageSvs, v.Ruecklage);
+        Assert.Null(v.RuecklageJeMonat);
+    }
+
     [Theory]
     [InlineData(2027, null, 12)]
     [InlineData(2027, "2027-04-01", 9)]

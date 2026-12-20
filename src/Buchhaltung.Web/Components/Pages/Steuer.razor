@@ -29,7 +29,7 @@
         <div class="karte"><div class="gedimmt klein">Gewinn @(l.Laufend ? "hochgerechnet" : l.Jahr.ToString())</div><div class="zahl gross-zahl">@Eingabe.Betrag(l.Gewaehlt.Gewinn)</div><div class="gedimmt klein">@(l.Eingaben.Methode != Gewinnermittlung.EchteAusgaben ? $"mit {Name(l.Eingaben.Methode)}" : l.Laufend ? $"bisher {Eingabe.Betrag(l.GewinnBisher)}" : "Einnahmen − Ausgaben − AfA")</div></div>
         <div class="karte"><div class="gedimmt klein">SVS-Nachzahlung</div><div class="zahl gross-zahl @(v.Svs.Nachzahlung > 0 ? "minus" : "")">@Eingabe.Betrag(v.Svs.Nachzahlung)</div><div class="gedimmt klein">@(v.Svs.Pflicht ? "über der Versicherungsgrenze" : "unter der Versicherungsgrenze")</div></div>
         <div class="karte"><div class="gedimmt klein">Einkommensteuer @(v.Est.Lohn > 0 ? "zusätzlich" : "")</div><div class="zahl gross-zahl @(v.Est.Nachzahlung > 0 ? "minus" : "")">@Eingabe.Betrag(v.Est.Nachzahlung)</div><div class="gedimmt klein">Grenzsteuersatz @Eingabe.Menge(v.Est.Grenzsteuersatz) %</div></div>
-        <div class="karte"><div class="gedimmt klein">@(v.RuecklageJeMonat is null ? "Rücklage gesamt" : "Zurücklegen je Monat")</div><div class="zahl gross-zahl">@Eingabe.Betrag(v.RuecklageJeMonat ?? v.Ruecklage)</div><div class="gedimmt klein">@(v.RuecklageJeMonat is null ? "SVS und ESt bis zum Bescheid" : $"für {Eingabe.Betrag(v.Ruecklage)} bis Jahresende")</div></div>
+        <div class="karte"><div class="gedimmt klein">@(v.RuecklageJeMonat is null ? "Rücklage gesamt" : "Zurücklegen je Monat")</div><div class="zahl gross-zahl">@Eingabe.Betrag(v.RuecklageJeMonat ?? v.Ruecklage)</div><div class="gedimmt klein">@(v.RuecklageJeMonat is null ? "SVS und ESt bis zum Bescheid" : v.Zurueckgelegt > 0 ? $"noch {Eingabe.Betrag(v.RuecklageOffen)} von {Eingabe.Betrag(v.Ruecklage)}" : $"für {Eingabe.Betrag(v.Ruecklage)} bis Jahresende")</div></div>
     </div>
 
     @if (v.Svs.Pflicht)
@@ -87,6 +87,7 @@
             <div class="felder">
                 <div class="feld"><label for="st-lohn">Einkünfte aus der Anstellung (KZ 245)</label><input id="st-lohn" class="eingabe zahl" inputmode="decimal" placeholder="0,00" @bind="_lohn" /></div>
                 <div class="feld"><label for="st-vz">ESt-Vorauszahlungen @l.Jahr</label><input id="st-vz" class="eingabe zahl" inputmode="decimal" placeholder="0,00" @bind="_vz" /></div>
+                <div class="feld"><label for="st-zur">Schon zurückgelegt für @l.Jahr</label><input id="st-zur" class="eingabe zahl" inputmode="decimal" placeholder="0,00" @bind="_zurueck" /></div>
             </div>
             <label class="schalter"><input type="checkbox" @bind="_svsAbziehen" /> Voraussichtliche SVS-Nachzahlung schon als Ausgabe ansetzen <span class="pruefen">[prüfen]</span></label>
             <label class="schalter"><input type="checkbox" @bind="_erklaerung" /> Überschreitungserklärung an die SVS abgegeben</label>
@@ -214,7 +215,7 @@ else if (Fehler is null)
 @code {
     private int _jahr;
     private Steuerlage? _l;
-    private string? _lohn, _vz, _ok;
+    private string? _lohn, _vz, _zurueck, _ok;
     private bool _svsAbziehen, _erklaerung, _dienstleistung = true;
     private Gewinnermittlung _methode;
 
@@ -256,6 +257,7 @@ else if (Fehler is null)
         _l = l;
         _lohn = l!.Eingaben.Lohn == 0 ? null : Eingabe.Betrag(l.Eingaben.Lohn);
         _vz = l.Eingaben.EstVorauszahlungen == 0 ? null : Eingabe.Betrag(l.Eingaben.EstVorauszahlungen);
+        _zurueck = l.Eingaben.Zurueckgelegt == 0 ? null : Eingabe.Betrag(l.Eingaben.Zurueckgelegt);
         _svsAbziehen = l.Eingaben.SvsNachzahlungAbziehen;
         _erklaerung = l.Eingaben.Ueberschreitungserklaerung;
         _dienstleistung = l.Eingaben.Dienstleistungsbetrieb;
@@ -276,8 +278,9 @@ else if (Fehler is null)
         _ok = null;
         var lohn = string.IsNullOrWhiteSpace(_lohn) ? 0m : Eingabe.Zahl(_lohn);
         var vz = string.IsNullOrWhiteSpace(_vz) ? 0m : Eingabe.Zahl(_vz);
-        if (lohn is null || vz is null) { Fehler = "Lohn und Vorauszahlungen bitte als Zahl, z. B. 34.000,00."; return; }
-        var e = new Steuereingaben(lohn.Value, vz.Value, _svsAbziehen, _erklaerung, _dienstleistung, _methode);
+        var zurueck = string.IsNullOrWhiteSpace(_zurueck) ? 0m : Eingabe.Zahl(_zurueck);
+        if (lohn is null || vz is null || zurueck is null) { Fehler = "Lohn, Vorauszahlungen und Zurückgelegtes bitte als Zahl, z. B. 34.000,00."; return; }
+        var e = new Steuereingaben(lohn.Value, vz.Value, _svsAbziehen, _erklaerung, _dienstleistung, _methode, zurueck.Value);
         if (!await Versuchen(() => Mit<SteuerDienst>(d => d.EingabenSetzenAsync(_jahr, e, Benutzer)))) return;
         await Laden();
         _ok = "Angaben gespeichert.";

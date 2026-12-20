@@ -36,7 +36,7 @@ public sealed class MenueDienst(BuchhaltungDb db, TimeProvider zeit, UebersichtD
             try
             {
                 var s = await steuer.AusUebersichtAsync(u, ct);
-                k["steuer"] = Menuestand.Steuer(s.Vorschau.Ruecklage, s.Vorschau.RuecklageJeMonat, s.UeberschreitungMelden);
+                k["steuer"] = Menuestand.Steuer(s.Vorschau.Ruecklage, s.Vorschau.RuecklageJeMonat, s.UeberschreitungMelden, zurueckgelegt: s.Vorschau.Zurueckgelegt);
             }
             catch (InvalidOperationException) { k["steuer"] = Menuestand.Steuer(0, null, false, "Tarif in den Grenzwerten prüfen"); }
         }

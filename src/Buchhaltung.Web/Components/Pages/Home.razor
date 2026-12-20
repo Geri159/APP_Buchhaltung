@@ -73,6 +73,67 @@
         <a class="karte" href="auswertungen?jahr=@u.Jahr" style="text-decoration:none;color:inherit"><div class="gedimmt klein">Gewinn @(u.Laufend ? "bisher" : u.Jahr.ToString())</div><div style="font-size:24px;font-weight:800;margin-top:6px" class="zahl">@Eingabe.Betrag(u.Gewinn)</div><div class="gedimmt klein">ohne Pauschalierung</div></a>
     </div>
 
+
+    @if (_s is { } s)
+    {
+        var v = s.Vorschau;
+        <section class="karte ruecklage" aria-labelledby="rl-titel">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+                <div><h2 id="rl-titel">Steuer-Rücklage</h2><p class="unter klein">Einkommensteuer und SVS @s.Jahr aus der <a href="steuer?jahr=@s.Jahr">Steuer-Vorschau</a> · @Methode(s.Eingaben.Methode)</p></div>
+                @if (v.Ruecklage <= 0)
+                {
+                    <span class="plakette ok">Keine Nachzahlung erwartet</span>
+                }
+                else if (v.RuecklageOffen <= 0)
+                {
+                    <span class="plakette ok">Vollständig zurückgelegt</span>
+                }
+                else if (v.RuecklageJeMonat is not null)
+                {
+                    <span class="plakette info">noch @RestMonate(s) @(RestMonate(s) == 1 ? "Monat" : "Monate")</span>
+                }
+                else
+                {
+                    <span class="plakette warn">Jahr vorbei · @Eingabe.Betrag(v.RuecklageOffen) € fehlen</span>
+                }
+            </div>
+            <div class="ruecklage-teile">
+                <div style="display:flex;flex-direction:column;gap:14px">
+                    <div>
+                        <span style="font-size:34px;font-weight:800;font-variant-numeric:tabular-nums">@Eingabe.Betrag(v.RuecklageJeMonat ?? v.RuecklageOffen)</span>
+                        <span class="gedimmt">@(v.RuecklageJeMonat is null ? "€ noch offen" : "€ je Monat zurücklegen")</span>
+                    </div>
+                    @if (v.Ruecklage > 0)
+                    {
+                        <div style="display:flex;flex-direction:column;gap:8px">
+                            <div class="balken" role="img" aria-label="@($"{v.RuecklageAnteil * 100:0} Prozent der Rücklage zurückgelegt")">
+                                <div class="balken-ist" style="width:@(Prozent(v.RuecklageAnteil * 100m))%;background:rgb(47,179,107)"></div>
+                            </div>
+                            <div class="legende"><span><span class="punkt" style="background:rgb(47,179,107)"></span>zurückgelegt @Eingabe.Betrag(v.Zurueckgelegt) von @Eingabe.Betrag(v.Ruecklage)</span></div>
+                        </div>
+                    }
+                    <div class="felder" style="align-items:flex-end">
+                        <div class="feld"><label for="rl-zur">Schon zurückgelegt für @s.Jahr</label><input id="rl-zur" class="eingabe zahl" inputmode="decimal" placeholder="0,00" @bind="_zurueck" /></div>
+                        <div class="feld" style="flex:0 0 auto"><button class="knopf-rand" type="button" @onclick="ZurueckgelegtSpeichern">Speichern</button></div>
+                    </div>
+                    @if (_rlOk is not null) { <p class="okbox" role="status" style="margin:0">@_rlOk</p> }
+                </div>
+                <div class="rechnung" style="align-self:start">
+                    <span class="gedimmt">SVS-Nachzahlung@(v.Svs.Zuschlag > 0 ? " inkl. Zuschlag" : "")</span><span class="zahl">@Eingabe.Betrag(v.RuecklageSvs)</span>
+                    <span class="gedimmt">+ Einkommensteuer @(v.Est.Lohn > 0 ? "zusätzlich zum Lohn" : "")</span><span class="zahl">@Eingabe.Betrag(v.RuecklageEst)</span>
+                    <span class="summe">Rücklage @s.Jahr</span><span class="zahl summe">@Eingabe.Betrag(v.Ruecklage)</span>
+                    <span class="gedimmt">− schon zurückgelegt</span><span class="zahl">@Eingabe.Betrag(v.Zurueckgelegt)</span>
+                    <span class="summe">noch offen</span><span class="zahl summe">@Eingabe.Betrag(v.RuecklageOffen)</span>
+                    @if (v.RuecklageJeMonat is { } m && v.RuecklageOffen > 0)
+                    {
+                        <span class="gedimmt">÷ @RestMonate(s) @(RestMonate(s) == 1 ? "Monat" : "Monate") bis Dezember</span><span class="zahl">@Eingabe.Betrag(m)</span>
+                    }
+                </div>
+            </div>
+            <p class="gedimmt klein" style="margin:0">Grundlage ist der hochgerechnete Gewinn mit Lohn, ESt-Vorauszahlungen und bezahlten SVS-Beiträgen. Vorgeschrieben wird erst mit dem Bescheid: die Einkommensteuer im Folgejahr, die SVS-Nachzahlung nach dem Steuerbescheid. Schätzung, keine Steuerberatung <span class="pruefen">[prüfen]</span>.</p>
+        </section>
+    }
+
     <div class="raster2">
         <section class="karte" aria-labelledby="todo-titel">
             <h2 id="todo-titel" style="margin-bottom:12px">Zu erledigen</h2>
@@ -133,6 +194,8 @@ else if (Fehler is null)
 
     private int _jahr;
     private Uebersicht? _u;
+    private Steuerlage? _s;
+    private string? _zurueck, _rlOk;
 
     private DateOnly Heute => Ortszeit.Heute(Zeit);
     private IEnumerable<int> Jahre => Enumerable.Range(Math.Min(_jahr, Heute.Year - 2), Math.Max(Heute.Year, _jahr) - Math.Min(_jahr, Heute.Year - 2) + 1).Reverse();
@@ -141,8 +204,39 @@ else if (Fehler is null)
     {
         _jahr = JahrAusAdresse is >= 2000 and <= 2100 ? JahrAusAdresse.Value : Heute.Year;
         var jahr = _jahr;
+        _rlOk = null;
         await Versuchen(async () => _u = await Mit<UebersichtDienst, Uebersicht>(d => d.JahrAsync(jahr, Benutzer)));
+        await RuecklageLaden();
     }
+
+    /// <summary>Steuer-Rücklage aus der schon berechneten Übersicht. Ein Fehler in den Sätzen blendet nur die Karte aus.</summary>
+    private async Task RuecklageLaden()
+    {
+        if (_u is not { } u) { _s = null; return; }
+        try { _s = await Mit<SteuerDienst, Steuerlage>(d => d.AusUebersichtAsync(u)); }
+        catch (InvalidOperationException) { _s = null; }
+        _zurueck = _s is { Eingaben.Zurueckgelegt: > 0 } s ? Eingabe.Betrag(s.Eingaben.Zurueckgelegt) : null;
+    }
+
+    private async Task ZurueckgelegtSpeichern()
+    {
+        _rlOk = null;
+        var betrag = string.IsNullOrWhiteSpace(_zurueck) ? 0m : Eingabe.Zahl(_zurueck);
+        if (betrag is null) { Fehler = "Den zurückgelegten Betrag bitte als Zahl, z. B. 1.200,00."; return; }
+        var jahr = _jahr;
+        if (!await Versuchen(() => Mit<SteuerDienst>(d => d.ZurueckgelegtSetzenAsync(jahr, betrag.Value, Benutzer)))) return;
+        await RuecklageLaden();
+        _rlOk = "Gespeichert, der Betrag je Monat ist neu gerechnet.";
+    }
+
+    private int RestMonate(Steuerlage s) => s.Laufend ? 13 - Heute.Month : 0;
+
+    private static string Methode(Buchhaltung.Engine.Steuer.Gewinnermittlung m) => m switch
+    {
+        Buchhaltung.Engine.Steuer.Gewinnermittlung.Kleinunternehmerpauschalierung => "mit Kleinunternehmerpauschalierung",
+        Buchhaltung.Engine.Steuer.Gewinnermittlung.Basispauschalierung => "mit Basispauschalierung",
+        _ => "mit echten Ausgaben",
+    };
 
     private void JahrGewaehlt(ChangeEventArgs e)
     {

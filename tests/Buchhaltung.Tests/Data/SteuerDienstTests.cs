@@ -71,6 +71,12 @@ public sealed class SteuerDienstTests : IDisposable
         Assert.Equal(new Steuereingaben(34000m, 500m, true, true), await _steuer.EingabenAsync(2027));
         Assert.Equal(new Steuereingaben(), await _steuer.EingabenAsync(2026));
         await Assert.ThrowsAsync<InvalidOperationException>(() => _steuer.EingabenSetzenAsync(2027, new Steuereingaben(-1m), "Geri"));
+
+        // Zurückgelegt allein ändern: die übrigen Angaben bleiben.
+        await _steuer.ZurueckgelegtSetzenAsync(2027, 1200m, "Geri");
+        Assert.Equal(new Steuereingaben(34000m, 500m, true, true, Zurueckgelegt: 1200m), await _steuer.EingabenAsync(2027));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _steuer.ZurueckgelegtSetzenAsync(2027, -5m, "Geri"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _steuer.ZurueckgelegtSetzenAsync(2027, 1.005m, "Geri"));
         Assert.Contains(await _db.Protokoll.ToListAsync(), p => p.Schluessel == "Steuer.Eingaben.2027");
     }
 

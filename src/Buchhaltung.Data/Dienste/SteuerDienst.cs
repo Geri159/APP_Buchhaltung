@@ -76,11 +76,16 @@ public sealed class SteuerDienst(BuchhaltungDb db, TimeProvider zeit, Uebersicht
 
     public Task EingabenSetzenAsync(int jahr, Steuereingaben e, string von, CancellationToken ct = default)
     {
-        if (e.Lohn < 0 || e.EstVorauszahlungen < 0) throw new InvalidOperationException("Lohn und Vorauszahlungen dürfen nicht negativ sein.");
-        if (e.Lohn != Geld.Runden(e.Lohn) || e.EstVorauszahlungen != Geld.Runden(e.EstVorauszahlungen))
+        if (e.Lohn < 0 || e.EstVorauszahlungen < 0 || e.Zurueckgelegt < 0)
+            throw new InvalidOperationException("Lohn, Vorauszahlungen und Zurückgelegtes dürfen nicht negativ sein.");
+        if (e.Lohn != Geld.Runden(e.Lohn) || e.EstVorauszahlungen != Geld.Runden(e.EstVorauszahlungen) || e.Zurueckgelegt != Geld.Runden(e.Zurueckgelegt))
             throw new InvalidOperationException("Beträge bitte mit höchstens 2 Nachkommastellen.");
         return einstellungen.SetzenAsync(Schluessel(jahr), JsonSerializer.Serialize(e), von, ct);
     }
+
+    /// <summary>Nur den schon zurückgelegten Betrag ändern (Karte „Steuer-Rücklage“ der Startseite); die übrigen Angaben bleiben.</summary>
+    public async Task ZurueckgelegtSetzenAsync(int jahr, decimal betrag, string von, CancellationToken ct = default) =>
+        await EingabenSetzenAsync(jahr, await EingabenAsync(jahr, ct) with { Zurueckgelegt = betrag }, von, ct);
 
     /// <summary>Im Jahr bezahlte SVS-Beiträge (Ausgaben der Kategorie „SVS“, Abflussprinzip).</summary>
     private Task<decimal> SvsBezahltAsync(int jahr, CancellationToken ct) => KategorieAsync(jahr, "SVS", ct);
