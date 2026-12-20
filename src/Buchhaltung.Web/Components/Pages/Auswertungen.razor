@@ -153,6 +153,65 @@ else
         </div>
     </div>
 
+    @if (_kunden is { Zeilen.Count: > 0 } ka)
+    {
+        <section class="karte kunden-auswertung" style="display:flex;flex-direction:column;gap:14px" aria-labelledby="ku-aw-titel">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+                <div>
+                    <h2 id="ku-aw-titel">Umsatz je Kunde @_jahr</h2>
+                    <p class="gedimmt klein" style="margin:4px 0 0">Eigene und DoubleOut-Rechnungen mit der Arbeitszeit des Jahres. Effektiver Stundensatz = gestellte Rechnungen je verrechneter oder pauschaler Stunde.</p>
+                </div>
+                @if (ka.EffektiverStundensatz is { } eg) { <span class="plakette info">Ø @Eingabe.Betrag(eg) € je Stunde</span> }
+            </div>
+            <div class="tabelle-box"><table class="stapel">
+                <thead><tr><th>Kunde</th><th class="zahl">Gestellt</th><th class="zahl">Bezahlt im Jahr</th><th class="zahl">Offen</th><th class="zahl">Stunden</th><th class="zahl">Effektiv je Std.</th><th>Anteil</th></tr></thead>
+                <tbody>
+                    @foreach (var z in ka.Zeilen)
+                    {
+                        <tr>
+                            <td class="s-kopf"><b>@z.Kunde</b><span class="unterzeile">@(z.Rechnungen == 1 ? "1 Rechnung" : $"{z.Rechnungen} Rechnungen")@(z.Stundensatz is { } ss ? $" · Satz {Eingabe.Betrag(ss)} €" : "")</span></td>
+                            <td class="zahl s-betrag einzeilig">@Eingabe.Betrag(z.Gestellt) €</td>
+                            <td class="zahl einzeilig" data-label="Bezahlt">@Eingabe.Betrag(z.Zugeflossen)</td>
+                            <td class="zahl einzeilig @(z.Offen > 0 ? "" : "gedimmt")" data-label="Offen">@(z.Offen > 0 ? Eingabe.Betrag(z.Offen) : "—")</td>
+                            <td class="zahl" data-label="Stunden">
+                                @if (z.MinutenGesamt > 0)
+                                {
+                                    <span class="einzeilig">@Std(z.MinutenGesamt) h</span>
+                                    @if (z.MinutenPauschal > 0 || z.MinutenOffen > 0)
+                                    {
+                                        <span class="unterzeile">@string.Join(" · ", new[] { z.MinutenPauschal > 0 ? $"{Std(z.MinutenPauschal)} pauschal" : null, z.MinutenOffen > 0 ? $"{Std(z.MinutenOffen)} offen" : null }.Where(x => x is not null))</span>
+                                    }
+                                }
+                                else { <span class="gedimmt">—</span> }
+                            </td>
+                            <td class="zahl" data-label="Effektiv">
+                                @if (z.EffektiverStundensatz is { } eff)
+                                {
+                                    <span class="einzeilig @(z.UnterStundensatz ? "warn-text" : "")">@Eingabe.Betrag(eff) €</span>
+                                    @if (z.UnterStundensatz) { <span class="unterzeile">unter dem Satz</span> }
+                                }
+                                else { <span class="gedimmt">@(z.MinutenAbgegolten > 0 ? "noch nichts gestellt" : "ohne Stunden")</span> }
+                            </td>
+                            <td class="s-voll" style="min-width:110px">
+                                <div class="anteil-zeile"><span class="leiste"><span style="width:@((int)Math.Round(Math.Min(100m, z.Anteil)))%"></span></span><span class="klein einzeilig">@Eingabe.Menge(z.Anteil) %</span></div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot><tr>
+                    <td class="s-kopf">Summe</td>
+                    <td class="zahl s-betrag einzeilig">@Eingabe.Betrag(ka.Gestellt) €</td>
+                    <td class="zahl einzeilig" data-label="Bezahlt">@Eingabe.Betrag(ka.Zugeflossen)</td>
+                    <td class="zahl einzeilig" data-label="Offen">@Eingabe.Betrag(ka.Offen)</td>
+                    <td class="zahl einzeilig" data-label="Stunden">@Std(ka.MinutenAbgegolten + ka.MinutenOffen) h</td>
+                    <td class="zahl einzeilig" data-label="Effektiv">@(ka.EffektiverStundensatz is { } eg2 ? Eingabe.Betrag(eg2) + " €" : "—")</td>
+                    <td></td>
+                </tr></tfoot>
+            </table></div>
+            <p class="gedimmt klein" style="margin:0">„Gestellt“ zählt nach Rechnungsdatum (Stornos heben sich auf, Gutschriften sind abgezogen), „Bezahlt im Jahr“ nach Zufluss wie in der Einnahmen-Ausgaben-Rechnung. Offene Stunden zählen nicht für den effektiven Satz, ihr Wert nach Stundensatz steht in der Arbeitszeit. Bei Abo-Kunden steckt im Umsatz auch Leistung ohne Stunden. @(ka.MinutenIntern > 0 ? $"Intern (ohne Kunde): {Std(ka.MinutenIntern)} h." : "") Nur eine Kennzahl, ändert keine Buchung.</p>
+        </section>
+    }
+
     @if (_margen.Any(m => m.Marge.Verkauft != 0 || m.Marge.Umsatz != 0))
     {
         var summe = _margen.Select(m => m.Marge).Aggregate(new Marge(0, 0, 0), (x, y) => x + y);
@@ -243,6 +302,9 @@ else
     private Auswertung? _a;
     private List<Paketpruefung> _pruefung = [];
     private List<(Artikel Artikel, Marge Marge)> _margen = [];
+    private Buchhaltung.Engine.Auswertung.Kundenauswertungsergebnis? _kunden;
+
+    private static string Std(int minuten) => Eingabe.Menge(Buchhaltung.Engine.Arbeitszeit.Zeiterfassung.Stunden(minuten));
 
     private DateOnly Heute => Ortszeit.Heute(Zeit);
     private IEnumerable<int> Jahre => Enumerable.Range(Math.Min(_jahr, Heute.Year - 2), Math.Max(Heute.Year, _jahr) - Math.Min(_jahr, Heute.Year - 2) + 1).Reverse();
@@ -258,6 +320,7 @@ else
             _pruefung = await Mit<AuswertungDienst, List<Paketpruefung>>(d => d.PruefungAsync(jahr, Benutzer));
         });
         _margen = await Mit<LagerDienst, List<(Artikel, Marge)>>(d => d.MargenAsync(jahr));
+        _kunden = await Mit<KundenauswertungDienst, Buchhaltung.Engine.Auswertung.Kundenauswertungsergebnis>(d => d.JahrAsync(jahr));
     }
 
     private void JahrGewaehlt(ChangeEventArgs e)

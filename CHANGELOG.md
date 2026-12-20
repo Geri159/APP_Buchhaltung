@@ -26,6 +26,10 @@ Versionsnummern nach dem Schema Haupt.Neben.Korrektur.
 - Einstellungen, Karten „Firmenlogo“ und „App-Symbol“: Der Knopf „Datei wählen“ öffnete keinen Dateidialog (die Knopfreihe lag
   über dem unsichtbaren Datei-Feld). Klicks darauf gehen jetzt zum Datei-Feld durch, „Entfernen“ funktioniert weiter.
 ### Neu
+- Auswertungen: „Umsatz je Kunde“ für das gewählte Jahr. Je Kunde gestellte Rechnungen (eigene und DoubleOut, nach
+  Rechnungsdatum, Stornos heben sich auf), im Jahr bezahlt (Zufluss), heute offen, Stunden (davon pauschal und noch offen),
+  effektiver Stundensatz (gestellt je verrechneter oder pauschaler Stunde, gelb, wenn er unter dem hinterlegten Satz liegt)
+  und Anteil am Umsatz. DoubleOut-Rechnungen ohne gemerkte Kunden-Nummer werden über den Namen zugeordnet.
 - Startseite: Karte „Steuer-Rücklage“ mit dem Betrag, der jeden Monat für Einkommensteuer und SVS zur Seite gehört. Grundlage ist
   die Steuer-Vorschau (hochgerechneter Gewinn, Lohn, ESt-Vorauszahlungen, bezahlte SVS-Beiträge, gewählte Gewinnermittlung).
   Aufgeteilt in SVS-Nachzahlung (samt Zuschlag ohne Überschreitungserklärung) und Einkommensteuer. Neues Feld „Schon

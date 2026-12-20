@@ -38,6 +38,7 @@ if (!string.IsNullOrWhiteSpace(verbindung))
     builder.Services.AddScoped<AnlagenDienst>();
     builder.Services.AddScoped<LagerDienst>();
     builder.Services.AddScoped<AuswertungDienst>();
+    builder.Services.AddScoped<KundenauswertungDienst>();
     builder.Services.AddScoped<UebersichtDienst>();
     builder.Services.AddScoped<SteuerDienst>();
     builder.Services.AddScoped<FahrtenDienst>();
