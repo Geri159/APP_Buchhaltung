@@ -50,6 +50,7 @@ if (!string.IsNullOrWhiteSpace(verbindung))
     builder.Services.AddScoped<FristenDienst>();
     builder.Services.AddScoped<MenueDienst>();
     builder.Services.AddScoped<WarnDienst>();
+    builder.Services.AddScoped<BelegeDienst>();
     Anmeldung.Einrichten(builder.Services);
     builder.Services.AddScoped<Darstellung>();
     builder.Services.AddScoped<DoubleOutAbgleichDienst>();

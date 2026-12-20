@@ -1,0 +1,142 @@
+@page "/ausgaben/belege"
+@inherits Seite
+@using Buchhaltung.Engine.Ea
+
+<PageTitle>Fehlende Belege · Buchhaltung</PageTitle>
+
+<div class="titelzeile">
+    <div>
+        <h1>Fehlende Belege</h1>
+        <p class="unter">Ausgaben der letzten 7 Jahre ohne Beleg · nachreichen direkt in der Zeile · Belege 7 Jahre aufbewahren (BAO § 132)</p>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px">
+        <a class="knopf-rand" href="ausgaben">← Ausgaben</a>
+        <a class="knopf-rand" href="postfach">Belege im Postfach</a>
+    </div>
+</div>
+
+@if (Fehler is not null) { <div class="fehlerbox" role="alert" style="margin-bottom:16px">@Fehler</div> }
+@if (_ok is not null) { <div class="okbox" role="status" style="margin-bottom:16px">@_ok</div> }
+
+@if (_liste is { } liste)
+{
+    <div class="zweispaltig">
+        <section class="haupt karte" style="display:flex;flex-direction:column;gap:14px" aria-labelledby="fb-titel">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+                <h2 id="fb-titel">@(liste.Count == 0 ? "Alle Ausgaben haben einen Beleg" : liste.Count == 1 ? "1 Ausgabe ohne Beleg" : $"{liste.Count} Ausgaben ohne Beleg")</h2>
+                @if (liste.Count > 0)
+                {
+                    <span class="gedimmt klein">zusammen @Eingabe.Betrag(liste.Sum(z => z.Ausgabe.Betrag)) € · @liste.Count(z => z.Faellig) seit mehr als @_einst.NachTagen Tagen</span>
+                }
+            </div>
+            @if (liste.Count == 0)
+            {
+                <p class="gedimmt" style="margin:0">Nichts offen. Privat bezahlte Ausgaben, Eigenbelege und Gegenbuchungen brauchen hier keinen Beleg.</p>
+            }
+            else
+            {
+                <div class="tabelle-box"><table class="stapel">
+                    <thead><tr><th>Bezahlt am</th><th>Lieferant / Text</th><th class="zahl">Betrag</th><th>Seit</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var z in liste)
+                        {
+                            var a = z.Ausgabe;
+                            <tr>
+                                <td class="einzeilig" data-label="Bezahlt">@a.Bezahlt.ToString("dd.MM.yyyy")</td>
+                                <td class="s-kopf"><b>@a.Text</b><span class="unterzeile">@a.Kategorie</span></td>
+                                <td class="zahl s-betrag einzeilig">@Eingabe.Betrag(a.Betrag) €</td>
+                                <td class="einzeilig"><span class="plakette @(z.Faellig ? "warn" : "neutral")">@Seit(z.AlterTage)</span></td>
+                                <td class="aktion s-ende">
+                                    <label class="knopf-rand knopf-klein datei-knopf">
+                                        @(_laeuft == a.Id ? "wird abgelegt …" : "Beleg nachreichen")
+                                        <InputFile @key="a.Id" OnChange="e => Nachreichen(a, e)" accept="application/pdf,image/*" aria-label="@($"Beleg zu {a.Text} vom {a.Bezahlt:dd.MM.yyyy} nachreichen")" disabled="@(_laeuft is not null)" />
+                                    </label>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table></div>
+            }
+            <p class="gedimmt klein" style="margin:0">PDF, JPG, PNG, HEIC oder WebP bis 15 MB. Der Beleg wird mit Prüfsumme (SHA-256) abgelegt, die Buchung selbst bleibt unverändert und der Vorgang steht im Protokoll. Ohne Beleg sind Ausgaben bei einer Prüfung schwer nachzuweisen <span class="pruefen">[prüfen]</span>.</p>
+        </section>
+
+        <aside class="seite karte" style="display:flex;flex-direction:column;gap:14px" aria-labelledby="fe-titel">
+            <h2 id="fe-titel">Erinnerung per Mail</h2>
+            <label class="schalter"><input type="checkbox" @bind="_aktiv" /> Erinnerung an fehlende Belege schicken</label>
+            <div class="felder">
+                <div class="feld"><label for="fe-nach">Erinnern nach (Tage seit Zahlung)</label><input id="fe-nach" class="eingabe zahl" inputmode="numeric" @bind="_nach" /></div>
+                <div class="feld"><label for="fe-alle">Höchstens alle (Tage)</label><input id="fe-alle" class="eingabe zahl" inputmode="numeric" @bind="_alle" /></div>
+            </div>
+            <div class="knopfreihe"><button class="knopf-rand knopf-klein" type="button" @onclick="Speichern">Speichern</button></div>
+            <p class="gedimmt klein" style="margin:0">
+                @if (_an is null)
+                {
+                    <span>Noch keine Adresse: Die Erinnerung geht an die Adresse der Fristen-Erinnerung, einzutragen unter <a href="fristen">Fristen</a>.</span>
+                }
+                else
+                {
+                    <span>Eine Sammel-Mail an @_an mit allen Ausgaben, deren Beleg nach @_einst.NachTagen Tagen noch fehlt, höchstens alle @_einst.AlleTage Tage. @(_zuletzt is { } zl ? $"Zuletzt am {zl:dd.MM.yyyy}." : "Noch keine gesendet.")</span>
+                }
+            </p>
+        </aside>
+    </div>
+}
+else if (Fehler is null)
+{
+    <p class="gedimmt">Liste wird geladen.</p>
+}
+
+@code {
+    private List<FehlenderBelegZeile>? _liste;
+    private Belegerinnerungseinstellung _einst = new();
+    private string? _an, _ok;
+    private DateOnly? _zuletzt;
+    private bool _aktiv = true;
+    private int _nach = 14, _alle = 7;
+    private int? _laeuft;
+
+    protected override async Task OnInitializedAsync() => await Laden();
+
+    private async Task Laden()
+    {
+        await Mit<BelegeDienst>(async d =>
+        {
+            _liste = await d.ListeAsync();
+            _einst = await d.ErinnerungAsync();
+            _zuletzt = await d.ZuletztAsync();
+        });
+        _an = await Mit<WarnDienst, string?>(d => d.AdresseAsync());
+        (_aktiv, _nach, _alle) = (_einst.Aktiv, _einst.NachTagen, _einst.AlleTage);
+    }
+
+    private static string Seit(int tage) => tage switch { 0 => "heute", 1 => "1 Tag", < 60 => $"{tage} Tage", _ => $"{tage / 30} Monate" };
+
+    private async Task Nachreichen(FehlenderBeleg a, InputFileChangeEventArgs e)
+    {
+        _ok = null;
+        Fehler = null;
+        if (e.File.Size > Belegdatei.HoechstGroesse) { Fehler = "Der Beleg darf höchstens 15 MB groß sein."; return; }
+        _laeuft = a.Id;
+        try
+        {
+            using var puffer = new MemoryStream();
+            await e.File.OpenReadStream(Belegdatei.HoechstGroesse).CopyToAsync(puffer);
+            var inhalt = puffer.ToArray();
+            if (Belegdatei.Erkennen(inhalt) is null) { Fehler = "Als Beleg gehen PDF, JPG, PNG, HEIC und WebP."; return; }
+            var neu = new NeuerBeleg(e.File.Name, inhalt);
+            if (!await Versuchen(() => Mit<AusgabenDienst>(d => d.BelegNachreichenAsync(a.Id, neu, Benutzer)))) return;
+            _ok = $"Beleg zu „{a.Text}“ vom {a.Bezahlt:dd.MM.yyyy} abgelegt.";
+            await Laden();
+        }
+        finally { _laeuft = null; }
+    }
+
+    private async Task Speichern()
+    {
+        _ok = null;
+        var neu = new Belegerinnerungseinstellung(_aktiv, _nach, _alle);
+        if (!await Versuchen(() => Mit<BelegeDienst>(d => d.ErinnerungSetzenAsync(neu, Benutzer)))) return;
+        await Laden();
+        _ok = _aktiv ? "Erinnerung gespeichert." : "Erinnerung ausgeschaltet.";
+    }
+}

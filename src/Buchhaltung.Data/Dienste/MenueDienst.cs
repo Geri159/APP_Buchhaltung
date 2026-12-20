@@ -53,11 +53,11 @@ public sealed class MenueDienst(BuchhaltungDb db, TimeProvider zeit, UebersichtD
             summe > 0 ? gestellt.Sum(z => Math.Min(z.Bezahlt, z.Betrag)) / summe : null, mahnungen);
         k["einnahmen"] = Menuestand.Einnahmen(zeilen.Count(Ueberfaellig));
 
-        // Ausgaben des Jahres mit Beleg (wie „Zu erledigen“: ohne Privat, Gegenbuchungen und Aufgehobenes).
+        // Ausgaben des Jahres mit Beleg (wie „Zu erledigen“: ohne Privat, Eigenbelege, Gegenbuchungen und Aufgehobenes).
         var buchungen = await db.Ausgaben.AsNoTracking().Where(a => a.Bezahlt.Year >= jahr - 1 && a.Bezahlt.Year <= jahr + 1).ToListAsync(ct);
         var aufgehoben = buchungen.Where(a => a.GegenbuchungZuId != null).Select(a => a.GegenbuchungZuId!.Value).ToHashSet();
         var pflicht = buchungen.Where(a => Zufluss.Jahr(a.Bezahlt, a.RegelmaessigWiederkehrend, a.WirtschaftlichesJahr) == jahr
-            && a.GegenbuchungZuId == null && !aufgehoben.Contains(a.Id) && a.Zahlungsweg != Zahlungsweg.Privat).ToList();
+            && BelegeDienst.BrauchtBeleg(a, aufgehoben)).ToList();
         // Postfach: neue Mails, Stand des Abrufs (ohne Web-App: nur die Zahl).
         var lage = postfach is null ? null : await postfach.LageAsync(ct);
         var jahresbeginn = new DateTime(jahr, 1, 1, 0, 0, 0, DateTimeKind.Utc);
